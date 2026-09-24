@@ -2,7 +2,7 @@
 
 Goal: when a search returns nothing, make it easy to offer the chat, with the query that returned nothing as the message, without the no-results widget knowing about chat.
 
-Branch `poc/no-results-chat` holds five proofs of concept, one commit each. Every POC has passing tests (`yarn jest poc-`, 39 tests). Later POCs revise earlier ones: C's chat hand-off was removed in E.
+Branch `poc/no-results-chat` holds six proofs of concept, one commit each. Every POC has passing tests (`yarn jest poc-`, 47 tests). Later POCs revise earlier ones: C's chat hand-off was removed in E, and F replaces the JS compound from D/E.
 
 | POC | Commit | Library change | Tests |
 | --- | --- | --- | --- |
@@ -11,36 +11,44 @@ Branch `poc/no-results-chat` holds five proofs of concept, one commit each. Ever
 | C: a `noResults` connector and widget | `5a719dcae` | new `connectNoResults`, `noResults`, `useNoResults`, `<NoResults>` | `connectors/no-results/__tests__/poc-no-results-c-connector-test.ts`, `react-instantsearch/…/poc-NoResults.test.tsx` |
 | D: hide the results column on no results, without unmounting it | `8069ba38c` | new `noResultsBoundary` (JS), `<NoResultsBoundary>` (React) | `widgets/no-results/__tests__/poc-no-results-d-boundary-test.ts`, `poc-dynamic-widgets-dispose-test.ts`, `react-instantsearch/…/poc-NoResultsBoundary.test.tsx` |
 | E: compose the fallback from existing widgets; `noResults` no longer knows about chat | `b5d12624f` | `connectNoResults` drops chat; boundaries get a fallback slot | `widgets/no-results/__tests__/poc-no-results-e-compose-test.ts`, `react-instantsearch/…/poc-NoResultsBoundary-compose.test.tsx` |
+| F: JS toggles two user-authored regions instead of owning widgets | `139087d97` | new `noResultsRegions` (JS; would ship as `noResults`) | `widgets/no-results/__tests__/poc-no-results-f-regions-test.ts` |
 
 ## Recommendation
 
-The no-results widget is a **switch with two slots**: the results column, and a fallback made of ordinary widgets. It knows when there are no results, and nothing about what to offer. The chat is one fallback among others, wired through the chat trigger.
+The no-results widget is a **switch between two regions**: the results column, and a fallback made of ordinary widgets and markup. It knows when there are no results, and nothing about what to offer. The chat is one fallback among others, wired through the chat trigger.
 
 1. **`connectNoResults`, chat-free.** Render state: `hasNoResults`, `query` (the query that returned nothing), `hasRefinements` and `results`. It's the correct version of the check every app re-implements.
-2. **Boundaries on top, in every flavor:** JS `noResultsBoundary({ widgets, fallbackWidgets })`, React `<NoResultsBoundary fallback={…}>`, and Vue slots with `v-show`. The results column is hidden, never unmounted. Fallback widgets are mounted all the time and hidden while there are results, by default.
+2. **Each flavor expresses the two regions its own way** (see [Across flavors](#across-flavors)). JS: `noResults({ content: '#results', fallback: '#no-results' })` toggles markup the user wrote, with the widgets added normally (F). React: `<NoResultsBoundary fallback={…}>{children}</NoResultsBoundary>` (D/E). Vue: a default slot and a `#fallback` slot with `v-show` (not built). In all of them the results column is hidden, never unmounted, and the fallback widgets are mounted all the time.
 3. **Keep B, including the `message` option on the `chatTrigger` widget.** Earlier I suggested dropping the widget option. With chat taken out of `noResults`, `chatTrigger({ floating: false, message })` is exactly what makes "ask the chat" composable in the fallback. Move the "message as a function of search state" resolution into the shared `openChat` path.
-4. **Fix nested `removeWidgets` in `index` first.** It's a bug that's already on `master` (`dynamicWidgets` has it too), and the JS boundary depends on the fix. See [Flaws](#flaws-found).
+4. **Fix nested `removeWidgets` in `index` anyway.** It's a bug that's already on `master`, in `dynamicWidgets`. F doesn't depend on it; only the E compound did. See [Flaws](#flaws-found).
+
+```html
+<main id="results">
+  <h2>Results</h2>
+  <div id="hits"></div>
+  <div id="pagination"></div>
+</main>
+<section id="no-results">
+  <p>Nothing found.</p>
+  <div id="ask-ai"></div>
+  <div id="clear"></div>
+</section>
+```
 
 ```js
-noResultsBoundary({
-  container: '#results',
-  widgets: [
-    (container) => hits({ container }),
-    (container) => pagination({ container }),
-  ],
-  fallbackWidgets: [
-    (container) =>
-      chatTrigger({
-        container,
-        floating: false,
-        message: ({ results }) => results?.query,
-      }),
-    (container) =>
-      panel({ hidden: ({ canRefine }) => !canRefine })(clearRefinements)({
-        container,
-      }),
-  ],
-});
+search.addWidgets([
+  noResults({ content: '#results', fallback: '#no-results' }),
+  hits({ container: '#hits' }),
+  pagination({ container: '#pagination' }),
+  chatTrigger({
+    container: '#ask-ai',
+    floating: false,
+    message: ({ results }) => results?.query,
+  }),
+  panel({ hidden: ({ canRefine }) => !canRefine })(clearRefinements)({
+    container: '#clear',
+  }),
+]);
 ```
 
 ```jsx
@@ -118,7 +126,8 @@ Hiding the results column by unmounting it (`{hasNoResults ? fallback : children
 | Shape | Flavor | Verdict |
 | --- | --- | --- |
 | D1: `panel({ hidden: ({ results }) => results.nbHits === 0 })(hits)` per widget | JS, works today | Escape hatch for scattered layouts. Repetitive, adds panel markup, nothing links it to the fallback, and `panel` renders `hidden: true` at init, so the widget is hidden until the first response (tested). |
-| D2: `noResultsBoundary({ container, widgets, fallbackWidgets })`, `dynamicWidgets`-style compound | JS | **Best JS shape.** Owns its DOM, keeps children mounted. Needs the `index` fix. |
+| D2/E: `noResultsBoundary({ container, widgets, fallbackWidgets })`, `dynamicWidgets`-style compound | JS | **Superseded by F.** Owns its DOM, keeps children mounted, but DOM between widgets has to be built in JS, and it needs the `index` fix. |
+| F: `noResults({ content, fallback })` toggling two user-authored regions | JS | **Best JS shape.** See [POC F](#user-authored-regions-in-js-poc-f). |
 | D3: `<NoResultsBoundary fallback>{children}</NoResultsBoundary>` | React | **Straightforward.** |
 | Vue: default slot + `#fallback` slot, toggled with `v-show` (not `v-if`) | Vue | Not built; same model as D3. |
 
@@ -133,6 +142,56 @@ Both slots hide with an inline `display: none`, not the `hidden` attribute, and 
 - **Children stay visible before the first response,** so there's no flash of the fallback (unlike D1).
 - **Pagination isn't a problem.** A page past the last one (`nbHits > 0`, empty page) isn't "no results", so pagination stays to go back. Any change that _can_ cause no results (query, refinement) already resets the page to 0, so there's no page state to lose.
 - **Removing the boundary removes its children and markup.**
+
+## User-authored regions in JS (POC F)
+
+The E compound creates its own wrappers and appends them after whatever is already in its container. A throwaway test showed where user DOM ends up on no results:
+
+| Where the DOM is | E compound | F regions |
+| --- | --- | --- |
+| Static HTML already in the container (a "Results" heading) | **stays visible** | hidden with its region |
+| DOM appended in a widget callback | hidden | n/a: no callbacks |
+
+So with E, anything between widgets must be built in JS inside the widget callbacks. That goes against how JS InstantSearch pages are written: markup in HTML, each widget pointed at a selector.
+
+F flips it. The user writes both regions in HTML and adds the widgets normally; `noResults({ content, fallback })` only toggles the two regions.
+
+### What the tests confirmed works
+
+- **Arbitrary DOM between widgets** (headings, dividers) hides with its region.
+- **The fallback is hidden at construction,** so it doesn't flash before the first response.
+- **The user's own inline `display` is restored** (e.g. `style="display: grid"` on the results region).
+- **Widgets are plain siblings.** `getWidgets()` is exactly what the user added, a filter's refinement survives the no-results state, and there's no nested add/remove, so the `index` bug doesn't apply.
+- **The fallback composes** a chat trigger (sends the failed query) and clear refinements, like E.
+- **A development warning** fires when a built-in search box, refinement list, current refinements or clear refinements widget is found inside `content`. F checks the DOM for their `ais-*` classes, which works regardless of how the widgets were added.
+- **Removing the widget while on no results** restores the results region and hides the fallback.
+
+### Downsides
+
+- **Mounting fallback widgets only on no results is now the user's job,** since they're ordinary widgets. Eager mounting is fine for chat trigger, clear refinements and the like. For request-heavy fallback widgets (an extra `index`, Recommend), a later `lazyWidgets` option could bring back E's `'onNoResults'` mode, with its 2-searches-per-switch cost.
+- **Regions are resolved once, at construction,** like every JS widget's `container` (tested: it throws if the element isn't in the DOM yet).
+- **The recovery-widget warning only knows built-in widgets,** because it matches their `ais-*` classes.
+- **An author `!important` on the region's `display`** still wins over the inline `display: none`.
+
+## Across flavors
+
+Every shape differs between flavors, not only F. Here is what's shared and what isn't:
+
+|  | JS (F) | React (D3/E) | Vue (not built) |
+| --- | --- | --- | --- |
+| Connector | `connectNoResults` | `useNoResults` | `connectNoResults` via mixin |
+| Regions expressed as | two selectors to user-authored DOM | `children` + `fallback` prop | default slot + `#fallback` slot |
+| Widgets inside | added separately with `addWidgets` | nested JSX | nested components |
+| Hiding | inline `display` on the user's elements | inline `display` on a `display: contents` wrapper | `v-show` |
+
+**What's shared is the part that matters:** the connector and its semantics. That covers the correct no-results check, the failed query, hiding without unmounting, two regions, a fallback made of ordinary widgets, and eager mounting. The chat hand-off (`chatTrigger` with `message`) is identical everywhere. The only difference is how each flavor expresses layout, which already differs today:
+
+- **`dynamicWidgets`:** `widgets` callbacks in JS, `children` in React, a slot in Vue.
+- **`panel`:** a widget wrapper, `panel()(widget)`, in JS; a component with header/default/footer slots in Vue; no widget at all in React.
+
+The E compound was _closer in shape_ to React (widgets nested inside the widget), but it was worse JS: DOM built in callbacks, a composite widget that depends on the `index` fix, and children listed as siblings. Matching React's syntax isn't worth that. Matching the _concept_ is: the docs can explain "two regions, toggled, never unmounted" once, with per-flavor syntax.
+
+For tests, cross-flavor common tests stay possible. `tests/common` already lets each flavor mount widgets its own way, so a no-results suite can assert the shared behavior: region visibility, a filter surviving, the failed query, and a chat trigger in the fallback.
 
 ## Composing the fallback (POC E)
 
@@ -159,16 +218,16 @@ Neither is right for every widget, which points to deciding **per widget**: moun
 
 | Flaw | Evidence | Impact / fix |
 | --- | --- | --- |
-| **Nested `removeWidgets` loses the children's cleanup.** `index.removeWidgets` reduces over a snapshot of `helper.state`, so the state a child's `dispose` cleaned in a nested `removeWidgets` is overwritten by the outer call. | D2 "removing the boundary…" failed until patched. **The same bug exists on `master` in `dynamicWidgets`**: removing it leaves its children's facets in the state (`poc-dynamic-widgets-dispose-test.ts` asserts the current, buggy behavior). | Blocker for D2. The POC works around it by returning `helper.state` from `dispose`, which is still wrong if other widgets are removed in the same batch. The real fix is in `index`: let composite widgets declare their children so they are removed in the same batch. It also fixes `dynamicWidgets` and is worth doing on its own. |
+| **Nested `removeWidgets` loses the children's cleanup.** `index.removeWidgets` reduces over a snapshot of `helper.state`, so the state a child's `dispose` cleaned in a nested `removeWidgets` is overwritten by the outer call. | D2 "removing the boundary…" failed until patched. **The same bug exists on `master` in `dynamicWidgets`**: removing it leaves its children's facets in the state (`poc-dynamic-widgets-dispose-test.ts` asserts the current, buggy behavior). | Blocked the E compound; F avoids it. The POC compound works around it by returning `helper.state` from `dispose`, which is still wrong if other widgets are removed in the same batch. The real fix is in `index`: let composite widgets declare their children so they are removed in the same batch. It also fixes `dynamicWidgets` and is worth doing on its own. |
 | **`({ query }) => query` in the fallback sends what's typed, not what failed.** B's `query` is the current search state. | E test: type after no results, click, `'zzz shoes'` is sent. | Use `({ results }) => results?.query`. Easy to get wrong, so document it, or give B's search state a field for the last searched query. |
 | **Fallback widgets decide their own relevance.** `clearRefinements` shows _disabled_ when only the query failed. | E test. | `panel({ hidden })` solves it today (tested). A boundary-level `when` per widget would duplicate `panel`. |
 | **Mounting strategy is a real tradeoff** (see above). | E tests: 2 searches per toggle vs. requests on every load; the silenced chat warning. | Per-widget mounting rule, untested. |
-| **Children are top-level siblings in `getWidgets()`**, not nested in the boundary. | D2 test lists `['ais.searchBox', 'ais.noResultsBoundary', 'ais.hits', 'ais.configure', 'ais.pagination']`. | Confusing for devtools, telemetry and user code walking widgets. Same as `dynamicWidgets`; the `index` change could fix both. |
+| **Children are top-level siblings in `getWidgets()`**, not nested in the boundary. | D2 test lists `['ais.searchBox', 'ais.noResultsBoundary', 'ais.hits', 'ais.configure', 'ais.pagination']`. | E compound only; F has no composite. |
 | **`[hidden]` loses to any author `display` rule.** It's a UA-stylesheet rule. | D2 test: a `hidden` element with `.x { display: flex }` stays `flex`. | Fixed with inline `display: none`. An author `!important` rule would still win in browsers (jsdom doesn't model that). |
-| **A search box or filter inside the results column hides itself** on no results, so the user can't recover. | D2 test. | JS compound knows its children's `$$type` and can warn in development. React children are arbitrary, so it's docs-only there. |
+| **A search box or filter inside the results column hides itself** on no results, so the user can't recover. | D2 test. | F warns in development by finding built-in recovery widgets inside `content` (tested). React children are arbitrary, so it's docs-only there. |
 | **Nested index: a chat trigger in the fallback doesn't find the root chat.** | E test: boundary in `index({ indexName: 'products' })`, clicking the trigger sends nothing. | No longer the boundary's problem, but the composition's. Same limitation as `compare`: decide once how entry points find the chat. |
-| **Layout constraint:** each slot's widgets must be contiguous. | By construction. | Fine for a results column; D1 covers the rest. |
-| **`widgets` / `fallbackWidgets` are fixed at construction** (D2). | By construction. | Same as `dynamicWidgets`. |
+| **Layout constraint:** each region must be contiguous. | By construction. | Fine for a results column; D1 covers the rest. F no longer restricts what's _inside_ a region. |
+| **`widgets` / `fallbackWidgets` are fixed at construction** (E compound). | By construction. | Gone in F: widgets are added and removed normally. |
 | **Federated search:** the boundary only looks at its own index. | By construction. | "No results in any index" would need a different condition (e.g. over `scopedResults`). |
 | **Accessibility:** the fallback appears silently, and focus inside the hidden column would be lost. | Not tested. | Announce the fallback in a live region. Focus loss is rare if search box and filters are outside. |
 | **SSR / hydration (React)** | Not tested. | Server results aren't artificial, so the server should render the fallback and hydrate consistently; needs a test. |
@@ -188,11 +247,12 @@ Neither is right for every widget, which points to deciding **per widget**: moun
 
 ## What productionizing involves
 
-- The `index` fix for nested `removeWidgets`, with the `dynamicWidgets` test flipped to the correct assertion.
+- The `index` fix for nested `removeWidgets`, with the `dynamicWidgets` test flipped to the correct assertion. It's independent of this feature now.
 - Markup in `instantsearch-ui-components` (`ais-NoResults*` classes), styles in `instantsearch.css`, and translations. The POC widgets use inline markup.
+- The JS `noResults({ content, fallback })` (F) as the JS widget, dropping the E compound. Decide whether it also renders a default text when neither region is given.
 - The Vue boundary.
 - Common tests in `tests/common/widgets/no-results/`, registered in all three `common-widgets.test.*` files. The POC tests are per-flavor.
 - Move the "message as a function of search state" resolution into `lib/chat/openChat.ts` and use it from every entry point. Decide whether its search state should carry the last searched query.
-- Decide the mounting strategy (per-widget rule or an option).
-- Register `ais.noResults` / `ais.noResultsBoundary` in the widget lists, docs and showcase, and decide whether the boundary is its own widget or a `widgets` / `children` option on `noResults`.
+- Decide whether mounting fallback widgets on demand is worth an option (`lazyWidgets` in JS, `mountFallback` in React).
+- Register the widgets in the widget lists, docs and showcase. Naming across flavors: JS `noResults({ content, fallback })` vs React `<NoResultsBoundary>` / `<NoResults>`; one name everywhere would help the docs explain the shared concept.
 - Naming: `noResults` vs `emptyState`.
