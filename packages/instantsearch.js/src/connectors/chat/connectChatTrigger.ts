@@ -10,10 +10,12 @@ import type { OpenChatOptions } from '../../lib/chat/openChat';
 import type {
   Connector,
   IndexRenderState,
+  IndexUiState,
   InitOptions,
   RenderOptions,
   WidgetRenderState,
 } from '../../types';
+import type { SearchResults } from 'algoliasearch-helper';
 
 const withUsage = createDocumentationMessageGenerator({
   name: 'chatTrigger',
@@ -36,6 +38,36 @@ const withUsage = createDocumentationMessageGenerator({
  */
 export type ChatTriggerConnectorParams = Record<string, never>;
 
+/**
+ * POC B: the slice of search state an entry point can build its message from.
+ * Resolved when `openChat` is called, not when the trigger rendered.
+ */
+export type ChatTriggerSearchState = {
+  /**
+   * The query currently in the search state (what the search box shows).
+   */
+  query: string;
+  /**
+   * The last results of the trigger's index, `null` before the first search
+   * or when nothing on the page requires a search.
+   */
+  results: SearchResults | null;
+  /**
+   * The trigger's index UI state (refinements, page, …).
+   */
+  uiState: IndexUiState;
+};
+
+export type ChatTriggerOpenChatOptions = Omit<OpenChatOptions, 'message'> & {
+  /**
+   * Text to submit, or a function picking it from the search state at call
+   * time, e.g. `({ query }) => query`.
+   */
+  message?:
+    | string
+    | ((searchState: ChatTriggerSearchState) => string | undefined);
+};
+
 export type ChatTriggerRenderState = {
   /**
    * Whether the sibling chat widget is currently open.
@@ -50,7 +82,11 @@ export type ChatTriggerRenderState = {
    * Without a message, the chat is opened and its input focused. Returns
    * `true` when a message was submitted.
    */
-  openChat: (options?: OpenChatOptions) => boolean;
+  openChat: (options?: ChatTriggerOpenChatOptions) => boolean;
+  /**
+   * POC B: the query currently in the search state.
+   */
+  query: string;
   /**
    * Whether the chat is submitting or streaming a message, and so can't accept
    * a new one. `false` until the chat has initialized.
@@ -96,9 +132,29 @@ const connectChatTrigger: ChatTriggerConnector = function connectChatTrigger(
     const params = widgetParams ?? ({} as ChatTriggerConnectorParams);
     let lastOptions: InitOptions | RenderOptions | null = null;
 
-    function openChatFromTrigger(options?: OpenChatOptions) {
+    function getSearchState(
+      options: InitOptions | RenderOptions
+    ): ChatTriggerSearchState {
+      const { parent, instantSearchInstance } = options;
+      return {
+        query: parent.getHelper()?.state.query ?? '',
+        results: parent.getResults(),
+        uiState: instantSearchInstance.getUiState()[parent.getIndexId()] ?? {},
+      };
+    }
+
+    function openChatFromTrigger({
+      message,
+      ...options
+    }: ChatTriggerOpenChatOptions = {}) {
       if (!lastOptions) return false;
-      return openChat(getChatRenderState(lastOptions), options);
+      return openChat(getChatRenderState(lastOptions), {
+        ...options,
+        message:
+          typeof message === 'function'
+            ? message(getSearchState(lastOptions))
+            : message,
+      });
     }
 
     function toggleOpen() {
@@ -149,6 +205,7 @@ const connectChatTrigger: ChatTriggerConnector = function connectChatTrigger(
           open: chatState?.open ?? false,
           toggleOpen,
           openChat: openChatFromTrigger,
+          query: renderOptions.parent?.getHelper()?.state.query ?? '',
           isChatBusy: chatState
             ? !chatState.sendMessage || isChatBusy(chatState)
             : false,

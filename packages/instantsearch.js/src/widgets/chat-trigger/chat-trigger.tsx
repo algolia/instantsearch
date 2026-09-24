@@ -13,6 +13,7 @@ import {
 
 import type {
   ChatTriggerConnectorParams,
+  ChatTriggerOpenChatOptions,
   ChatTriggerRenderState,
 } from '../../connectors/chat/connectChatTrigger';
 import type { RendererOptions, Template } from '../../types';
@@ -66,6 +67,13 @@ export type ChatTriggerWidgetParams = {
    * @default true
    */
   floating?: boolean;
+
+  /**
+   * POC B: message to send when the trigger opens the chat, or a function
+   * picking it from the search state, e.g. `({ query }) => query`. Without
+   * it, the trigger only toggles the chat.
+   */
+  message?: ChatTriggerOpenChatOptions['message'];
 };
 
 const ChatToggleButton = createChatToggleButtonComponent({
@@ -79,6 +87,7 @@ export default function chatTrigger(widgetParams: ChatTriggerWidgetParams) {
     templates: userTemplates = {},
     cssClasses: userCssClasses = {},
     floating = true,
+    message,
   } = widgetParams || {};
 
   const rootClassName: string | string[] | undefined = floating
@@ -102,7 +111,13 @@ export default function chatTrigger(widgetParams: ChatTriggerWidgetParams) {
       RendererOptions<ChatTriggerConnectorParams>,
     _isFirstRender: boolean
   ) {
-    const { open, toggleOpen, instantSearchInstance } = renderState;
+    const { open, toggleOpen, openChat, instantSearchInstance } = renderState;
+    // A trigger carrying a message is an "ask" action, not a toggle: when the
+    // chat is already open (e.g. restored from persistence) it must still send.
+    const onClick =
+      message === undefined
+        ? toggleOpen
+        : () => openChat({ message, referer: 'chat-trigger' });
 
     // Resolve template props at render time so user-provided helpers and
     // compile options from `instantSearchInstance.templatesConfig` apply.
@@ -138,7 +153,7 @@ export default function chatTrigger(widgetParams: ChatTriggerWidgetParams) {
       render(
         <LayoutComponent
           open={open}
-          onClick={toggleOpen}
+          onClick={onClick}
           toggleIconComponent={iconComponent}
         />,
         containerNode
@@ -147,7 +162,7 @@ export default function chatTrigger(widgetParams: ChatTriggerWidgetParams) {
       render(
         <ChatToggleButton
           open={open}
-          onClick={toggleOpen}
+          onClick={onClick}
           toggleIconComponent={iconComponent}
           classNames={{ root: rootClassName }}
         />,
