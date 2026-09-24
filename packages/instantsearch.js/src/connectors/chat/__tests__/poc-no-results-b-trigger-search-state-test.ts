@@ -6,14 +6,13 @@
 
 import { wait } from '@instantsearch/testutils/wait';
 
+import { createNoResultsSearchClient } from '../../../../test/poc/noResults';
 import instantsearch from '../../../index.es';
 import { Chat } from '../../../lib/chat';
 import chatTrigger from '../../../widgets/chat-trigger/chat-trigger';
 import connectSearchBox from '../../search-box/connectSearchBox';
 import connectChat from '../connectChat';
 import connectChatTrigger from '../connectChatTrigger';
-
-import { createNoResultsSearchClient } from '../../../../test/poc/noResults';
 
 import type { UIMessage } from '../../../lib/ai-lite';
 

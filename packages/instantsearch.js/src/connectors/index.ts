@@ -62,3 +62,4 @@ export { default as connectFeeds } from './feeds/connectFeeds';
 export { default as connectChatTrigger } from './chat/connectChatTrigger';
 export { default as connectCompare } from './compare/connectCompare';
 export { default as connectFilterSuggestions } from './filter-suggestions/connectFilterSuggestions';
+export { default as connectNoResults } from './no-results/connectNoResults';

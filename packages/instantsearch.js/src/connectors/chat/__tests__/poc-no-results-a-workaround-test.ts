@@ -6,14 +6,13 @@
 
 import { wait } from '@instantsearch/testutils/wait';
 
+import { createNoResultsSearchClient } from '../../../../test/poc/noResults';
 import instantsearch from '../../../index.es';
 import { Chat } from '../../../lib/chat';
 import connectHits from '../../hits/connectHits';
 import connectSearchBox from '../../search-box/connectSearchBox';
 import connectChat from '../connectChat';
 import connectChatTrigger from '../connectChatTrigger';
-
-import { createNoResultsSearchClient } from '../../../../test/poc/noResults';
 
 import type { UIMessage } from '../../../lib/ai-lite';
 
@@ -59,7 +58,7 @@ describe('POC A — workaround with existing APIs', () => {
 
         container.innerHTML = hasNoResults
           ? `<button ${isChatBusy ? 'disabled' : ''}>Ask AI about “${
-              results!.query
+              results.query
             }”</button>`
           : '';
         container.querySelector('button')?.addEventListener('click', () =>

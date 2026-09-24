@@ -2,12 +2,12 @@ import { createChatToggleButtonComponent } from 'instantsearch-ui-components';
 import React, { createElement, Fragment } from 'react';
 import { useChatTrigger } from 'react-instantsearch-core';
 
-import type { ChatTriggerOpenChatOptions } from 'instantsearch.js/es/connectors/chat/connectChatTrigger';
 import type {
   ChatToggleButtonClassNames,
   ChatToggleButtonProps as ChatToggleButtonUiProps,
   Pragma,
 } from 'instantsearch-ui-components';
+import type { ChatTriggerOpenChatOptions } from 'instantsearch.js/es/connectors/chat/connectChatTrigger';
 
 const ChatToggleButton = createChatToggleButtonComponent({
   createElement: createElement as Pragma,
