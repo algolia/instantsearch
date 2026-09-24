@@ -143,6 +143,27 @@ Both slots hide with an inline `display: none`, not the `hidden` attribute, and 
 - **Pagination isn't a problem.** A page past the last one (`nbHits > 0`, empty page) isn't "no results", so pagination stays to go back. Any change that _can_ cause no results (query, refinement) already resets the page to 0, so there's no page state to lose.
 - **Removing the boundary removes its children and markup.**
 
+## Composing the fallback (POC E)
+
+### What the tests confirmed works
+
+- **Chat trigger in the fallback** sends the query that returned nothing, with `message: ({ results }) => results?.query`. That works in JS and React.
+- **Clear refinements in the fallback** recovers from a filter that returned nothing and keeps the query.
+- **`panel` already handles relevance** for fallback widgets: `panel({ hidden: ({ canRefine }) => !canRefine })(clearRefinements)` hides the button when only the query failed.
+- **The connector has no chat API left** (`askChat` is gone), and the plain `<NoResults>` renders only text.
+
+### Tradeoff: when to mount fallback widgets
+
+Both are implemented behind `mountFallback`, and the tests measure them:
+
+|  | `'always'` (default) | `'onNoResults'` |
+| --- | --- | --- |
+| Searches per no-results toggle | 1 (the query itself) | **2** in JS and React: mounting and unmounting schedule a search of their own |
+| Requests made by fallback widgets | at every page load, even if there are never no results (trending items: 1 Recommend request per load) | only once no results happen; content that needs its own request should then appear a moment later (not measured) |
+| Chat "no way to be opened" warning | **silenced** by a trigger that's rarely visible | still fires (arguably correct) |
+
+Neither is right for every widget, which points to deciding **per widget**: mount eagerly when a widget adds no request of its own (chat trigger, clear/current refinements, query rule data), and lazily when it does (index widgets, `dependsOn: 'recommend'`). The boundary can tell from the widget itself (`$$type === 'ais.index'`, `dependsOn`). I haven't built or tested this rule.
+
 ## User-authored regions in JS (POC F)
 
 The E compound creates its own wrappers and appends them after whatever is already in its container. A throwaway test showed where user DOM ends up on no results:
@@ -192,27 +213,6 @@ Every shape differs between flavors, not only F. Here is what's shared and what 
 The E compound was _closer in shape_ to React (widgets nested inside the widget), but it was worse JS: DOM built in callbacks, a composite widget that depends on the `index` fix, and children listed as siblings. Matching React's syntax isn't worth that. Matching the _concept_ is: the docs can explain "two regions, toggled, never unmounted" once, with per-flavor syntax.
 
 For tests, cross-flavor common tests stay possible. `tests/common` already lets each flavor mount widgets its own way, so a no-results suite can assert the shared behavior: region visibility, a filter surviving, the failed query, and a chat trigger in the fallback.
-
-## Composing the fallback (POC E)
-
-### What the tests confirmed works
-
-- **Chat trigger in the fallback** sends the query that returned nothing, with `message: ({ results }) => results?.query`. That works in JS and React.
-- **Clear refinements in the fallback** recovers from a filter that returned nothing and keeps the query.
-- **`panel` already handles relevance** for fallback widgets: `panel({ hidden: ({ canRefine }) => !canRefine })(clearRefinements)` hides the button when only the query failed.
-- **The connector has no chat API left** (`askChat` is gone), and the plain `<NoResults>` renders only text.
-
-### Tradeoff: when to mount fallback widgets
-
-Both are implemented behind `mountFallback`, and the tests measure them:
-
-|  | `'always'` (default) | `'onNoResults'` |
-| --- | --- | --- |
-| Searches per no-results toggle | 1 (the query itself) | **2** in JS and React: mounting and unmounting schedule a search of their own |
-| Requests made by fallback widgets | at every page load, even if there are never no results (trending items: 1 Recommend request per load) | only once no results happen; content that needs its own request should then appear a moment later (not measured) |
-| Chat "no way to be opened" warning | **silenced** by a trigger that's rarely visible | still fires (arguably correct) |
-
-Neither is right for every widget, which points to deciding **per widget**: mount eagerly when a widget adds no request of its own (chat trigger, clear/current refinements, query rule data), and lazily when it does (index widgets, `dependsOn: 'recommend'`). The boundary can tell from the widget itself (`$$type === 'ais.index'`, `dependsOn`). I haven't built or tested this rule.
 
 ## Flaws found
 
