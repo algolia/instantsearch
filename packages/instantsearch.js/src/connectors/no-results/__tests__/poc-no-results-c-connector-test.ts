@@ -2,7 +2,8 @@
  * @jest-environment @instantsearch/testutils/jest-environment-jsdom.ts
  */
 
-// POC C — a dedicated noResults connector/widget with a chat hand-off.
+// POC C — a dedicated noResults connector/widget (chat-free since POC E:
+// the chat hand-off is composed, see poc-no-results-e-compose-test.ts).
 
 import { wait } from '@instantsearch/testutils/wait';
 
@@ -66,45 +67,7 @@ describe('POC C — connectNoResults', () => {
     expect(states.slice(0, -1).every((s) => s === false)).toBe(true);
   });
 
-  test('askChat() sends the query that returned nothing', async () => {
-    const { search, refine, sendMessage } = setup();
-    let state: any;
-    search.addWidgets([connectNoResults((s) => (state = s))({})]);
-    search.start();
-    refine('zzz');
-    await wait(0);
-
-    // The user starts typing again before clicking: the query that returned
-    // nothing is still what gets sent.
-    search.mainIndex.getHelper()!.setQuery('zz');
-
-    expect(state.canAskChat).toBe(true);
-    state.askChat();
-    expect(sendMessage).toHaveBeenCalledWith(
-      { text: 'zzz' },
-      { headers: { 'x-algolia-referer': 'no-results' } }
-    );
-  });
-
-  test('askChat({ message }) can build the message from the search state', async () => {
-    const { search, refine, sendMessage } = setup();
-    let state: any;
-    search.addWidgets([connectNoResults((s) => (state = s))({})]);
-    search.start();
-    refine('zzz');
-    await wait(0);
-
-    state.askChat({
-      message: ({ query }: { query: string }) =>
-        `Find me something like ${query}`,
-    });
-    expect(sendMessage).toHaveBeenCalledWith(
-      { text: 'Find me something like zzz' },
-      expect.anything()
-    );
-  });
-
-  test('without a chat, it is a plain no-results state', async () => {
+  test('exposes the query that returned nothing and refinements', async () => {
     const { search, refine } = setup({ withChat: false });
     let state: any;
     search.addWidgets([connectNoResults((s) => (state = s))({})]);
@@ -112,13 +75,17 @@ describe('POC C — connectNoResults', () => {
     refine('zzz');
     await wait(0);
 
+    // The user starts typing again: `query` is still the one that failed.
+    search.mainIndex.getHelper()!.setQuery('zz');
+
     expect(state.hasNoResults).toBe(true);
-    expect(state.canAskChat).toBe(false);
-    expect(state.askChat()).toBe(false);
+    expect(state.query).toBe('zzz');
+    expect(state.hasRefinements).toBe(false);
+    expect(state).not.toHaveProperty('askChat');
   });
 
-  test('widget: renders the CTA only on no results', async () => {
-    const { search, refine, sendMessage } = setup();
+  test('widget: renders only on no results', async () => {
+    const { search, refine } = setup();
     const container = document.createElement('div');
     search.addWidgets([noResults({ container })]);
     search.start();
@@ -130,10 +97,6 @@ describe('POC C — connectNoResults', () => {
     expect(container.querySelector('.ais-NoResults-text')!.textContent).toBe(
       'No results for “zzz”.'
     );
-    container
-      .querySelector<HTMLButtonElement>('.ais-NoResults-askChatButton')!
-      .click();
-    expect(sendMessage).toHaveBeenCalledTimes(1);
 
     refine('apple');
     await wait(0);

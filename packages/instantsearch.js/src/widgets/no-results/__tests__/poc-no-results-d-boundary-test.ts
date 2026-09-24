@@ -8,20 +8,16 @@
 import { wait } from '@instantsearch/testutils/wait';
 
 import { createNoResultsSearchClient } from '../../../../test/poc/noResults';
-import connectChat from '../../../connectors/chat/connectChat';
 import connectNoResults from '../../../connectors/no-results/connectNoResults';
 import connectPagination from '../../../connectors/pagination/connectPagination';
 import connectRefinementList from '../../../connectors/refinement-list/connectRefinementList';
 import connectSearchBox from '../../../connectors/search-box/connectSearchBox';
 import instantsearch from '../../../index.es';
-import { Chat } from '../../../lib/chat';
 import configure from '../../configure/configure';
 import hits from '../../hits/hits';
-import index from '../../index/index';
 import panel from '../../panel/panel';
 import noResultsBoundary from '../no-results-boundary';
 
-import type { UIMessage } from '../../../lib/ai-lite';
 import type { Widget } from '../../../types';
 
 type Api = {
@@ -295,32 +291,6 @@ describe('D2 — noResultsBoundary compound', () => {
     expect(getComputedStyle(b.content()).display).toBe('none');
     probe.remove();
     style.remove();
-  });
-
-  test('flaw: in a nested index, the chat at the root is not found', async () => {
-    const s = setup();
-    const chat = new Chat<UIMessage>({
-      persistence: false,
-      transport: {} as any,
-    });
-    const b = mountBoundary(s);
-    s.search.addWidgets([
-      s.searchBox,
-      connectChat(() => {})({
-        chat,
-        persistence: false,
-        disableTriggerValidation: true,
-      } as any),
-      index({ indexName: 'products' }).addWidgets([b.boundary]),
-    ]);
-    s.search.start();
-    s.api.refineQuery('zzz');
-    await wait(0);
-
-    expect(b.isShown(b.fallback())).toBe(true);
-    expect(
-      b.fallback().querySelector('.ais-NoResults-askChatButton')
-    ).toBeNull();
   });
 
   test('removing the boundary removes its children and markup', async () => {

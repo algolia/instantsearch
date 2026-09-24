@@ -23,7 +23,7 @@ const suit = component('NoResults');
 
 export type NoResultsTemplates = Partial<{
   /**
-   * Replaces the whole empty state. Receives `askChat` & co. to wire a CTA.
+   * Replaces the whole empty state.
    */
   default: Template<NoResultsRenderState>;
 }>;
@@ -34,7 +34,6 @@ export type NoResultsWidgetParams = NoResultsConnectorParams & {
   cssClasses?: Partial<{
     root: string | string[];
     text: string | string[];
-    askChatButton: string | string[];
   }>;
 };
 
@@ -58,8 +57,7 @@ export default function noResults(widgetParams: NoResultsWidgetParams) {
     renderState: NoResultsRenderState &
       RendererOptions<NoResultsConnectorParams>
   ) => {
-    const { hasNoResults, query, canAskChat, isChatBusy, askChat } =
-      renderState;
+    const { hasNoResults, query } = renderState;
 
     if (!hasNoResults) {
       render(null, containerNode);
@@ -89,19 +87,6 @@ export default function noResults(widgetParams: NoResultsWidgetParams) {
         <p className={cx(suit({ descendantName: 'text' }), cssClasses.text)}>
           No results for “{query}”.
         </p>
-        {canAskChat && (
-          <button
-            type="button"
-            className={cx(
-              suit({ descendantName: 'askChatButton' }),
-              cssClasses.askChatButton
-            )}
-            disabled={isChatBusy}
-            onClick={() => askChat()}
-          >
-            Ask AI about “{query}”
-          </button>
-        )}
       </div>,
       containerNode
     );

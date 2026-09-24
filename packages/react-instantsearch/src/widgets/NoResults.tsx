@@ -10,10 +10,11 @@ export type NoResultsProps = UseNoResultsProps & {
   children?: (state: ReturnType<typeof useNoResults>) => React.ReactNode;
 };
 
-// POC C: minimal markup. A real widget would get its layout from
+// POC C/E: minimal markup. A real widget would get its layout from
 // `instantsearch-ui-components` so JS/Vue share it.
 export function NoResults({ children, ...props }: NoResultsProps) {
   const state = useNoResults(props, { $$widgetType: 'ais.noResults' });
+
   if (!state.hasNoResults) {
     return null;
   }
@@ -22,30 +23,11 @@ export function NoResults({ children, ...props }: NoResultsProps) {
     return <>{children(state)}</>;
   }
 
-  return <DefaultFallback {...state} />;
+  return <DefaultText {...state} />;
 }
 
-function DefaultFallback({
-  query,
-  canAskChat,
-  isChatBusy,
-  askChat,
-}: ReturnType<typeof useNoResults>) {
-  return (
-    <div className="ais-NoResults">
-      <p className="ais-NoResults-text">No results for “{query}”.</p>
-      {canAskChat && (
-        <button
-          type="button"
-          className="ais-NoResults-askChatButton"
-          disabled={isChatBusy}
-          onClick={() => askChat()}
-        >
-          Ask AI about “{query}”
-        </button>
-      )}
-    </div>
-  );
+function DefaultText({ query }: ReturnType<typeof useNoResults>) {
+  return <p className="ais-NoResults-text">No results for “{query}”.</p>;
 }
 
 export type NoResultsBoundaryProps = UseNoResultsProps & {
@@ -55,27 +37,44 @@ export type NoResultsBoundaryProps = UseNoResultsProps & {
    */
   children: React.ReactNode;
   /**
-   * Rendered instead of `children` on no results. Defaults to `<NoResults />`.
+   * POC E: what to offer instead — any widgets (`<ChatTrigger>`,
+   * `<ClearRefinements>`, …) or markup. Defaults to a "No results" text.
    */
   fallback?: React.ReactNode;
+  /**
+   * POC E: when to mount `fallback`.
+   * - `'always'`: mounted and hidden while there are results.
+   * - `'onNoResults'`: mounted on no results only.
+   * @default 'always'
+   */
+  mountFallback?: 'always' | 'onNoResults';
 };
 
-// POC D3: boundary. The wrapper is `display: contents` so it doesn't break
-// grid/flex layouts, and hides with an inline style rather than `hidden`,
-// which any author `display` rule overrides.
+// POC D3/E: boundary with two slots. Wrappers are `display: contents` so they
+// don't break grid/flex layouts, and hide with an inline style rather than
+// `hidden`, which any author `display` rule overrides.
 export function NoResultsBoundary({
   children,
   fallback,
+  mountFallback = 'always',
   ...props
 }: NoResultsBoundaryProps) {
   const state = useNoResults(props, {
     $$widgetType: 'ais.noResultsBoundary',
   });
   const { hasNoResults } = state;
+  const fallbackContent = fallback ?? <DefaultText {...state} />;
 
   return (
     <>
-      {hasNoResults && (fallback ?? <DefaultFallback {...state} />)}
+      {(mountFallback === 'always' || hasNoResults) && (
+        <div
+          className="ais-NoResults-fallback"
+          style={{ display: hasNoResults ? 'contents' : 'none' }}
+        >
+          {fallbackContent}
+        </div>
+      )}
       <div
         className="ais-NoResults-content"
         style={{ display: hasNoResults ? 'none' : 'contents' }}

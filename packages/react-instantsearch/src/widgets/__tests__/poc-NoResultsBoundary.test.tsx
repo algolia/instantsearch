@@ -112,7 +112,7 @@ describe('POC D3 — NoResultsBoundary (React)', () => {
       api.refineBrand('Nope');
     });
 
-    await screen.findByRole('button', { name: 'Ask AI about “”' });
+    await screen.findByText('No results for “”.');
     expect(isRefined()).toBe(true);
     expect(brandRefined()).toBe(true);
     expect(
@@ -137,7 +137,7 @@ describe('POC D3 — NoResultsBoundary (React)', () => {
     await act(async () => {
       api.refineQuery('zzz');
     });
-    await screen.findByRole('button');
+    await screen.findByText('No results for “zzz”.');
 
     const content = screen
       .getByTestId('hits')

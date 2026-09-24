@@ -2,7 +2,7 @@
  * @jest-environment @instantsearch/testutils/jest-environment-jsdom.ts
  */
 
-// POC C (React) — <NoResults /> with a chat hand-off.
+// POC C (React) — <NoResults />, chat-free since POC E.
 
 import {
   createMultiSearchResponse,
@@ -49,13 +49,11 @@ function SearchBoxProbe() {
   return null;
 }
 
-test('<NoResults /> offers to ask the chat about the query', async () => {
+test('<NoResults /> renders only on no results, without any chat', async () => {
   const chat = new Chat<UIMessage>({
     persistence: false,
     transport: {} as any,
   });
-  const sendMessage = jest.fn();
-  (chat as any).sendMessage = sendMessage;
 
   render(
     <InstantSearch searchClient={searchClient} indexName="indexName">
@@ -66,21 +64,12 @@ test('<NoResults /> offers to ask the chat about the query', async () => {
   );
 
   await waitFor(() => expect(searchClient.search).toHaveBeenCalled());
-  expect(screen.queryByRole('button')).toBeNull();
+  expect(screen.queryByText(/No results/)).toBeNull();
 
   await act(async () => {
     refine('zzz');
   });
 
-  const button = await screen.findByRole('button', {
-    name: 'Ask AI about “zzz”',
-  });
-  await act(async () => {
-    button.click();
-  });
-
-  expect(sendMessage).toHaveBeenCalledWith(
-    { text: 'zzz' },
-    { headers: { 'x-algolia-referer': 'no-results' } }
-  );
+  await screen.findByText('No results for “zzz”.');
+  expect(screen.queryByRole('button')).toBeNull();
 });
