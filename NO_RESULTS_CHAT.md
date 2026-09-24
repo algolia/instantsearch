@@ -14,7 +14,7 @@ Branch `poc/no-results-chat` holds three proofs of concept, one commit each. Eve
 
 1. **Ship a real `noResults` connector (C), in all three flavors.** Its render state has `hasNoResults`, `query`, `hasRefinements` and `results`. When a sibling chat is mounted, it also has `askChat()`, `canAskChat` and `isChatBusy`. The JS and React widgets show an "Ask AI about '…'" button by default, but only when a chat is mounted.
 2. **Keep the core of B: a message can be a function of the search state.** `openChat({ message: ({ query, results, uiState }) => … })` answers "pick from the search state". It fits every entry point, not only no results. It belongs in the shared `openChat` path so `chatTrigger`, `noResults` and any future entry point resolve it the same way. In the POC it is duplicated in two connectors.
-3. **Drop the `message` option on the `chatTrigger` *widget*** unless someone asks for it. The trigger widget can't know *when* to show itself (it has no idea there are no results), so for this use case users still need C or custom code. The connector-level function from point 2 is the part worth keeping.
+3. **Drop the `message` option on the `chatTrigger` _widget_** unless someone asks for it. The trigger widget can't know _when_ to show itself (it has no idea there are no results), so for this use case users still need C or custom code. The connector-level function from point 2 is the part worth keeping.
 
 With the recommended API:
 
@@ -36,10 +36,12 @@ noResults({
 
 ```jsx
 // React
-<NoResults />
+<NoResults />;
 // or
 const { hasNoResults, query, askChat } = useNoResults();
-askChat({ message: ({ query }) => `I couldn't find "${query}", what do you suggest?` });
+askChat({
+  message: ({ query }) => `I couldn't find "${query}", what do you suggest?`,
+});
 ```
 
 ## Do the current workarounds work well enough?
@@ -50,7 +52,14 @@ askChat({ message: ({ query }) => `I couldn't find "${query}", what do you sugge
 const { results } = useInstantSearch();
 const { openChat, isChatBusy } = useChatTrigger();
 if (results.__isArtificial || results.nbHits > 0) return null;
-return <button disabled={isChatBusy} onClick={() => openChat({ message: results.query })}>Ask AI</button>;
+return (
+  <button
+    disabled={isChatBusy}
+    onClick={() => openChat({ message: results.query })}
+  >
+    Ask AI
+  </button>
+);
 ```
 
 It has two downsides. It depends on `__isArtificial`, an internal-looking flag that everyone has to know about. And `useInstantSearch()` re-renders on every InstantSearch render.
@@ -67,16 +76,16 @@ It has two downsides. It depends on `__isArtificial`, an internal-looking flag t
 ## Why a dedicated widget is worth it
 
 - **Everyone reimplements the same check, and it's easy to get wrong.** The e-commerce examples ship `NoResultsBoundary` (React), which checks `__isArtificial`, and `NoResults.vue`, which only checks `nbHits === 0`. The Vue version can match the placeholder results rendered before the first response. A connector puts the correct check in one place.
-- **Picking the right query is subtle.** `results.query` is the query that returned nothing. `helper.state.query` is what's in the search box *now*, which may already have changed. The POC C test "askChat() sends the query that returned nothing" types again before clicking and still sends the failed query. POC B's `query` is the *current* state query, which suits a generic trigger but not this use case.
+- **Picking the right query is subtle.** `results.query` is the query that returned nothing. `helper.state.query` is what's in the search box _now_, which may already have changed. The POC C test "askChat() sends the query that returned nothing" types again before clicking and still sends the failed query. POC B's `query` is the _current_ state query, which suits a generic trigger but not this use case.
 - **Attribution comes for free.** `askChat` sends `x-algolia-referer: no-results` by default (overridable with the `referer` option). Workarounds only send it if the developer remembers to.
 - **It is also useful without chat**: `hasRefinements` covers the classic "clear your filters" empty state.
 
 ## Gotchas found while building the POCs
 
-- **Persisted open state breaks "toggle" triggers.** Chat open state persists in sessionStorage by default. A trigger that toggles would *close* an already-open chat instead of sending the query. A trigger that carries a message must always open and send, never toggle. POC B's widgets do this, and a test covers it. (This leaked between tests too: always pass `persistence: false` to `connectChat` in tests.)
+- **Persisted open state breaks "toggle" triggers.** Chat open state persists in sessionStorage by default. A trigger that toggles would _close_ an already-open chat instead of sending the query. A trigger that carries a message must always open and send, never toggle. POC B's widgets do this, and a test covers it. (This leaked between tests too: always pass `persistence: false` to `connectChat` in tests.)
 - **`dependsOn: 'none'`.** `chatTrigger` doesn't cause a search, so on a chat-only page B's `results` is `null`. `connectNoResults` keeps the default (it requires a search), which is correct: without a search there is nothing to be empty.
-- **`opensChat` marker.** `noResults` should *not* set `opensChat: true`. It only shows up conditionally, so it can't be counted as the way to open the chat, and the "chat has no way to be opened" warning should still fire.
-- **Nested indices.** Like `chatTrigger` and `compare`, the chat is looked up in the *parent index's* render state. A `noResults` inside an `<Index>` won't find a chat mounted at the root. Same limitation as today; decide once for all entry points.
+- **`opensChat` marker.** `noResults` should _not_ set `opensChat: true`. It only shows up conditionally, so it can't be counted as the way to open the chat, and the "chat has no way to be opened" warning should still fire.
+- **Nested indices.** Like `chatTrigger` and `compare`, the chat is looked up in the _parent index's_ render state. A `noResults` inside an `<Index>` won't find a chat mounted at the root. Same limitation as today; decide once for all entry points.
 - **Don't clear the query.** The SearchBox AI-mode button calls `refine('')` after sending. A no-results CTA shouldn't: the user still wants to see what they searched for.
 
 ## Not built, but considered
