@@ -6,7 +6,9 @@ export { Chat } from './chat';
 
 export { openChat, isChatBusy } from './openChat';
 export { getChatTurnState } from './turnState';
-export type { OpenChatOptions } from './openChat';
+export type { OpenChatOptions, ChatReferer } from './openChat';
+export { applyAgentFilters, getAgentFilters } from './filters';
+export { stripInternalHitMetadata } from './pageContext';
 
 export const SearchIndexToolType = 'algolia_search_index';
 export const RecommendToolType = 'algolia_recommend';

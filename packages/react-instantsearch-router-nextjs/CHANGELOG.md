@@ -3,6 +3,34 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.52.0](https://github.com/algolia/instantsearch/compare/react-instantsearch-router-nextjs@7.51.1...react-instantsearch-router-nextjs@7.52.0) (2026-10-12)
+
+**Note:** Version bump only for package react-instantsearch-router-nextjs
+
+
+
+## [7.51.1](https://github.com/algolia/instantsearch/compare/react-instantsearch-router-nextjs@7.51.0...react-instantsearch-router-nextjs@7.51.1) (2026-10-12)
+
+**Note:** Version bump only for package react-instantsearch-router-nextjs
+
+
+
+
+
+## [7.51.0](https://github.com/algolia/instantsearch/compare/react-instantsearch-router-nextjs@7.50.1...react-instantsearch-router-nextjs@7.51.0) (2026-10-01)
+
+**Note:** Version bump only for package react-instantsearch-router-nextjs
+
+
+
+## [7.50.1](https://github.com/algolia/instantsearch/compare/react-instantsearch-router-nextjs@7.50.0...react-instantsearch-router-nextjs@7.50.1) (2026-09-29)
+
+**Note:** Version bump only for package react-instantsearch-router-nextjs
+
+
+
+
+
 ## [7.50.0](https://github.com/algolia/instantsearch/compare/react-instantsearch-router-nextjs@7.49.2...react-instantsearch-router-nextjs@7.50.0) (2026-09-22)
 
 **Note:** Version bump only for package react-instantsearch-router-nextjs

@@ -6,19 +6,22 @@ import { ChatLayoutSwitcher } from '../components/ChatLayoutSwitcher';
 import { WidgetAiAutocomplete } from '../components/widgets/WidgetAiAutocomplete';
 import { WidgetChat, type ChatLayout } from '../components/widgets/WidgetChat';
 import { WidgetChatTrigger } from '../components/widgets/WidgetChatTrigger';
-import { WidgetHits } from '../components/widgets/WidgetHits';
+import { WidgetCompareBar } from '../components/widgets/WidgetCompareBar';
+import { WidgetHitsWithCompare } from '../components/widgets/WidgetHits';
 import {
   WidgetPromptSuggestionsCustom,
   WidgetPromptSuggestionsPdp,
   WidgetPromptSuggestionsPlp,
 } from '../components/widgets/WidgetPromptSuggestions';
+import { WidgetResultCard } from '../components/widgets/WidgetResultCard';
+import { WidgetSearchBox } from '../components/widgets/WidgetSearchBox';
 import { WidgetSwitcher } from '../components/WidgetSwitcher';
 import { ChatLayoutContext } from '../context/chatLayout';
 import { SearchContext } from '../context/search';
 
 import type { ChatRenderState } from 'instantsearch.js/es/connectors/chat/connectChat';
 
-const searchClient = algoliasearch(
+const algoliaClient = algoliasearch(
   'latency',
   '6be0576ff61c053d5f9a3225e2a90f76'
 );
@@ -30,7 +33,7 @@ export function AgenticView() {
   if (searchRef.current === null) {
     searchRef.current = instantsearch({
       indexName: INDEX_NAME,
-      searchClient,
+      searchClient: algoliaClient,
     });
   }
 
@@ -56,14 +59,18 @@ export function AgenticView() {
     <SearchContext.Provider value={searchRef.current}>
       <ChatLayoutContext.Provider value={chatLayout}>
         <div class="flex flex-col gap-2">
-          {/* Row 1: AI autocomplete */}
+          {/* Row 1: AI autocomplete | searchBox. The autocomplete only sets
+              the page query on submit; searchBox does so as you type, which
+              is how the resultCard below reacts while typing. */}
           <WidgetSwitcher
+            destroy
             widgets={[
               {
                 title: 'autocomplete (showPromptSuggestions + aiMode)',
                 body: WidgetAiAutocomplete,
                 docs: ['autocomplete'],
               },
+              { title: 'searchBox', body: () => <WidgetSearchBox /> },
             ]}
           />
 
@@ -109,8 +116,28 @@ export function AgenticView() {
             </ChatLayoutSwitcher>
           </div>
 
-          {/* Row 4: Hits */}
-          <WidgetSwitcher widgets={[{ title: 'hits', body: WidgetHits }]} />
+          {/* Row 4: ResultCard (the chat above is its "continue in chat"
+              target: same index, same agentId) */}
+          <WidgetSwitcher
+            widgets={[{ title: 'resultCard', body: WidgetResultCard }]}
+          />
+
+          {/* Row 5: CompareBar (the chat above is its hand-off target; the
+              hits below carry the per-hit toggles that fill its selection) */}
+          <WidgetSwitcher
+            widgets={[{ title: 'compareBar', body: WidgetCompareBar }]}
+          />
+
+          {/* Row 6: Hits, with Compare toggles */}
+          <WidgetSwitcher
+            widgets={[
+              {
+                title: 'hits (+ compare)',
+                body: WidgetHitsWithCompare,
+                docs: ['hits', 'compareBar'],
+              },
+            ]}
+          />
         </div>
       </ChatLayoutContext.Provider>
     </SearchContext.Provider>

@@ -6,6 +6,7 @@ import {
   getTextContent,
   hasTextContent,
   isPartTool,
+  isSilentUserMessage,
   isStatusBusy,
 } from '../../lib/utils/chat';
 import { createButtonComponent } from '../Button';
@@ -958,38 +959,43 @@ export function createChatMessagesComponent({
               />
             )}
 
-            {messages.map((message) => (
-              <DefaultMessage
-                key={message.id}
-                message={message}
-                isCurrentMessage={context.lastMessage?.id === message.id}
-                status={status}
-                userMessageProps={userMessageProps}
-                assistantMessageProps={assistantMessageProps}
-                indexUiState={indexUiState}
-                setIndexUiState={setIndexUiState}
-                onReload={onReload}
-                onFeedback={onFeedback}
-                feedbackState={feedbackState}
-                actionsComponent={ActionsComponent}
-                translations={translations}
-                classNames={messageClassNames}
-                messageTranslations={messageTranslations}
-                context={context}
-                suggestionsElement={
-                  status === 'ready' &&
-                  message.role === 'assistant' &&
-                  context.lastMessage?.id === message.id
-                    ? suggestionsElement
-                    : undefined
-                }
-                loaderElement={
-                  isLoaderInline && context.lastMessage?.id === message.id
-                    ? loaderElement
-                    : undefined
-                }
-              />
-            ))}
+            {/* A silent user message (a prompt shortcut with no display
+                text, or one still awaiting it) stays in the transcript and
+                on the wire but gets no bubble. */}
+            {messages.map((message) =>
+              isSilentUserMessage(message) ? null : (
+                <DefaultMessage
+                  key={message.id}
+                  message={message}
+                  isCurrentMessage={context.lastMessage?.id === message.id}
+                  status={status}
+                  userMessageProps={userMessageProps}
+                  assistantMessageProps={assistantMessageProps}
+                  indexUiState={indexUiState}
+                  setIndexUiState={setIndexUiState}
+                  onReload={onReload}
+                  onFeedback={onFeedback}
+                  feedbackState={feedbackState}
+                  actionsComponent={ActionsComponent}
+                  translations={translations}
+                  classNames={messageClassNames}
+                  messageTranslations={messageTranslations}
+                  context={context}
+                  suggestionsElement={
+                    status === 'ready' &&
+                    message.role === 'assistant' &&
+                    context.lastMessage?.id === message.id
+                      ? suggestionsElement
+                      : undefined
+                  }
+                  loaderElement={
+                    isLoaderInline && context.lastMessage?.id === message.id
+                      ? loaderElement
+                      : undefined
+                  }
+                />
+              )
+            )}
 
             {!isLoaderInline && loaderElement}
 

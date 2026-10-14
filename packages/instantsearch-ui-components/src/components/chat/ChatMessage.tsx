@@ -1,7 +1,6 @@
 /** @jsx createElement */
-import { compiler } from 'markdown-to-jsx';
-
 import { cx, startsWith } from '../../lib';
+import { compiler } from '../../lib/markdown-to-jsx';
 import {
   createClientSideToolContextExtras,
   findTool,
@@ -567,7 +566,6 @@ export function createChatMessageComponent({
         }
         const markdown = compiler(part.text, {
           createElement: createElement as any,
-          disableParsingRawHTML: true,
         });
         return <span key={`${message.id}-${index}`}>{markdown}</span>;
       }
