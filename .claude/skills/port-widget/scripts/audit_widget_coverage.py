@@ -284,7 +284,6 @@ def build_rows(
         "trending-items",
         "looking-similar",
         "recommended-for-you",
-        "filter-suggestions",
         "chat",
     }:
         notes.append(

@@ -27,7 +27,6 @@ import {
   useRecommendedForYou,
   useTrendingFacets,
   useLookingSimilar,
-  useFilterSuggestions,
   useCompare,
 } from '..';
 
@@ -47,7 +46,6 @@ import type {
   UseRecommendedForYouProps,
   UseTrendingFacetsProps,
   UseLookingSimilarProps,
-  UseFilterSuggestionsProps,
   UseCompareProps,
 } from '..';
 import type { TestOptionsMap, TestSetupsMap } from '@instantsearch/tests';
@@ -501,41 +499,6 @@ const testSetups: TestSetupsMap<TestSuites, 'react'> = {
     render(<App />);
   },
   createChatConnectorTests: () => {},
-  createFilterSuggestionsConnectorTests: ({
-    instantSearchOptions,
-    widgetParams,
-  }) => {
-    function CustomFilterSuggestions(props: UseFilterSuggestionsProps) {
-      const { suggestions, refine, isLoading } = useFilterSuggestions(props);
-      useRefinementList({ attribute: 'brand' });
-
-      return (
-        <div data-testid="FilterSuggestions-root">
-          {isLoading && (
-            <div data-testid="FilterSuggestions-loading">Loading...</div>
-          )}
-          <ul data-testid="FilterSuggestions-list">
-            {suggestions.map((suggestion) => (
-              <li key={`${suggestion.attribute}-${suggestion.value}`}>
-                <button
-                  data-testid="FilterSuggestions-refine"
-                  onClick={() => refine(suggestion.attribute, suggestion.value)}
-                >
-                  {suggestion.label} ({suggestion.count})
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      );
-    }
-
-    render(
-      <InstantSearch {...instantSearchOptions}>
-        <CustomFilterSuggestions {...widgetParams} />
-      </InstantSearch>
-    );
-  },
   createCompareConnectorTests: ({ instantSearchOptions, widgetParams }) => {
     const {
       products = [],
@@ -640,7 +603,6 @@ const testOptions: TestOptionsMap<TestSuites> = {
   createLookingSimilarConnectorTests: { act },
   createRecommendedForYouConnectorTests: { act },
   createChatConnectorTests: { act, skippedTests: { options: true } },
-  createFilterSuggestionsConnectorTests: { act },
   createCompareConnectorTests: { act },
 };
 

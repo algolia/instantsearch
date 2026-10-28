@@ -40,7 +40,6 @@ export * from './connectors/useTrendingItems';
 export * from './connectors/useTrendingFacets';
 export * from './connectors/useLookingSimilar';
 export * from './connectors/useRecommendedForYou';
-export * from './connectors/useFilterSuggestions';
 export * from './hooks/useConnector';
 export * from './hooks/useInstantSearch';
 export * from './lib/wrapPromiseWithState';
