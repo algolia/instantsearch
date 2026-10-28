@@ -29,4 +29,3 @@ export * from './ToggleRefinement';
 export * from './RecommendedForYou';
 export * from './TrendingItems';
 export * from './TrendingFacets';
-export * from './FilterSuggestions';
