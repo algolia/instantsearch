@@ -1,30 +1,22 @@
 /** @jsx h */
 
+import { connectRecommendedForYou } from 'instantsearch-core';
+import { createDocumentationMessageGenerator } from 'instantsearch-core/internal';
 import { createRecommendedForYouComponent } from 'instantsearch-ui-components';
 import { Fragment, h, render } from 'preact';
 
 import TemplateComponent from '../../components/Template/Template';
-import connectRecommendedForYou from '../../connectors/recommended-for-you/connectRecommendedForYou';
 import { prepareTemplateProps } from '../../lib/templating';
-import {
-  getContainerNode,
-  createDocumentationMessageGenerator,
-} from '../../lib/utils';
+import { getContainerNode } from '../../lib/utils';
 
+import type { PreparedTemplateProps } from '../../lib/templating';
+import type { Template, TemplateWithSendEvent } from '../../types';
 import type {
   RecommendedForYouWidgetDescription,
   RecommendedForYouConnectorParams,
   RecommendedForYouRenderState,
-} from '../../connectors/recommended-for-you/connectRecommendedForYou';
-import type { PreparedTemplateProps } from '../../lib/templating';
-import type {
-  Template,
-  WidgetFactory,
-  Renderer,
-  BaseHit,
-  Hit,
-  TemplateWithBindEvent,
-} from '../../types';
+} from 'instantsearch-core';
+import type { WidgetFactory, Hit, Renderer, BaseHit } from 'instantsearch-core';
 import type {
   RecommendClassNames,
   RecommendedForYouProps as RecommendedForYouUiProps,
