@@ -1,5 +1,5 @@
+import { connectRecommendedForYou } from 'instantsearch-core';
 import { createRecommendedForYouComponent } from 'instantsearch-ui-components';
-import { connectRecommendedForYou } from 'instantsearch.js/es/connectors/index';
 
 import { createSuitMixin } from '../mixins/suit';
 import { createWidgetMixin } from '../mixins/widget';
