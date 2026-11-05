@@ -46,9 +46,6 @@ options:
     description: Threshold for the recommendations confidence score (between 0 and 100)
   - name: queryParameters
     description: Search parameters to send. Only `userToken`, `analytics`, `clickAnalytics`, `analyticsTags`, `filters`, `facetFilters`, `numericFilters`, `tagFilters`, `attributesToRetrieve`, `enableRules`, `ruleContexts` and `getRankingInfo` are supported. `userToken` overrides the token of the insights middleware.
-  - name: escapeHTML
-    description: Whether to escape HTML in the highlighted and snippeted values of the hits.
-    default: true
   - name: transformItems
     description: Function which receives the items, which will be called before displaying them. Should return a new array with the same shape as the original array. Useful for mapping over the items to transform, remove or reorder them
 translations:

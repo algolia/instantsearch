@@ -43,7 +43,6 @@ export function RecommendedForYou<TItem extends BaseHit = BaseHit>({
   limit,
   threshold,
   queryParameters,
-  escapeHTML,
   transformItems,
   itemComponent,
   headerComponent,
@@ -57,7 +56,6 @@ export function RecommendedForYou<TItem extends BaseHit = BaseHit>({
       limit,
       threshold,
       queryParameters,
-      escapeHTML,
       transformItems,
     },
     { $$widgetType: 'ais.recommendedForYou' }

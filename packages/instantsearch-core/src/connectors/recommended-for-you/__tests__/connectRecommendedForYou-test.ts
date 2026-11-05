@@ -122,7 +122,6 @@ describe('connectRecommendedForYou', () => {
     it('never adds highlight tags, which the API rejects for this model', () => {
       const makeWidget = connectRecommendedForYou(() => {});
       const widget = makeWidget({
-        escapeHTML: true,
         queryParameters: { userToken: 'token' },
       });
 
@@ -171,7 +170,7 @@ describe('connectRecommendedForYou', () => {
       queryID: 'queryID',
     });
 
-    it('escapes the hits by default', () => {
+    it('does not escape the hits by default', () => {
       const makeWidget = connectRecommendedForYou(() => {});
       const widget = makeWidget({});
       const helper = algoliasearchHelper(createSearchClient(), '', {});
@@ -190,29 +189,13 @@ describe('connectRecommendedForYou', () => {
           __queryID: 'queryID',
           _highlightResult: {
             name: {
-              value: '&lt;b&gt;Apple&lt;/b&gt;',
+              value: '<b>Apple</b>',
               matchLevel: 'none',
               matchedWords: [],
             },
           },
         }),
       ]);
-    });
-
-    it('does not escape the hits with escapeHTML: false', () => {
-      const makeWidget = connectRecommendedForYou(() => {});
-      const widget = makeWidget({ escapeHTML: false });
-      const helper = algoliasearchHelper(createSearchClient(), '', {});
-
-      const { items } = widget.getWidgetRenderState({
-        ...createRenderOptions({ helper }),
-        // @ts-ignore v4 and v5 client types expect search results here, v3 types are `any`
-        results: results(),
-      });
-
-      expect(items[0]._highlightResult).toEqual({
-        name: { value: '<b>Apple</b>', matchLevel: 'none', matchedWords: [] },
-      });
     });
   });
 

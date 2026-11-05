@@ -23,7 +23,6 @@ export function createOptionsTests(
             userToken: 'user-1',
             facetFilters: ['brand:Apple'],
           },
-          escapeHTML: false,
         },
       };
 
