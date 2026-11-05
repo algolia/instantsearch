@@ -2,7 +2,6 @@ import {
   createDocumentationMessageGenerator,
   checkRendering,
   noop,
-  escapeHits,
   createSendEventForHits,
   addAbsolutePosition,
   addQueryID,
@@ -78,12 +77,6 @@ export type RecommendedForYouConnectorParams<
    */
   queryParameters?: RecommendedForYouQuery['queryParameters'];
   /**
-   * Whether to escape HTML tags from items string values.
-   *
-   * @default true
-   */
-  escapeHTML?: boolean;
-  /**
    * Function to transform the items passed to the templates.
    */
   transformItems?: TransformItems<
@@ -124,8 +117,6 @@ export default (function connectRecommendedForYou<
       limit,
       threshold,
       queryParameters,
-      // @MAJOR: this can default to false
-      escapeHTML = true,
       transformItems = ((items) => items) as NonNullable<
         RecommendedForYouConnectorParams<THit>['transformItems']
       >,
@@ -201,12 +192,6 @@ export default (function connectRecommendedForYou<
         }
         if (results === null || results === undefined) {
           return { items: [], widgetParams, sendEvent };
-        }
-
-        // Highlight tags can't be requested for this model, so only the hits are
-        // escaped.
-        if (escapeHTML && results.hits.length > 0) {
-          results.hits = escapeHits(results.hits);
         }
 
         const itemsWithAbsolutePosition = addAbsolutePosition(
