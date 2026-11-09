@@ -3119,7 +3119,7 @@ export function createOptionsTests(
                 templates: {
                   item: (hit) =>
                     createPreactElement('img', {
-                      src: (hit as typeof hit & { thumbnail_url: string })
+                      src: (hit as unknown as { thumbnail_url: string })
                         .thumbnail_url,
                       alt: '',
                     }),
@@ -3130,7 +3130,7 @@ export function createOptionsTests(
                 itemComponent: ({ item }) => (
                   <img
                     src={
-                      (item as typeof item & { thumbnail_url: string })
+                      (item as unknown as { thumbnail_url: string })
                         .thumbnail_url
                     }
                     alt=""

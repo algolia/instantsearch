@@ -1017,7 +1017,9 @@ function InnerAutocomplete<TItem extends BaseHit = BaseHit>({
   const promptSuggestionsIndexName = showPromptSuggestions?.indexName;
   const promptSuggestionsLimit =
     showPromptSuggestions?.searchParameters?.hitsPerPage ?? 3;
-  const indicesForPanel = useMemo(
+  const indicesForPanel = useMemo<
+    ReturnType<typeof useAutocomplete>['indices']
+  >(
     () =>
       indices.map((index) => {
         const dedupedHits =
@@ -1044,7 +1046,7 @@ function InnerAutocomplete<TItem extends BaseHit = BaseHit>({
               { objectID: string } & Record<string, unknown>
             >,
             limit: promptSuggestionsLimit,
-          }),
+          }) as typeof dedupedHits,
         };
       }),
     [
@@ -1321,12 +1323,7 @@ function InnerAutocomplete<TItem extends BaseHit = BaseHit>({
       }}
     >
       {PanelComponent ? (
-        <PanelComponent
-          elements={elements}
-          indices={
-            indicesForPanel as ReturnType<typeof useAutocomplete>['indices']
-          }
-        />
+        <PanelComponent elements={elements} indices={indicesForPanel} />
       ) : (
         Object.keys(elements).map((elementId) => elements[elementId])
       )}
