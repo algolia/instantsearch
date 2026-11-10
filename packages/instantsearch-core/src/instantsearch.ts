@@ -183,7 +183,6 @@ class InstantSearch<
     null;
   public future: NonNullable<InstantSearchOptions<TUiState>['future']>;
   public helper: AlgoliaSearchHelper | null;
-  public mainHelper: AlgoliaSearchHelper | null;
   public mainIndex: IndexWidget;
   public started: boolean;
   public renderState: RenderState = {};
@@ -296,7 +295,6 @@ For more information, visit https://www.algolia.com/doc/guides/getting-insights-
     this.indexName = indexName;
     this.compositionID = compositionID;
     this.helper = null;
-    this.mainHelper = null;
     this.mainIndex = indexWidget({
       // we use an index widget to render compositions
       // this only works because there's only one composition index allow for now
@@ -452,17 +450,17 @@ For more information, visit https://www.algolia.com/doc/guides/getting-insights-
     // This Helper is used for the queries, we don't care about its state. The
     // states are managed at the `index` level. We use this Helper to create
     // DerivedHelper scoped into the `index` widgets.
-    // In Vue InstantSearch' hydrate, a main helper gets set before start, so
+    // In Vue InstantSearch' hydrate, the helper gets set before start, so
     // we need to respect this helper as a way to keep all listeners correct.
-    const mainHelper =
-      this.mainHelper || algoliasearchHelper(this.client, this.indexName);
+    const helper =
+      this.helper || algoliasearchHelper(this.client, this.indexName);
 
     if (this.compositionID) {
-      mainHelper.searchForFacetValues =
-        mainHelper.searchForCompositionFacetValues.bind(mainHelper);
+      helper.searchForFacetValues =
+        helper.searchForCompositionFacetValues.bind(helper);
     }
 
-    mainHelper.search = () => {
+    helper.search = () => {
       const hasSearchOrRecommendWidget =
         this._hasSearchWidget || this._hasRecommendWidget;
 
@@ -485,9 +483,9 @@ For more information, visit https://www.algolia.com/doc/guides/getting-insights-
       // is impacted.
       if (this._hasSearchWidget) {
         if (this.compositionID) {
-          mainHelper.searchWithComposition();
+          helper.searchWithComposition();
         } else {
-          mainHelper.searchOnlyWithDerivedHelpers();
+          helper.searchOnlyWithDerivedHelpers();
         }
       }
 
@@ -495,24 +493,21 @@ For more information, visit https://www.algolia.com/doc/guides/getting-insights-
         // Set again by the index widgets for this request, so it doesn't stay
         // true after the held-back widget is removed or gets its own token.
         this._hasHeldBackRecommendedForYou = false;
-        mainHelper.recommend();
+        helper.recommend();
 
         // No request is sent when every Recommend query is held back or
         // cached, so no result comes to reset the status from `loading`.
-        if (
-          !this._hasSearchWidget &&
-          mainHelper._currentNbRecommendQueries === 0
-        ) {
+        if (!this._hasSearchWidget && helper._currentNbRecommendQueries === 0) {
           this.scheduleRender();
         }
       }
 
-      return mainHelper;
+      return helper;
     };
 
     // Only the "main" Helper emits the `error` event vs the one for `search`
     // and `results` that are also emitted on the derived one.
-    mainHelper.on('error', (error) => {
+    helper.on('error', (error) => {
       if (!(error instanceof Error)) {
         // typescript lies here, error is in some cases { name: string, message: string }
         const err = error as Record<string, any>;
@@ -529,7 +524,7 @@ For more information, visit https://www.algolia.com/doc/guides/getting-insights-
       this.emit('error', error);
     });
 
-    this.mainHelper = mainHelper;
+    this.helper = helper;
 
     this.middleware.forEach(({ instance }) => {
       instance.subscribe();
@@ -543,7 +538,7 @@ For more information, visit https://www.algolia.com/doc/guides/getting-insights-
 
     if (this._initialResults) {
       hydrateSearchClient(this.client, this._initialResults);
-      hydrateRecommendCache(this.mainHelper, this._initialResults);
+      hydrateRecommendCache(this.helper, this._initialResults);
 
       const originalScheduleSearch = this.scheduleSearch;
       // We don't schedule a first search when initial results are provided
@@ -582,10 +577,6 @@ For more information, visit https://www.algolia.com/doc/guides/getting-insights-
       this.scheduleSearch();
     }
 
-    // Keep the previous reference for legacy purpose, some pattern use
-    // the direct Helper access `search.helper` (e.g multi-index).
-    this.helper = this.mainIndex.getHelper();
-
     // track we started the search if we add more widgets,
     // to init them directly after add
     this.started = true;
@@ -598,7 +589,7 @@ For more information, visit https://www.algolia.com/doc/guides/getting-insights-
     // added when `insights` is unset and the initial results possess `queryID`.
     // Any user-provided middleware will be added later and override this one.
     if (typeof this._insights === 'undefined') {
-      mainHelper.derivedHelpers[0].once('result', () => {
+      helper.derivedHelpers[0].once('result', () => {
         const hasAutomaticInsights = this.mainIndex
           .getScopedResults()
           .some(({ results }) => results?._automaticInsights);
@@ -634,8 +625,7 @@ For more information, visit https://www.algolia.com/doc/guides/getting-insights-
     // The helper needs to be reset to perform the next search from a fresh state.
     // If not reset, it would use the state stored before calling `dispose()`.
     this.removeAllListeners();
-    this.mainHelper?.removeAllListeners();
-    this.mainHelper = null;
+    this.helper?.removeAllListeners();
     this.helper = null;
     this._hasHeldBackRecommendedForYou = false;
 
@@ -650,13 +640,13 @@ For more information, visit https://www.algolia.com/doc/guides/getting-insights-
 
   public scheduleSearch = defer(() => {
     if (this.started) {
-      this.mainHelper!.search();
+      this.helper!.search();
     }
   });
 
   public scheduleRender = defer(
     (shouldResetStatus: boolean = true) => {
-      if (!this.mainHelper?.hasPendingRequests()) {
+      if (!this.helper?.hasPendingRequests()) {
         clearTimeout(this._searchStalledTimer);
         this._searchStalledTimer = null;
 
@@ -704,7 +694,7 @@ For more information, visit https://www.algolia.com/doc/guides/getting-insights-
     callOnStateChange: boolean = true,
     onApply?: (notifiedUiState: TUiState) => void
   ): void {
-    if (!this.mainHelper) {
+    if (!this.helper) {
       throw new Error(
         withUsage('The `start` method needs to be called before `setUiState`.')
       );
@@ -797,13 +787,13 @@ For more information, visit https://www.algolia.com/doc/guides/getting-insights-
   }
 
   public refresh() {
-    if (!this.mainHelper) {
+    if (!this.helper) {
       throw new Error(
         withUsage('The `start` method needs to be called before `refresh`.')
       );
     }
 
-    this.mainHelper.clearCache().search();
+    this.helper.clearCache().search();
   }
 }
 

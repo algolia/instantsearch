@@ -4157,7 +4157,7 @@ data: [DONE]`,
             })
           );
 
-          const mainHelper = instantSearchInstance.mainHelper!;
+          const mainHelper = instantSearchInstance.helper!;
           const setUserToken = (userToken: string | undefined) =>
             mainHelper.overrideStateWithoutTriggeringChangeEvent(
               mainHelper.state.setQueryParameter('userToken', userToken)
@@ -4919,7 +4919,7 @@ data: [DONE]`,
 
       expect(search.status).toBe('idle');
 
-      search.mainHelper!.search();
+      search.helper!.search();
       await wait(0);
       searches[1].rejecter(new Error('SERVER_ERROR'));
       await errorEvent;
@@ -4950,7 +4950,7 @@ data: [DONE]`,
       searches[0].resolver();
       await wait(0);
 
-      search.mainHelper!.search();
+      search.helper!.search();
       await wait(0);
       searches[1].rejecter(new Error('SERVER_ERROR'));
       await errorEvent;
@@ -4981,7 +4981,7 @@ data: [DONE]`,
       searches[0].resolver();
       await wait(0);
 
-      search.mainHelper!.search();
+      search.helper!.search();
       await wait(0);
       searches[1].rejecter(new Error('SERVER_ERROR'));
       await errorEvent;

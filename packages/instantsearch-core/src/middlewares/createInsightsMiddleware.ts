@@ -209,7 +209,7 @@ export function createInsightsMiddleware<
       started() {
         insightsClient('addAlgoliaAgent', 'insights-middleware');
 
-        helper = instantSearchInstance.mainHelper!;
+        helper = instantSearchInstance.helper!;
 
         const { queue: queueAtStart } = insightsClient;
 
@@ -287,7 +287,7 @@ export function createInsightsMiddleware<
                 helper.once('recommendQueueEmpty', () => {
                   Promise.resolve().then(() => {
                     if (
-                      instantSearchInstance.mainHelper === helper &&
+                      instantSearchInstance.helper === helper &&
                       helper._currentNbRecommendQueries === 0
                     ) {
                       helper.recommend();
@@ -399,7 +399,7 @@ export function createInsightsMiddleware<
 
         const viewedObjectIDs = new Set<string>();
         let lastQueryId: string | undefined;
-        instantSearchInstance.mainHelper!.derivedHelpers[0].on(
+        instantSearchInstance.helper!.derivedHelpers[0].on(
           'result',
           ({ results }) => {
             if (
@@ -569,7 +569,7 @@ function getInitialParameters(
     instantSearchInstance._initialResults?.[instantSearchInstance.indexName]
       ?.state || {};
 
-  const stateFromHelper = instantSearchInstance.mainHelper!.state;
+  const stateFromHelper = instantSearchInstance.helper!.state;
 
   return {
     userToken: stateFromInitialResults.userToken || stateFromHelper.userToken,

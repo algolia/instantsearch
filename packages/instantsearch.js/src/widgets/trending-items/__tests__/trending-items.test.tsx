@@ -322,7 +322,7 @@ describe('trendingItems', () => {
       expect(item).not.toBeNull();
 
       // A search renders every widget again.
-      search.mainHelper!.setQuery('query').search();
+      search.helper!.setQuery('query').search();
       await wait(0);
 
       expect(container.querySelector('.ais-Carousel-list')).toBe(list);
