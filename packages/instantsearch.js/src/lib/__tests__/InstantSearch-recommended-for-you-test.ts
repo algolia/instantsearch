@@ -340,8 +340,8 @@ describe('recommended-for-you', () => {
     search.start();
     // Registered before the middleware's listener, so it runs first: a
     // request sent between the last response and the replay.
-    search.mainHelper!.once('recommendQueueEmpty', () => {
-      search.mainHelper!.recommend();
+    search.helper!.once('recommendQueueEmpty', () => {
+      search.helper!.recommend();
     });
 
     await wait(0);

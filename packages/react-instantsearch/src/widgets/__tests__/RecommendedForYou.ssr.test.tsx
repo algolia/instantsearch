@@ -247,7 +247,7 @@ describe('RecommendedForYou server-side rendering', () => {
       ).toBe('No recommendations');
 
       expect(
-        (browserInstance!.mainHelper!.state as { userToken?: string }).userToken
+        (browserInstance!.helper!.state as { userToken?: string }).userToken
       ).toBe(serverToken);
     });
   });
