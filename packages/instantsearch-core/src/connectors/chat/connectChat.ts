@@ -1029,7 +1029,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           }) => {
             // Read per send: the Insights middleware can switch the token
             // mid-conversation (e.g. once the shopper signs in).
-            const userToken = instantSearchInstance.mainHelper?.state.userToken;
+            const userToken = instantSearchInstance.helper?.state.userToken;
             return {
               // Bypass cache when regenerating to ensure fresh responses
               api: trigger === 'regenerate-message' ? createApi(true) : baseApi,
