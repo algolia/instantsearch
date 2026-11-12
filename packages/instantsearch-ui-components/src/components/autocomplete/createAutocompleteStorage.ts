@@ -1,4 +1,4 @@
-import { find, TAG_PLACEHOLDER } from 'instantsearch-core';
+import { TAG_PLACEHOLDER } from 'instantsearch-core';
 
 import type { UsePropGetters } from './createAutocompletePropGetters';
 import type { Hooks } from '../../types';
@@ -80,7 +80,7 @@ export function createAutocompleteStorage({
               ...index,
               hits: index.hits.filter(
                 (hit) =>
-                  !find(storageHits, (storageHit) =>
+                  !storageHits.find((storageHit) =>
                     isSameQuery(storageHit.query, hit.query)
                   )
               ),
