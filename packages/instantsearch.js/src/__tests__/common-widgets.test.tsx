@@ -4,10 +4,10 @@
 
 import { runTestSuites } from '@instantsearch/tests';
 import * as suites from '@instantsearch/tests/widgets';
+import { connectChatTrigger, connectCompare } from 'instantsearch-core';
 import { Chat as InstantSearchChat } from 'instantsearch-core/internal';
 
-import { connectChatTrigger, connectCompare } from '../connectors';
-import instantsearch from '../index.es';
+import { instantsearch } from '../index.es';
 import {
   hierarchicalMenu,
   breadcrumb,

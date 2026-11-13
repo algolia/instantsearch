@@ -4,8 +4,8 @@ import { waitFor } from '@testing-library/dom';
 
 import type { ChatWidgetSetup, OpenChatFromTrigger } from '.';
 import type { TestOptions } from '../../common';
-import type { UIMessageChunk } from 'instantsearch-core';
-import type { UIMessage } from 'instantsearch-core';
+import type { UIMessageChunk } from 'instantsearch.js';
+import type { UIMessage } from 'instantsearch.js';
 
 const TOKEN = '__SHORTCUT_size_guide__';
 const DISPLAY_TEXT = 'What size should I get?';
