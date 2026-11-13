@@ -10,7 +10,7 @@ import {
 import { wait } from '@instantsearch/testutils/wait';
 import { walkIndex } from 'instantsearch-core/internal';
 
-import instantsearch from '../../..';
+import { instantsearch } from '../../../index.es';
 import refinementList from '../../refinement-list/refinement-list';
 import { autocomplete } from '../autocomplete';
 

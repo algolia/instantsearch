@@ -7,7 +7,7 @@ import { createDefaultWidgetParams, openChat } from './utils';
 
 import type { ChatWidgetSetup, ReactChatWidgetParams } from '.';
 import type { Act, TestOptions } from '../../common';
-import type { UIMessageChunk } from 'instantsearch-core';
+import type { UIMessageChunk } from 'instantsearch.js';
 
 // Each reply stays open until the test ends it.
 async function setupChatWithOpenReplies(

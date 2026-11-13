@@ -15,8 +15,8 @@ import { createTranslationsTests } from './translations';
 import { createUserTokenTests } from './user-token';
 
 import type { TestOptions, TestSetup } from '../../common';
-import type { OpenChatOptions } from 'instantsearch.js/es/lib/chat';
-import type { ChatWidget } from 'instantsearch.js/es/widgets/chat/chat';
+import type { OpenChatOptions } from 'instantsearch-core/internal';
+import type { ChatWidget } from 'instantsearch.js';
 import type { ChatProps } from 'react-instantsearch';
 
 export type OpenChatFromTrigger = (options?: OpenChatOptions) => boolean;
