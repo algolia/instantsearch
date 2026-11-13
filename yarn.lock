@@ -17225,7 +17225,6 @@ __metadata:
     algoliasearch-helper: "npm:3.31.0"
     instantsearch-ui-components: "npm:0.48.0"
     instantsearch.css: "npm:8.27.0"
-    instantsearch.js: "npm:4.125.0"
     react: "npm:19.0.0"
     react-dom: "npm:19.0.0"
     react-instantsearch: "npm:7.57.0"
@@ -17246,7 +17245,6 @@ __metadata:
     algoliasearch-helper: "npm:3.31.0"
     instantsearch-ui-components: "npm:0.48.0"
     instantsearch.css: "npm:8.27.0"
-    instantsearch.js: "npm:4.125.0"
     react: "npm:19.0.0"
     react-compound-slider: "npm:3.4.0"
     react-dom: "npm:19.0.0"
@@ -17268,7 +17266,6 @@ __metadata:
     algoliasearch-helper: "npm:3.31.0"
     instantsearch-ui-components: "npm:0.48.0"
     instantsearch.css: "npm:8.27.0"
-    instantsearch.js: "npm:4.125.0"
     react: "npm:19.0.0"
     react-dom: "npm:19.0.0"
     react-instantsearch: "npm:7.57.0"
@@ -17291,7 +17288,6 @@ __metadata:
     eslint-config-next: "npm:16.0.7"
     instantsearch-ui-components: "npm:0.48.0"
     instantsearch.css: "npm:8.27.0"
-    instantsearch.js: "npm:4.125.0"
     next: "npm:16.0.7"
     react: "npm:19.0.0"
     react-dom: "npm:19.0.0"
@@ -17312,7 +17308,6 @@ __metadata:
     eslint: "npm:^9.0.0"
     eslint-config-next: "npm:16.0.7"
     instantsearch.css: "npm:8.27.0"
-    instantsearch.js: "npm:4.125.0"
     next: "npm:16.0.7"
     react: "npm:19.0.0"
     react-dom: "npm:19.0.0"
@@ -17334,7 +17329,6 @@ __metadata:
     eslint-config-next: "npm:16.0.7"
     instantsearch-ui-components: "npm:0.48.0"
     instantsearch.css: "npm:8.27.0"
-    instantsearch.js: "npm:4.125.0"
     next: "npm:16.0.7"
     react: "npm:19.0.0"
     react-dom: "npm:19.0.0"
@@ -17355,7 +17349,6 @@ __metadata:
     algoliasearch-helper: "npm:3.31.0"
     instantsearch-ui-components: "npm:0.48.0"
     instantsearch.css: "npm:8.27.0"
-    instantsearch.js: "npm:4.125.0"
     react: "npm:19.0.0"
     react-dom: "npm:19.0.0"
     react-instantsearch: "npm:7.57.0"
@@ -17376,8 +17369,6 @@ __metadata:
     algoliasearch: "npm:5.67.0"
     expo: "npm:~53.0.0"
     expo-status-bar: "npm:~2.2.3"
-    instantsearch-core: "npm:0.1.0"
-    instantsearch.js: "npm:4.125.0"
     react: "npm:19.0.0"
     react-dom: "npm:19.0.0"
     react-instantsearch-core: "npm:7.57.0"
@@ -17397,7 +17388,6 @@ __metadata:
     algoliasearch-helper: "npm:3.31.0"
     express: "npm:4.17.1"
     instantsearch-ui-components: "npm:0.48.0"
-    instantsearch.js: "npm:4.125.0"
     react: "npm:19.0.0"
     react-dom: "npm:19.0.0"
     react-instantsearch: "npm:7.57.0"
@@ -20846,7 +20836,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"instantsearch-core@npm:0.1.0, instantsearch-core@workspace:packages/instantsearch-core":
+"instantsearch-core@npm:0.1.0, instantsearch-core@npm:^0.1.0, instantsearch-core@workspace:packages/instantsearch-core":
   version: 0.0.0-use.local
   resolution: "instantsearch-core@workspace:packages/instantsearch-core"
   dependencies:
@@ -31425,7 +31415,7 @@ __metadata:
     "@swc/helpers": "npm:0.5.18"
     "@types/use-sync-external-store": "npm:0.0.3"
     algoliasearch-helper: "npm:3.31.0"
-    instantsearch-core: "npm:0.1.0"
+    instantsearch-core: "npm:^0.1.0"
     react-instantsearch-core-v6: "npm:react-instantsearch-core@6.40.4"
     use-sync-external-store: "npm:^1.0.0"
   peerDependencies:
@@ -31440,7 +31430,7 @@ __metadata:
   dependencies:
     "@playwright/test": "npm:1.49.1"
     "@swc/helpers": "npm:0.5.18"
-    instantsearch-core: "npm:0.1.0"
+    instantsearch-core: "npm:^0.1.0"
     next: "npm:16.0.7"
     react-instantsearch-core: "npm:7.57.0"
     start-server-and-test: "npm:1.15.3"
@@ -31457,7 +31447,7 @@ __metadata:
   dependencies:
     "@playwright/test": "npm:1.49.1"
     "@swc/helpers": "npm:0.5.18"
-    instantsearch-core: "npm:0.1.0"
+    instantsearch-core: "npm:^0.1.0"
     react-instantsearch-core: "npm:7.57.0"
   peerDependencies:
     next: ">= 9 < 17"
@@ -31469,7 +31459,7 @@ __metadata:
   resolution: "react-instantsearch@workspace:packages/react-instantsearch"
   dependencies:
     "@swc/helpers": "npm:0.5.18"
-    instantsearch-core: "npm:0.1.0"
+    instantsearch-core: "npm:^0.1.0"
     instantsearch-ui-components: "npm:0.48.0"
     react-instantsearch-core: "npm:7.57.0"
   peerDependencies:
