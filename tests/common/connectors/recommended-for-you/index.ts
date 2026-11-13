@@ -4,7 +4,7 @@ import { createOptionsTests } from './options';
 import { createStateTests } from './state';
 
 import type { TestOptions, TestSetup } from '../../common';
-import type { RecommendedForYouConnectorParams } from 'instantsearch.js/src/connectors/recommended-for-you/connectRecommendedForYou';
+import type { RecommendedForYouConnectorParams } from 'instantsearch.js';
 
 export type RecommendedForYouConnectorSetup = TestSetup<{
   widgetParams: RecommendedForYouConnectorParams;

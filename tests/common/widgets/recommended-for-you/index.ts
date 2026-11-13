@@ -4,7 +4,7 @@ import { createLinksTests } from './links';
 import { createOptionsTests } from './options';
 
 import type { TestOptions, TestSetup } from '../../common';
-import type { RecommendedForYouWidget } from 'instantsearch.js/es/widgets/recommended-for-you/recommended-for-you';
+import type { RecommendedForYouWidget } from 'instantsearch.js';
 
 type WidgetParams = Parameters<RecommendedForYouWidget>[0];
 export type RecommendedForYouWidgetSetup = TestSetup<{
