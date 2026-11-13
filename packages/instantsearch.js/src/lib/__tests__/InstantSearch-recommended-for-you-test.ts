@@ -9,15 +9,15 @@ import {
   createSingleSearchResponse,
 } from '@instantsearch/mocks';
 import { wait } from '@instantsearch/testutils/wait';
-
 import {
   connectRecommendedForYou,
   connectSearchBox,
   connectTrendingItems,
-} from '../../connectors';
-import instantsearch from '../../index.es';
-import { createInsightsMiddleware } from '../../middlewares';
-import { warning } from '../utils';
+  createInsightsMiddleware,
+} from 'instantsearch-core';
+import { warning } from 'instantsearch-core/internal';
+
+import { instantsearch } from '../../index.es';
 
 import type { SearchClient } from '../../index.es';
 

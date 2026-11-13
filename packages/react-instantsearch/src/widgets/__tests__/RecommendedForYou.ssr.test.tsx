@@ -8,7 +8,7 @@ import {
 } from '@instantsearch/mocks';
 import { wait } from '@instantsearch/testutils/wait';
 import { act } from '@testing-library/react';
-import { resetWidgetId } from 'instantsearch.js/es/lib/utils';
+import { resetWidgetId } from 'instantsearch-core/internal';
 import React from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
