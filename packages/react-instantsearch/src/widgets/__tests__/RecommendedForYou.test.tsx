@@ -11,7 +11,7 @@ import React from 'react';
 import { Carousel } from '../../components/Carousel';
 import { RecommendedForYou } from '../RecommendedForYou';
 
-import type { Hit } from 'instantsearch.js';
+import type { Hit } from 'instantsearch-core';
 
 describe('RecommendedForYou', () => {
   test('renders with translations', async () => {
