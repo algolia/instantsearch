@@ -1,3 +1,3 @@
 'use strict';
 
-module.exports = '3.31.0';
+module.exports = '4.0.0-beta.0';

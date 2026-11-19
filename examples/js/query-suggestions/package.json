@@ -1,6 +1,6 @@
 {
   "name": "example-instantsearch-query-suggestions",
-  "version": "1.89.0",
+  "version": "1.88.0-beta.0",
   "private": true,
   "scripts": {
     "dev": "vite",
@@ -12,10 +12,10 @@
   },
   "dependencies": {
     "algoliasearch": "5.67.0",
-    "algoliasearch-helper": "3.31.0",
-    "instantsearch-ui-components": "0.48.0",
-    "instantsearch.css": "8.27.0",
-    "instantsearch.js": "4.125.0"
+    "algoliasearch-helper": "4.0.0-beta.0",
+    "instantsearch-ui-components": "1.0.0-beta.0",
+    "instantsearch.css": "9.0.0-beta.0",
+    "instantsearch.js": "5.0.0-beta.0"
   },
   "devDependencies": {
     "vite": "5.0.7",
