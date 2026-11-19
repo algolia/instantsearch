@@ -1,6 +1,6 @@
 {
   "name": "example-instantsearch-getting-started",
-  "version": "1.94.0",
+  "version": "1.94.0-beta.0",
   "private": true,
   "scripts": {
     "dev": "vite",
@@ -12,10 +12,10 @@
   },
   "dependencies": {
     "algoliasearch": "5.1.1",
-    "algoliasearch-helper": "3.30.4",
-    "instantsearch-ui-components": "0.47.0",
-    "instantsearch.css": "8.26.0",
-    "instantsearch.js": "4.124.0"
+    "algoliasearch-helper": "4.0.0-beta.0",
+    "instantsearch-ui-components": "1.0.0-beta.0",
+    "instantsearch.css": "9.0.0-beta.0",
+    "instantsearch.js": "5.0.0-beta.0"
   },
   "devDependencies": {
     "vite": "5.0.7",
