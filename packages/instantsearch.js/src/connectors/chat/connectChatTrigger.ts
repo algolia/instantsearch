@@ -46,10 +46,11 @@ export type ChatTriggerRenderState = {
    */
   toggleOpen: () => void;
   /**
-   * Opens the sibling chat widget, optionally submitting a message to it.
-   * Without a message, the chat is opened and its input focused. Returns
-   * `true` when the chat took the message. While the chat is busy, the
-   * message is queued (in memory only) and sent after the replies before it.
+   * Opens the sibling chat widget, optionally submitting a message or a
+   * prompt shortcut to it. Without either, the chat is opened and its input
+   * focused. Returns `true` when the chat took the message. While the chat is
+   * busy, the message is queued (in memory only) and sent after the replies
+   * before it.
    */
   openChat: (options?: OpenChatOptions) => boolean;
   /**
