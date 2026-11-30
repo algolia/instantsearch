@@ -16,6 +16,7 @@ import {
   createInitOptions,
   createRenderOptions,
 } from '../../../../test/createWidget';
+import { escapeFacetValue } from '../../../lib/utils';
 import connectCurrentRefinements from '../connectCurrentRefinements';
 
 import type { CurrentRefinementsConnectorParamsItem } from '../connectCurrentRefinements';
@@ -960,6 +961,103 @@ See documentation: https://www.algolia.com/doc/api-reference/widgets/current-ref
           refine: expect.any(Function),
         },
       ]);
+    });
+
+    // Widgets store facet values escaped (a leading "-" would otherwise mean
+    // "exclude"), so every facet type has to give back the raw value as label.
+    describe.each([
+      {
+        type: 'facet',
+        parameters: { facets: ['brand'] },
+        refine: (helper: AlgoliaSearchHelper, value: string) =>
+          helper.addFacetRefinement('brand', value),
+      },
+      {
+        type: 'disjunctive',
+        parameters: { disjunctiveFacets: ['brand'] },
+        refine: (helper: AlgoliaSearchHelper, value: string) =>
+          helper.addDisjunctiveFacetRefinement('brand', value),
+      },
+      {
+        type: 'hierarchical',
+        parameters: {
+          hierarchicalFacets: [{ name: 'brand', attributes: ['brand'] }],
+        },
+        refine: (helper: AlgoliaSearchHelper, value: string) =>
+          helper.toggleFacetRefinement('brand', value),
+      },
+    ])('with a $type refinement', ({ type, parameters, refine }) => {
+      it.each(['-5', '-Sale', 'Apple'])(
+        'gives the label, value and count of %s, and clears it',
+        (rawValue) => {
+          const escapedValue = escapeFacetValue(rawValue);
+          const facetHelper = algoliasearchHelper(
+            createSearchClient(),
+            'indexName',
+            parameters
+          );
+          facetHelper.search = jest.fn();
+          refine(facetHelper, escapedValue);
+
+          const rendering = jest.fn();
+          const widget = connectCurrentRefinements(rendering)({});
+          const response = createSingleSearchResponse({
+            facets: { brand: { [rawValue]: 3, other: 1 } },
+          });
+
+          widget.render!(
+            createRenderOptions({
+              scopedResults: [
+                {
+                  indexId: 'indexName',
+                  helper: facetHelper,
+                  results: new SearchResults(facetHelper.state, [
+                    response,
+                    response,
+                  ]),
+                },
+              ],
+              state: facetHelper.state,
+              helper: facetHelper,
+            })
+          );
+
+          const items: CurrentRefinementsConnectorParamsItem[] =
+            rendering.mock.calls[0][0].items;
+
+          expect(items).toHaveLength(1);
+          expect(items[0].refinements).toEqual([
+            expect.objectContaining({
+              attribute: 'brand',
+              type,
+              label: rawValue,
+              value: escapedValue,
+              count: 3,
+            }),
+          ]);
+
+          items[0].refine(items[0].refinements[0]);
+
+          expect(
+            connectCurrentRefinements(jest.fn())({}).getWidgetRenderState(
+              createRenderOptions({
+                scopedResults: [
+                  {
+                    indexId: 'indexName',
+                    helper: facetHelper,
+                    results: new SearchResults(facetHelper.state, [
+                      response,
+                      response,
+                    ]),
+                  },
+                ],
+                state: facetHelper.state,
+                helper: facetHelper,
+              })
+            ).items
+          ).toEqual([]);
+        }
+      );
     });
   });
 });
