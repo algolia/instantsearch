@@ -971,62 +971,27 @@ See documentation: https://www.algolia.com/doc/api-reference/widgets/rating-menu
   });
 
   describe('insights', () => {
-    it('sends event when a facet is added', () => {
+    // See: https://github.com/algolia/instantsearch/pull/5085
+    it(`doesn't send event when a facet is added`, () => {
       const attribute = 'swag';
       const { refine, instantSearchInstance } = getInitializedWidget({
         attribute,
       });
 
       refine('3');
-      expect(instantSearchInstance.sendEventToInsights).toHaveBeenCalledTimes(
-        1
-      );
-      expect(instantSearchInstance.sendEventToInsights).toHaveBeenCalledWith({
-        attribute: 'swag',
-        eventType: 'click',
-        eventModifier: 'internal',
-        insightsMethod: 'clickedFilters',
-        payload: {
-          eventName: 'Filter Applied',
-          filters: ['swag>=3'],
-          index: '',
-        },
-        widgetType: 'ais.ratingMenu',
-      });
+      expect(instantSearchInstance.sendEventToInsights).not.toHaveBeenCalled();
     });
 
-    it('does not send event when a facet is removed', () => {
+    it(`doesn't send event when a facet is removed`, () => {
       const attribute = 'swag';
       const { refine, instantSearchInstance } = getInitializedWidget({
         attribute,
       });
 
       refine('3');
-      expect(instantSearchInstance.sendEventToInsights).toHaveBeenCalledTimes(
-        1
-      );
-
       refine('3');
-      expect(instantSearchInstance.sendEventToInsights).toHaveBeenCalledTimes(
-        1
-      ); // still the same
-
       refine('4');
-      expect(instantSearchInstance.sendEventToInsights).toHaveBeenCalledTimes(
-        2
-      );
-      expect(instantSearchInstance.sendEventToInsights).toHaveBeenCalledWith({
-        attribute: 'swag',
-        eventType: 'click',
-        eventModifier: 'internal',
-        insightsMethod: 'clickedFilters',
-        payload: {
-          eventName: 'Filter Applied',
-          filters: ['swag>=4'],
-          index: '',
-        },
-        widgetType: 'ais.ratingMenu',
-      });
+      expect(instantSearchInstance.sendEventToInsights).not.toHaveBeenCalled();
     });
   });
 });

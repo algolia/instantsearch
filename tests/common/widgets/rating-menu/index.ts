@@ -1,6 +1,7 @@
 import { fakeAct, skippableDescribe } from '../../common';
 
 import { createBehaviourTests } from './behaviour';
+import { createInsightsTests } from './insights';
 import { createLinksTests } from './links';
 import { createOptionsTests } from './options';
 
@@ -24,5 +25,6 @@ export function createRatingMenuWidgetTests(
     createBehaviourTests(setup, { act, skippedTests, flavor });
     createOptionsTests(setup, { act, skippedTests, flavor });
     createLinksTests(setup, { act, skippedTests, flavor });
+    createInsightsTests(setup, { act, skippedTests, flavor });
   });
 }

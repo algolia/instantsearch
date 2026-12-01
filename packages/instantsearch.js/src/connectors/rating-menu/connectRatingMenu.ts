@@ -37,37 +37,14 @@ type SendEvent = (...args: [InsightsEvent] | [string, string, string?]) => void;
 
 type CreateSendEvent = (createSendEventArgs: {
   instantSearchInstance: InstantSearch;
-  helper: AlgoliaSearchHelper;
-  getRefinedStar: () => number | number[] | undefined;
-  attribute: string;
 }) => SendEvent;
 
 const createSendEvent: CreateSendEvent =
-  ({ instantSearchInstance, helper, getRefinedStar, attribute }) =>
+  ({ instantSearchInstance }) =>
   (...args) => {
     if (args.length === 1) {
       instantSearchInstance.sendEventToInsights(args[0]);
       return;
-    }
-    const [, facetValue, eventName = 'Filter Applied'] = args;
-    const [eventType, eventModifier] = args[0].split(':');
-    if (eventType !== 'click') {
-      return;
-    }
-    const isRefined = getRefinedStar() === Number(facetValue);
-    if (!isRefined) {
-      instantSearchInstance.sendEventToInsights({
-        insightsMethod: 'clickedFilters',
-        widgetType: $$type,
-        eventType,
-        eventModifier,
-        payload: {
-          eventName,
-          index: helper.lastResults?.index || helper.state.index,
-          filters: [`${attribute}>=${facetValue}`],
-        },
-        attribute,
-      });
     }
   };
 
@@ -349,12 +326,7 @@ const connectRatingMenu: RatingMenuConnector = function connectRatingMenu(
         let facetValues: StarRatingItems[] = [];
 
         if (!sendEvent) {
-          sendEvent = createSendEvent({
-            instantSearchInstance,
-            helper,
-            getRefinedStar: () => getRefinedStar(helper.state),
-            attribute,
-          });
+          sendEvent = createSendEvent({ instantSearchInstance });
         }
 
         let refinementIsApplied = false;
