@@ -21,6 +21,7 @@ import {
   renderReactCompat,
   toRaw,
 } from '../util/vue-compat';
+import { createStableWidgetParams } from '../util/widgetParams';
 
 import { createDefaultTools, mergeToolOptions } from './chat/tools';
 
@@ -90,14 +91,6 @@ function resolveComponent(vm, slotName, propName) {
 // Forwarded through stable wrappers so inline handlers don't re-create the widget.
 const callbackProps = ['onToolCall', 'onFinish', 'onError', 'onData'];
 
-function isPlainObject(value) {
-  if (!value || typeof value !== 'object') {
-    return false;
-  }
-  const proto = Object.getPrototypeOf(value);
-  return proto === Object.prototype || proto === null;
-}
-
 // Compared by reference: Vue 2 adds an enumerable `_Ctor` cache to rendered components.
 function isComponentPath(path) {
   return (
@@ -105,62 +98,8 @@ function isComponentPath(path) {
   );
 }
 
-function isEqualAt(first, second, path) {
-  if (first === second) {
-    return true;
-  }
-  if (isComponentPath(path)) {
-    return false;
-  }
-  if (Array.isArray(first) && Array.isArray(second)) {
-    return (
-      first.length === second.length &&
-      first.every((item, index) =>
-        isEqualAt(item, second[index], path.concat(String(index)))
-      )
-    );
-  }
-  if (isPlainObject(first) && isPlainObject(second)) {
-    const keys = Object.keys(first);
-    return (
-      keys.length === Object.keys(second).length &&
-      keys.every(
-        (key) =>
-          Object.prototype.hasOwnProperty.call(second, key) &&
-          isEqualAt(first[key], second[key], path.concat(key))
-      )
-    );
-  }
-  return false;
-}
-
-function snapshotAt(value, path) {
-  if (isComponentPath(path)) {
-    return value;
-  }
-  if (Array.isArray(value)) {
-    return value.map((item, index) =>
-      snapshotAt(item, path.concat(String(index)))
-    );
-  }
-  if (isPlainObject(value)) {
-    return Object.keys(value).reduce((copy, key) => {
-      copy[key] = snapshotAt(value[key], path.concat(key));
-      return copy;
-    }, {});
-  }
-  return value;
-}
-
-// Like React's `useStableValue`: plain objects and arrays by content, the rest by reference.
-function isEqualWidgetParams(first, second) {
-  return isEqualAt(first, second, []);
-}
-
-// Copies plain objects and arrays so in-place mutations are detected.
-function snapshotWidgetParams(value) {
-  return snapshotAt(value, []);
-}
+const { isEqualWidgetParams, snapshotWidgetParams } =
+  createStableWidgetParams(isComponentPath);
 
 export default {
   name: 'AisChat',
