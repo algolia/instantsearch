@@ -23,9 +23,9 @@ describe('createStableWidgetParams', () => {
   });
 
   it('compares everything else by reference', () => {
-    expect(
-      isEqualWidgetParams({ fetch: () => {} }, { fetch: () => {} })
-    ).toBe(false);
+    expect(isEqualWidgetParams({ fetch: () => {} }, { fetch: () => {} })).toBe(
+      false
+    );
   });
 
   it('snapshots plain objects so in-place mutations are detected', () => {
@@ -44,7 +44,10 @@ describe('createStableWidgetParams', () => {
     const component = { render() {} };
 
     expect(
-      helpers.isEqualWidgetParams({ component }, { component: { ...component } })
+      helpers.isEqualWidgetParams(
+        { component },
+        { component: { ...component } }
+      )
     ).toBe(false);
     expect(helpers.snapshotWidgetParams({ component }).component).toBe(
       component
