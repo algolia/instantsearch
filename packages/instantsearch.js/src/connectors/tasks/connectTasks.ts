@@ -345,6 +345,9 @@ const connectTasks: TasksConnector = function connectTasks<TOutput = unknown>(
               instantSearchInstance,
               parent: widget.parent,
             });
+            // Without a search, nothing else emits `render` for subscribers
+            // such as `useInstantSearch`.
+            instantSearchInstance.scheduleRender(false);
           }
           renderFn({ ...renderState, instantSearchInstance }, false);
         };

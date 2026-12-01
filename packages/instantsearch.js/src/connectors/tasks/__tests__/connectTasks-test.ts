@@ -782,6 +782,42 @@ describe('connectTasks', () => {
       search.dispose();
     });
 
+    it('notifies `render` subscribers of each transition on a tasks-only page', async () => {
+      const customFetch = jest.fn(() =>
+        Promise.resolve(jsonResponse({ output: { ok: true } }))
+      ) as unknown as typeof fetch;
+      const search = instantsearch({
+        indexName: 'indexName',
+        searchClient: createSearchClient(),
+      });
+      search.addWidgets([
+        connectTasks(jest.fn())({
+          agentId: 'a',
+          task: 't',
+          stream: false,
+          transport: { fetch: customFetch },
+        }),
+      ]);
+      search.start();
+      await flush(0);
+      const seen: unknown[] = [];
+      search.on('render', () => {
+        const { isLoading, output } = search.renderState.indexName.tasks!;
+        seen.push({ isLoading, output });
+      });
+
+      await search.renderState.indexName.tasks!.submit({});
+      await flush(0);
+
+      expect(seen).toContainEqual({ isLoading: true, output: undefined });
+      expect(seen[seen.length - 1]).toEqual({
+        isLoading: false,
+        output: { ok: true },
+      });
+      expect(search.status).toBe('idle');
+      search.dispose();
+    });
+
     it('does not write to the shared render state when not mounted in an index', async () => {
       global.fetch = jest.fn(() =>
         Promise.resolve(jsonResponse({ output: { ok: true } }))
