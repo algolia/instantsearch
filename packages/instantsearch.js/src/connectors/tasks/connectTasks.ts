@@ -7,6 +7,7 @@ import {
   getAlgoliaAgent,
   getAppIdAndApiKey,
   noop,
+  storeRenderState,
 } from '../../lib/utils';
 
 import type {
@@ -227,6 +228,13 @@ const connectTasks: TasksConnector = function connectTasks<TOutput = unknown>(
               controller.abort();
             }, timeout);
       inFlight.add(controller);
+      // The transport only observes the signal once `fetch` starts, so an
+      // abort during async request preparation must settle `submit` itself.
+      const aborted = new Promise<never>((_, reject) => {
+        controller.signal.addEventListener('abort', () => {
+          reject(new Error('Task request aborted'));
+        });
+      });
       // Clear the previous output so consumers can show a loading state
       // rather than stale data while the new request is in flight.
       output = undefined;
@@ -236,16 +244,19 @@ const connectTasks: TasksConnector = function connectTasks<TOutput = unknown>(
 
       return Promise.resolve()
         .then(() =>
-          runner!.submit(input, {
-            signal: controller.signal,
-            onData: stream
-              ? (partial) => {
-                  if (isStale()) return;
-                  output = partial as TOutput;
-                  triggerRender();
-                }
-              : undefined,
-          })
+          Promise.race([
+            runner!.submit(input, {
+              signal: controller.signal,
+              onData: stream
+                ? (partial) => {
+                    if (isStale() || timedOut) return;
+                    output = partial as TOutput;
+                    triggerRender();
+                  }
+                : undefined,
+            }),
+            aborted,
+          ])
         )
         .then((next): TOutput | undefined => {
           const result = next as TOutput;
@@ -321,12 +332,21 @@ const connectTasks: TasksConnector = function connectTasks<TOutput = unknown>(
 
       init(initOptions) {
         const { instantSearchInstance } = initOptions;
+        const widget = this;
 
         triggerRender = () => {
-          renderFn(
-            { ...getWidgetRenderState(initOptions), instantSearchInstance },
-            false
-          );
+          const renderState = getWidgetRenderState(initOptions);
+          // Transitions happen outside the index's render cycle. An inner
+          // widget (e.g. in `connectPromptSuggestions`) has no `parent` and
+          // must not claim the index's `tasks` entry.
+          if (widget.parent) {
+            storeRenderState({
+              renderState: { tasks: renderState },
+              instantSearchInstance,
+              parent: widget.parent,
+            });
+          }
+          renderFn({ ...renderState, instantSearchInstance }, false);
         };
 
         renderFn(

@@ -6,6 +6,7 @@ import { createSearchClient } from '@instantsearch/mocks';
 import algoliasearchHelper from 'algoliasearch-helper';
 
 import { createInitOptions } from '../../../../test/createWidget';
+import instantsearch from '../../../index.es';
 import { connectTasks } from '../../index';
 
 import type { TasksConnectorParams } from '../connectTasks';
@@ -652,6 +653,60 @@ describe('connectTasks', () => {
     });
   });
 
+  describe('timeout', () => {
+    it('fails with a TimeoutError while the request is still being prepared', async () => {
+      const customFetch = jest.fn() as unknown as typeof fetch;
+      const { lastState } = init({
+        transport: {
+          api: 'https://custom.test/tasks',
+          headers: () => new Promise<Record<string, string>>(() => {}),
+          fetch: customFetch,
+        },
+        task: 't',
+        timeout: 10,
+      });
+
+      const result = lastState().submit({});
+      await flush(20);
+
+      await expect(result).resolves.toBeUndefined();
+      expect(lastState().isLoading).toBe(false);
+      expect(lastState().error).toMatchObject({ name: 'TimeoutError' });
+      expect(customFetch).not.toHaveBeenCalled();
+    });
+
+    it('ignores streamed output that arrives after the deadline', async () => {
+      let streamController: ReadableStreamDefaultController<Uint8Array>;
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          streamController = controller;
+        },
+      });
+      // Simulates a transport that does not stop streaming on abort.
+      const customFetch = jest.fn(() =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          headers: { get: () => 'text/plain' },
+          body,
+        } as unknown as Response)
+      ) as unknown as typeof fetch;
+      const { lastState } = init({
+        transport: { api: 'https://custom.test/tasks', fetch: customFetch },
+        task: 't',
+        timeout: 10,
+      });
+
+      lastState().submit({});
+      await flush(20);
+      streamController!.enqueue(new TextEncoder().encode('{"value":"late'));
+      await flush(0);
+
+      expect(lastState().output).toBeUndefined();
+      expect(lastState().error).toMatchObject({ name: 'TimeoutError' });
+    });
+  });
+
   describe('abort', () => {
     it('aborts the request and keeps the output streamed so far', async () => {
       let streamController: ReadableStreamDefaultController<Uint8Array>;
@@ -699,6 +754,53 @@ describe('connectTasks', () => {
   });
 
   describe('widget lifecycle', () => {
+    it('keeps the shared render state in sync on a tasks-only page', async () => {
+      const customFetch = jest.fn(() =>
+        Promise.resolve(jsonResponse({ output: { ok: true } }))
+      ) as unknown as typeof fetch;
+      const search = instantsearch({
+        indexName: 'indexName',
+        searchClient: createSearchClient(),
+      });
+      search.addWidgets([
+        connectTasks(jest.fn())({
+          agentId: 'a',
+          task: 't',
+          stream: false,
+          transport: { fetch: customFetch },
+        }),
+      ]);
+      search.start();
+
+      const submitted = search.renderState.indexName.tasks!.submit({});
+      expect(search.renderState.indexName.tasks!.isLoading).toBe(true);
+      await submitted;
+
+      expect(search.renderState.indexName.tasks).toEqual(
+        expect.objectContaining({ isLoading: false, output: { ok: true } })
+      );
+      search.dispose();
+    });
+
+    it('does not write to the shared render state when not mounted in an index', async () => {
+      global.fetch = jest.fn(() =>
+        Promise.resolve(jsonResponse({ output: { ok: true } }))
+      ) as unknown as typeof fetch;
+      const renderFn = jest.fn();
+      const widget = connectTasks(renderFn)({
+        agentId: 'a',
+        task: 't',
+        stream: false,
+      });
+      const initOptions = createInitOptions({
+        helper: algoliasearchHelper(createSearchClient(), ''),
+      });
+      widget.init!(initOptions);
+
+      await renderFn.mock.calls[0][0].submit({});
+
+      expect(initOptions.instantSearchInstance.renderState).toEqual({});
+    });
     it('does not depend on search results', () => {
       const widget = connectTasks(jest.fn())({ agentId: 'a', task: 't' });
 

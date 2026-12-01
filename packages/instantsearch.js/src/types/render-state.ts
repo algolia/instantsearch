@@ -24,6 +24,7 @@ import type { RelevantSortWidgetDescription } from '../connectors/relevant-sort/
 import type { SearchBoxWidgetDescription } from '../connectors/search-box/connectSearchBox';
 import type { SortByWidgetDescription } from '../connectors/sort-by/connectSortBy';
 import type { StatsWidgetDescription } from '../connectors/stats/connectStats';
+import type { TasksWidgetDescription } from '../connectors/tasks/connectTasks';
 import type { ToggleRefinementWidgetDescription } from '../connectors/toggle-refinement/connectToggleRefinement';
 import type { VoiceSearchWidgetDescription } from '../connectors/voice-search/connectVoiceSearch';
 import type { AnalyticsWidgetDescription } from '../widgets/analytics/analytics';
@@ -55,6 +56,7 @@ type ConnectorRenderStates = AnswersWidgetDescription['indexRenderState'] &
   SearchBoxWidgetDescription['indexRenderState'] &
   SortByWidgetDescription['indexRenderState'] &
   StatsWidgetDescription['indexRenderState'] &
+  TasksWidgetDescription['indexRenderState'] &
   ToggleRefinementWidgetDescription['indexRenderState'] &
   VoiceSearchWidgetDescription['indexRenderState'];
 
