@@ -37,6 +37,7 @@ export { default as AisSearchBox } from './components/SearchBox.vue';
 export { default as AisSnippet } from './components/Snippet.vue';
 export { default as AisSortBy } from './components/SortBy.vue';
 export { default as AisStats } from './components/Stats.vue';
+export { default as AisTask } from './components/Task';
 export { default as AisToggleRefinement } from './components/ToggleRefinement.vue';
 export { default as AisVoiceSearch } from './components/VoiceSearch.vue';
 export { default as AisRelevantSort } from './components/RelevantSort.vue';
