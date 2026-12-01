@@ -9,13 +9,34 @@ import {
   noop,
 } from '../../lib/utils';
 
-import type { TaskRunner, TaskTransportOptions } from '../../lib/tasks';
-import type { Renderer, Unmounter, Widget } from '../../types';
+import type {
+  TaskHttpError,
+  TaskRunner,
+  TaskTransportOptions,
+} from '../../lib/tasks';
+import type {
+  IndexRenderState,
+  InitOptions,
+  InstantSearch,
+  RenderOptions,
+  Renderer,
+  Unmounter,
+  Widget,
+  WidgetRenderState,
+} from '../../types';
 
 const withUsage = createDocumentationMessageGenerator({
   name: 'tasks',
   connector: true,
 });
+
+/**
+ * The error surfaced by a failed `submit`. A non-2xx response is a
+ * `TaskHttpError` carrying the `status` and the response `body` (a guardrail
+ * block is a 422 whose body has `details.category`; a failed generation is a
+ * 424). A `timeout` is an `Error` named `TimeoutError`.
+ */
+export type TasksError = Error | TaskHttpError;
 
 export type TasksRenderState<TOutput = unknown> = {
   /**
@@ -31,19 +52,23 @@ export type TasksRenderState<TOutput = unknown> = {
    * The error thrown by the last `submit`, or `undefined` when the last request
    * succeeded (or none has run yet).
    */
-  error: Error | undefined;
+  error: TasksError | undefined;
   /**
-   * Sends `variables` as the task `input` and updates the render state with the
-   * result. Clears the previous `output` immediately, then resolves with this
-   * call's own output once the request settles (or `undefined` if it failed —
-   * the failure is surfaced via `error`). The returned promise never rejects.
+   * Sends `input` to the task and updates the render state with the result.
+   * Clears the previous `output` immediately, then resolves with this call's
+   * own output once the request settles (or `undefined` if it failed or was
+   * aborted — a failure is surfaced via `error`). The returned promise never
+   * rejects.
    */
-  submit: (variables: Record<string, unknown>) => Promise<TOutput | undefined>;
+  submit: (input: Record<string, unknown>) => Promise<TOutput | undefined>;
   /**
-   * Supersedes any in-flight `submit` so its pending result is ignored (the
-   * underlying request is not aborted, just abandoned) and clears the output,
-   * error, and loading state. Use when the inputs that produced the request are
-   * no longer valid.
+   * Aborts any in-flight `submit` and stops loading. The output streamed so
+   * far is kept, and no error is set.
+   */
+  abort: () => void;
+  /**
+   * Aborts any in-flight `submit` and clears the output, error, and loading
+   * state. Use when the inputs that produced the request are no longer valid.
    */
   invalidate: () => void;
 };
@@ -67,11 +92,24 @@ export type TasksConnectorParams = TasksSource & {
   /** Kind of configured task to run. Either `task` or `kind` is required. */
   kind?: string;
   stream?: boolean;
+  /**
+   * Milliseconds after which an in-flight request is aborted and fails with a
+   * `TimeoutError`. No client-side timeout by default (the server caps a run
+   * at 60 s).
+   */
+  timeout?: number;
+  /** Set to `false` to skip the server's output cache. */
+  cache?: boolean;
+  /** Set to `false` to skip the analytics event for this task's runs. */
+  analytics?: boolean;
 };
 
 export type TasksWidgetDescription<TOutput = unknown> = {
   $$type: 'ais.tasks';
   renderState: TasksRenderState<TOutput>;
+  indexRenderState: {
+    tasks: WidgetRenderState<TasksRenderState<TOutput>, TasksConnectorParams>;
+  };
 };
 
 export type TasksConnector = <TOutput = unknown>(
@@ -83,6 +121,12 @@ export type TasksConnector = <TOutput = unknown>(
   TasksWidgetDescription<TOutput> & { widgetParams: TasksConnectorParams }
 >;
 
+function createTimeoutError(timeout: number): Error {
+  const error = new Error(`Task request timed out after ${timeout}ms`);
+  error.name = 'TimeoutError';
+  return error;
+}
+
 const connectTasks: TasksConnector = function connectTasks<TOutput = unknown>(
   renderFn: Renderer<TasksRenderState<TOutput>, TasksConnectorParams>,
   unmountFn: Unmounter = noop
@@ -90,7 +134,16 @@ const connectTasks: TasksConnector = function connectTasks<TOutput = unknown>(
   checkRendering(renderFn, withUsage());
 
   return (widgetParams) => {
-    const { agentId, transport, task, kind, stream = true } = widgetParams;
+    const {
+      agentId,
+      transport,
+      task,
+      kind,
+      stream = true,
+      timeout,
+      cache,
+      analytics,
+    } = widgetParams;
 
     if (!agentId && !transport) {
       throw new Error(
@@ -106,20 +159,74 @@ const connectTasks: TasksConnector = function connectTasks<TOutput = unknown>(
       );
     }
 
-    let runner: TaskRunner;
+    let runner: TaskRunner | undefined;
     let output: TOutput | undefined;
     let isLoading = false;
-    let error: Error | undefined;
+    let error: TasksError | undefined;
     let disposed = false;
     let triggerRender: () => void = noop;
     let requestId = 0;
+    const inFlight = new Set<AbortController>();
+
+    const createRunner = (instantSearchInstance: InstantSearch): TaskRunner => {
+      if (agentId) {
+        const [appId, apiKey] = getAppIdAndApiKey(instantSearchInstance.client);
+
+        if (!appId || !apiKey) {
+          throw new Error(
+            withUsage(
+              'Could not extract Algolia credentials from the search client.'
+            )
+          );
+        }
+
+        return createTaskRunner({
+          transport: createTaskTransport({
+            transport,
+            appId,
+            apiKey,
+            agentId,
+            algoliaAgent: getAlgoliaAgent(instantSearchInstance.client),
+          }),
+          task,
+          kind,
+          stream,
+          cache,
+          analytics,
+        });
+      }
+
+      return createTaskRunner({
+        transport: createTaskTransport({ transport }),
+        task,
+        kind,
+        stream,
+        cache,
+        analytics,
+      });
+    };
+
+    const abortInFlight = () => {
+      inFlight.forEach((controller) => controller.abort());
+      inFlight.clear();
+    };
 
     const submit = (
-      variables: Record<string, unknown>
+      input: Record<string, unknown>
     ): Promise<TOutput | undefined> => {
       if (disposed) return Promise.resolve(undefined);
       const currentRequestId = (requestId += 1);
       const isStale = () => disposed || currentRequestId !== requestId;
+      const controller = new AbortController();
+      let timedOut = false;
+      const timer =
+        timeout === undefined
+          ? undefined
+          : setTimeout(() => {
+              timedOut = true;
+              controller.abort();
+            }, timeout);
+      inFlight.add(controller);
       // Clear the previous output so consumers can show a loading state
       // rather than stale data while the new request is in flight.
       output = undefined;
@@ -129,7 +236,8 @@ const connectTasks: TasksConnector = function connectTasks<TOutput = unknown>(
 
       return Promise.resolve()
         .then(() =>
-          runner.submit(variables, {
+          runner!.submit(input, {
+            signal: controller.signal,
             onData: stream
               ? (partial) => {
                   if (isStale()) return;
@@ -149,91 +257,88 @@ const connectTasks: TasksConnector = function connectTasks<TOutput = unknown>(
         .catch((err): TOutput | undefined => {
           if (!isStale()) {
             output = undefined;
-            error = err instanceof Error ? err : new Error(String(err));
+            if (timedOut) {
+              error = createTimeoutError(timeout!);
+            } else {
+              error = err instanceof Error ? err : new Error(String(err));
+            }
           }
           return undefined;
         })
         .finally(() => {
+          clearTimeout(timer);
+          inFlight.delete(controller);
           if (isStale()) return;
           isLoading = false;
           triggerRender();
         });
     };
 
+    const abort = () => {
+      if (disposed) return;
+      // Bump the request id first so the aborted request's rejection is
+      // ignored rather than surfaced as an error.
+      requestId += 1;
+      abortInFlight();
+      if (!isLoading) return;
+      isLoading = false;
+      triggerRender();
+    };
+
     const invalidate = () => {
       if (disposed) return;
-      // Bump the request id so any in-flight request's callbacks see
-      // `isStale()` and are ignored. The fetch itself is left to complete.
       requestId += 1;
+      abortInFlight();
       output = undefined;
       error = undefined;
       isLoading = false;
       triggerRender();
     };
 
-    const getWidgetRenderState = (): TasksRenderState<TOutput> & {
-      widgetParams: TasksConnectorParams;
-    } => ({
-      output,
-      isLoading,
-      error,
-      submit,
-      invalidate,
-      widgetParams,
-    });
+    const getWidgetRenderState = (
+      renderOptions: InitOptions | RenderOptions
+    ): WidgetRenderState<TasksRenderState<TOutput>, TasksConnectorParams> => {
+      // Wrappers read the state before `init`, and may `submit` from it.
+      if (!runner) {
+        runner = createRunner(renderOptions.instantSearchInstance);
+      }
+
+      return {
+        output,
+        isLoading,
+        error,
+        submit,
+        abort,
+        invalidate,
+        widgetParams,
+      };
+    };
 
     return {
       $$type: 'ais.tasks',
 
+      dependsOn: 'none' as const,
+
       init(initOptions) {
         const { instantSearchInstance } = initOptions;
 
-        if (agentId) {
-          const [appId, apiKey] = getAppIdAndApiKey(
-            instantSearchInstance.client
-          );
-
-          if (!appId || !apiKey) {
-            throw new Error(
-              withUsage(
-                'Could not extract Algolia credentials from the search client.'
-              )
-            );
-          }
-
-          const taskTransport = createTaskTransport({
-            transport,
-            appId,
-            apiKey,
-            agentId,
-            algoliaAgent: getAlgoliaAgent(instantSearchInstance.client),
-          });
-          runner = createTaskRunner({
-            transport: taskTransport,
-            task,
-            kind,
-            stream,
-          });
-        } else {
-          runner = createTaskRunner({
-            transport: createTaskTransport({ transport }),
-            task,
-            kind,
-            stream,
-          });
-        }
-
         triggerRender = () => {
-          renderFn({ ...getWidgetRenderState(), instantSearchInstance }, false);
+          renderFn(
+            { ...getWidgetRenderState(initOptions), instantSearchInstance },
+            false
+          );
         };
 
-        renderFn({ ...getWidgetRenderState(), instantSearchInstance }, true);
+        renderFn(
+          { ...getWidgetRenderState(initOptions), instantSearchInstance },
+          true
+        );
       },
 
       render(renderOptions) {
         renderFn(
           {
-            ...getWidgetRenderState(),
+            ...getWidgetRenderState(renderOptions),
             instantSearchInstance: renderOptions.instantSearchInstance,
           },
           false
@@ -242,8 +347,21 @@ const connectTasks: TasksConnector = function connectTasks<TOutput = unknown>(
 
       dispose() {
         disposed = true;
+        abortInFlight();
         unmountFn();
       },
+
+      getRenderState(
+        renderState: IndexRenderState,
+        renderOptions: InitOptions | RenderOptions
+      ) {
+        return {
+          ...renderState,
+          tasks: getWidgetRenderState(renderOptions),
+        };
+      },
+
+      getWidgetRenderState,
     };
   };
 };

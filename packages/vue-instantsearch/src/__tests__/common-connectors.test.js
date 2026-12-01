@@ -463,6 +463,9 @@ const testSetups = {
 
     await nextTick();
   },
+  createTasksConnectorTests: () => {
+    throw new Error('Tasks is not supported in Vue InstantSearch yet');
+  },
 };
 
 function createCustomWidget({
@@ -581,6 +584,7 @@ const testOptions = {
       await nextTick();
     },
   },
+  createTasksConnectorTests: { skippedTests: { options: true } },
 };
 
 describe('Common connector tests (Vue InstantSearch)', () => {
