@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.123.2](https://github.com/algolia/instantsearch/compare/instantsearch.js@4.123.1...instantsearch.js@4.123.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* **breadcrumb:** keep the hierarchicalMenu showParentLevel ([#7448](https://github.com/algolia/instantsearch/issues/7448)) ([3200aea](https://github.com/algolia/instantsearch/commit/3200aeabba0be051d7b02adc55f7671703a1564c)), closes [#3325](https://github.com/algolia/instantsearch/issues/3325)
+* **rating-menu:** stop sending invalid clickedFilters event ([#7455](https://github.com/algolia/instantsearch/issues/7455)) ([5eeedb8](https://github.com/algolia/instantsearch/commit/5eeedb82503f2c47659cea8c75ffdb786656bd3d)), closes [#5085](https://github.com/algolia/instantsearch/issues/5085)
+
+
+
+
+
 ## [4.123.1](https://github.com/algolia/instantsearch/compare/instantsearch.js@4.123.0...instantsearch.js@4.123.1) (2026-11-17)
 
 **Note:** Version bump only for package instantsearch.js
