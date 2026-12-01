@@ -385,6 +385,10 @@ const connectTasks: TasksConnector = function connectTasks<TOutput = unknown>(
       },
 
       getWidgetRenderState,
+
+      shouldRender() {
+        return true;
+      },
     };
   };
 };

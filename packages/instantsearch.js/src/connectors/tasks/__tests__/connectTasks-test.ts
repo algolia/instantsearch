@@ -818,6 +818,26 @@ describe('connectTasks', () => {
       search.dispose();
     });
 
+    it('renders a widget added to a tasks-only index after start', async () => {
+      const search = instantsearch({
+        indexName: 'indexName',
+        searchClient: createSearchClient(),
+      });
+      search.addWidgets([connectTasks(jest.fn())({ agentId: 'a', task: 't' })]);
+      search.start();
+      await flush(0);
+
+      const renderFn = jest.fn();
+      search.addWidgets([connectTasks(renderFn)({ agentId: 'a', task: 'u' })]);
+      await flush(0);
+
+      expect(renderFn).toHaveBeenCalledWith(
+        expect.objectContaining({ widgetParams: { agentId: 'a', task: 'u' } }),
+        false
+      );
+      search.dispose();
+    });
+
     it('does not write to the shared render state when not mounted in an index', async () => {
       global.fetch = jest.fn(() =>
         Promise.resolve(jsonResponse({ output: { ok: true } }))
