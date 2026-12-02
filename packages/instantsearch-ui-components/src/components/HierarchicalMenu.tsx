@@ -50,6 +50,11 @@ export type HierarchicalMenuClassNames = {
    */
   childList: string | string[];
   /**
+   * Class names to apply to the list element of a given level, keyed by its
+   * level (`0` for the root list)
+   */
+  levelLists: Record<number, string | string[]>;
+  /**
    * Class names to apply to each item element
    */
   item: string | string[];
@@ -203,7 +208,10 @@ export function createHierarchicalMenuComponent({
             classNames.list,
             level > 0 &&
               cx('ais-HierarchicalMenu-list--child', classNames.childList),
-            `ais-HierarchicalMenu-list--lvl${level}`
+            cx(
+              `ais-HierarchicalMenu-list--lvl${level}`,
+              classNames.levelLists?.[level]
+            )
           )}
         >
           {listItems.map((item) => {
