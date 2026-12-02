@@ -1122,12 +1122,15 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         },
         persistence: normalizedPersistence.messages,
         // Deciding whether a tool result continues the turn may take a
-        // while, during which the chat reads as idle.
+        // while, during which the chat reads as idle. A replaced chat's
+        // decision does not belong to the current queue.
         sendAutomaticallyWhen: (predicateOptions) => {
           const shouldSend = sendAutomaticallyWhen(predicateOptions);
           return typeof shouldSend === 'boolean'
             ? shouldSend
-            : trackTurn(() => shouldSend);
+            : _chatInstance === chat
+              ? trackTurn(() => shouldSend)
+              : shouldSend;
         },
         transport,
         shouldRepairToolInput(toolName) {
