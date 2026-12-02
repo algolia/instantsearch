@@ -1,0 +1,77 @@
+/**
+ * @jest-environment @instantsearch/testutils/jest-environment-jsdom.ts
+ */
+
+import { createSearchClient } from '@instantsearch/mocks';
+import { createInstantSearchTestWrapper } from '@instantsearch/testutils';
+import { act, renderHook, waitFor } from '@testing-library/react';
+
+import { useTask } from '../useTask';
+
+function createFetch() {
+  return jest.fn(() =>
+    Promise.resolve(
+      new Response(JSON.stringify({ output: { answer: 42 } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    )
+  );
+}
+
+describe('useTask', () => {
+  test('returns the connector render state', async () => {
+    const wrapper = createInstantSearchTestWrapper({
+      searchClient: createSearchClient(),
+    });
+    const { result } = renderHook(
+      () =>
+        useTask({
+          agentId: 'agentId',
+          task: 'task',
+          transport: { fetch: createFetch() },
+        }),
+      { wrapper }
+    );
+
+    // Initial render state from manual `getWidgetRenderState`
+    expect(result.current).toEqual({
+      output: undefined,
+      isLoading: false,
+      error: undefined,
+      submit: expect.any(Function),
+      abort: expect.any(Function),
+      invalidate: expect.any(Function),
+    });
+  });
+
+  test('updates the render state with the submitted task output', async () => {
+    const wrapper = createInstantSearchTestWrapper({
+      searchClient: createSearchClient(),
+    });
+    const fetch = createFetch();
+    const { result } = renderHook(
+      () =>
+        useTask<{ answer: number }>({
+          agentId: 'agentId',
+          task: 'task',
+          stream: false,
+          transport: { fetch },
+        }),
+      { wrapper }
+    );
+
+    let output: { answer: number } | undefined;
+    await act(async () => {
+      output = await result.current.submit({ query: 'shoes' });
+    });
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(output).toEqual({ answer: 42 });
+    await waitFor(() => {
+      expect(result.current.output).toEqual({ answer: 42 });
+    });
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.error).toBeUndefined();
+  });
+});
