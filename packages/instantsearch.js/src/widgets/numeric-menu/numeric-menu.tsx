@@ -8,7 +8,11 @@ import { Fragment, h, render } from 'preact';
 
 import TemplateComponent from '../../components/Template/Template';
 import { prepareTemplateProps } from '../../lib/templating';
-import { getContainerNode, shouldRefineFromItemClick } from '../../lib/utils';
+import {
+  focusInputByValue,
+  getContainerNode,
+  shouldRefineFromItemClick,
+} from '../../lib/utils';
 
 import type { PreparedTemplateProps } from '../../lib/templating';
 import type { ComponentCSSClasses, Template } from '../../types';
@@ -111,16 +115,8 @@ const renderer = ({
       containerNode
     );
 
-    // Preact doesn't keep the focus on the radio button that was clicked
-    // when it re-renders (https://github.com/preactjs/preact/issues/3242).
     if (lastRefinedValue !== undefined) {
-      const inputs = containerNode.getElementsByTagName('input');
-      for (let i = 0; i < inputs.length; i++) {
-        if (inputs[i].value === lastRefinedValue) {
-          inputs[i].focus();
-          break;
-        }
-      }
+      focusInputByValue(containerNode, lastRefinedValue);
       lastRefinedValue = undefined;
     }
   };

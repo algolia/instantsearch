@@ -415,6 +415,42 @@ describe('menu', () => {
       items.forEach((item) => expect(item).toBeEmptyDOMElement());
     });
 
+    test('keeps the focus on an input of a custom `item` template', async () => {
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+      const search = instantsearch({
+        indexName: 'indexName',
+        searchClient: createMockedSearchClient(),
+      });
+
+      search.addWidgets([
+        menu({
+          container,
+          attribute: 'brand',
+          templates: {
+            item: ({ label, value, isRefined }) => (
+              <label>
+                <input type="radio" value={value} defaultChecked={isRefined} />
+                {label}
+              </label>
+            ),
+          },
+        }),
+      ]);
+      search.start();
+      await wait(0);
+
+      fireEvent.click(within(container).getByRole('radio', { name: 'Apple' }));
+      await wait(0);
+
+      expect(search.getUiState().indexName.menu).toEqual({ brand: 'Apple' });
+      expect(
+        within(container).getByRole('radio', { name: 'Apple' })
+      ).toHaveFocus();
+
+      container.remove();
+    });
+
     function createMockedSearchClient() {
       return createSearchClient({
         search: jest.fn((requests) => {
