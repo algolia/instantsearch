@@ -220,6 +220,32 @@ describe('connectChat', () => {
       });
       expect(customChatPersistenceParams.persistence).toEqual({ open: false });
     });
+
+    it('types agentIndexName as built-in agent transport only', () => {
+      const assertChatConnectorParams = <TParams extends ChatConnectorParams>(
+        params: TParams
+      ) => params;
+
+      const agentParams = assertChatConnectorParams({
+        agentId: 'agentId',
+        agentIndexName: 'products',
+      });
+
+      // @ts-expect-error agentIndexName is not valid when a custom transport is provided
+      assertChatConnectorParams({
+        agentId: 'agentId',
+        transport: { api: 'https://custom.api' },
+        agentIndexName: 'products',
+      });
+
+      // @ts-expect-error agentIndexName is only valid with agentId
+      assertChatConnectorParams({
+        transport: { api: 'https://custom.api' },
+        agentIndexName: 'products',
+      });
+
+      expect(agentParams.agentIndexName).toBe('products');
+    });
   });
 
   describe('getWidgetRenderState', () => {
@@ -3828,6 +3854,167 @@ data: [DONE]`,
 
         const { url } = getRequestPayload();
         expect(new URL(url).searchParams.get('cache')).toBe('false');
+      });
+
+      describe('userToken', () => {
+        function getWidgetWithMainHelper(
+          widgetParams: Partial<ChatConnectorParams> = {}
+        ) {
+          const instantSearchInstance = createInstantSearch();
+          const widget = connectChat(jest.fn())({
+            agentId: 'agentId',
+            disableTriggerValidation: true,
+            ...widgetParams,
+          } as ChatConnectorParams);
+
+          widget.init(
+            createInitOptions({
+              helper: instantSearchInstance.helper!,
+              instantSearchInstance,
+            })
+          );
+
+          const mainHelper = instantSearchInstance.mainHelper!;
+          const setUserToken = (userToken: string | undefined) =>
+            mainHelper.overrideStateWithoutTriggeringChangeEvent(
+              mainHelper.state.setQueryParameter('userToken', userToken)
+            );
+
+          return { widget, setUserToken };
+        }
+
+        function getBody(callIndex = 0) {
+          return JSON.parse(fetchMock.mock.calls[callIndex][1].body as string);
+        }
+
+        it('sends the userToken as a search parameter of the agent index', async () => {
+          const { widget, setUserToken } = getWidgetWithMainHelper({
+            agentIndexName: 'products',
+          });
+          setUserToken('user-a');
+
+          await widget.chatInstance.sendMessage({ text: 'hello' });
+
+          expect(getBody().algolia).toEqual({
+            searchParameters: { products: { userToken: 'user-a' } },
+          });
+        });
+
+        it('passes the userToken through as is', async () => {
+          const { widget, setUserToken } = getWidgetWithMainHelper({
+            agentIndexName: 'products',
+          });
+          setUserToken('shopper@example.com');
+
+          await widget.chatInstance.sendMessage({ text: 'hello' });
+
+          expect(getBody().algolia.searchParameters.products.userToken).toBe(
+            'shopper@example.com'
+          );
+        });
+
+        it('omits `algolia` when no userToken is set', async () => {
+          const { widget } = getWidgetWithMainHelper({
+            agentIndexName: 'products',
+          });
+
+          await widget.chatInstance.sendMessage({ text: 'hello' });
+
+          expect(Object.keys(getBody()).sort()).toEqual([
+            'id',
+            'messageId',
+            'messages',
+          ]);
+        });
+
+        it('omits `algolia` when no agentIndexName is set', async () => {
+          const { widget, setUserToken } = getWidgetWithMainHelper();
+          setUserToken('user-a');
+
+          await widget.chatInstance.sendMessage({ text: 'hello' });
+
+          expect(Object.keys(getBody()).sort()).toEqual([
+            'id',
+            'messageId',
+            'messages',
+          ]);
+        });
+
+        it('reads the userToken again on each send', async () => {
+          const { widget, setUserToken } = getWidgetWithMainHelper({
+            agentIndexName: 'products',
+          });
+          setUserToken('user-a');
+
+          await widget.chatInstance.sendMessage({ text: 'hello' });
+          setUserToken('user-b');
+          await widget.chatInstance.sendMessage({ text: 'follow-up' });
+
+          expect(getBody(0).algolia.searchParameters.products.userToken).toBe(
+            'user-a'
+          );
+          expect(getBody(1).algolia.searchParameters.products.userToken).toBe(
+            'user-b'
+          );
+        });
+
+        it('sends the userToken when regenerating', async () => {
+          const { widget, setUserToken } = getWidgetWithMainHelper({
+            agentIndexName: 'products',
+          });
+          setUserToken('user-a');
+
+          await widget.chatInstance.sendMessage({ text: 'hello' });
+          await widget.chatInstance.regenerate();
+
+          const [url] = fetchMock.mock.calls[1];
+          expect(new URL(String(url)).searchParams.get('cache')).toBe('false');
+          expect(getBody(1).algolia).toEqual({
+            searchParameters: { products: { userToken: 'user-a' } },
+          });
+        });
+
+        it('names `agentIndexName` when the agent rejects the index', async () => {
+          fetchMock.mockImplementation(() =>
+            Promise.resolve(
+              new Response(
+                JSON.stringify({
+                  message:
+                    "Indices not allowed: ['instant_search']. Allowed indices: ['products']",
+                }),
+                { status: 422 }
+              )
+            )
+          );
+          const { widget, setUserToken } = getWidgetWithMainHelper({
+            agentIndexName: 'instant_search',
+          });
+          setUserToken('user-a');
+
+          await widget.chatInstance.sendMessage({ text: 'hello' });
+
+          expect(widget.chatInstance.error?.message).toBe(
+            "Indices not allowed: ['instant_search']. Allowed indices: ['products'] Set `agentIndexName` to one of the agent's indices."
+          );
+        });
+
+        it('keeps other 422 errors as is', async () => {
+          fetchMock.mockImplementation(() =>
+            Promise.resolve(
+              new Response(JSON.stringify({ message: 'Invalid messages' }), {
+                status: 422,
+              })
+            )
+          );
+          const { widget, setUserToken } = getWidgetWithMainHelper({
+            agentIndexName: 'products',
+          });
+          setUserToken('user-a');
+
+          await widget.chatInstance.sendMessage({ text: 'hello' });
+
+          expect(widget.chatInstance.error?.message).toBe('Invalid messages');
+        });
       });
 
       it('does not duplicate transport metadata in the request body', async () => {

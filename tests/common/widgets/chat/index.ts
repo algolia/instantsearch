@@ -10,6 +10,7 @@ import { createToolCancellationTests } from './tool-cancellation';
 import { createToolResultTests } from './tool-results';
 import { createToolRetryTests } from './tool-retry';
 import { createTranslationsTests } from './translations';
+import { createUserTokenTests } from './user-token';
 
 import type { TestOptions, TestSetup } from '../../common';
 import type { ChatWidget } from 'instantsearch.js/es/widgets/chat/chat';
@@ -73,6 +74,7 @@ export function createChatWidgetTests(
     createToolResultTests(setup, { act, skippedTests, flavor });
     createToolRetryTests(setup, { act, skippedTests, flavor });
     createTranslationsTests(setup, { act, skippedTests, flavor });
+    createUserTokenTests(setup, { act, skippedTests, flavor });
   });
 }
 createChatWidgetTests.flavored = true;
