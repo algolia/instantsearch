@@ -27,7 +27,7 @@ import type {
 } from '../../types';
 
 const withUsage = createDocumentationMessageGenerator({
-  name: 'tasks',
+  name: 'task',
   connector: true,
 });
 
@@ -37,9 +37,9 @@ const withUsage = createDocumentationMessageGenerator({
  * block is a 422 whose body has `details.category`; a failed generation is a
  * 424). A `timeout` is an `Error` named `TimeoutError`.
  */
-export type TasksError = Error | TaskHttpError;
+export type TaskError = Error | TaskHttpError;
 
-export type TasksRenderState<TOutput = unknown> = {
+export type TaskRenderState<TOutput = unknown> = {
   /**
    * The latest (unwrapped) task output, or `undefined` before the first
    * `submit` resolves.
@@ -53,7 +53,7 @@ export type TasksRenderState<TOutput = unknown> = {
    * The error thrown by the last `submit`, or `undefined` when the last request
    * succeeded (or none has run yet).
    */
-  error: TasksError | undefined;
+  error: TaskError | undefined;
   /**
    * Sends `input` to the task and updates the render state with the result.
    * Clears the previous `output` immediately, then resolves with this call's
@@ -77,7 +77,7 @@ export type TasksRenderState<TOutput = unknown> = {
 /**
  * Either `agentId` or a custom `transport` is required.
  */
-export type TasksSource =
+export type TaskSource =
   | {
       agentId: string;
       transport?: TaskTransportOptions;
@@ -87,7 +87,7 @@ export type TasksSource =
       agentId?: never;
     };
 
-export type TasksConnectorParams = TasksSource & {
+export type TaskConnectorParams = TaskSource & {
   /** ID of the configured task to run. Either `task` or `kind` is required. */
   task?: string;
   /** Kind of configured task to run. Either `task` or `kind` is required. */
@@ -105,21 +105,21 @@ export type TasksConnectorParams = TasksSource & {
   analytics?: boolean;
 };
 
-export type TasksWidgetDescription<TOutput = unknown> = {
-  $$type: 'ais.tasks';
-  renderState: TasksRenderState<TOutput>;
+export type TaskWidgetDescription<TOutput = unknown> = {
+  $$type: 'ais.task';
+  renderState: TaskRenderState<TOutput>;
   indexRenderState: {
-    tasks: WidgetRenderState<TasksRenderState<TOutput>, TasksConnectorParams>;
+    task: WidgetRenderState<TaskRenderState<TOutput>, TaskConnectorParams>;
   };
 };
 
-export type TasksConnector = <TOutput = unknown>(
-  renderFn: Renderer<TasksRenderState<TOutput>, TasksConnectorParams>,
+export type TaskConnector = <TOutput = unknown>(
+  renderFn: Renderer<TaskRenderState<TOutput>, TaskConnectorParams>,
   unmountFn?: Unmounter
 ) => (
-  widgetParams: TasksConnectorParams
+  widgetParams: TaskConnectorParams
 ) => Widget<
-  TasksWidgetDescription<TOutput> & { widgetParams: TasksConnectorParams }
+  TaskWidgetDescription<TOutput> & { widgetParams: TaskConnectorParams }
 >;
 
 function createTimeoutError(timeout: number): Error {
@@ -128,8 +128,8 @@ function createTimeoutError(timeout: number): Error {
   return error;
 }
 
-const connectTasks: TasksConnector = function connectTasks<TOutput = unknown>(
-  renderFn: Renderer<TasksRenderState<TOutput>, TasksConnectorParams>,
+const connectTask: TaskConnector = function connectTask<TOutput = unknown>(
+  renderFn: Renderer<TaskRenderState<TOutput>, TaskConnectorParams>,
   unmountFn: Unmounter = noop
 ) {
   checkRendering(renderFn, withUsage());
@@ -163,7 +163,7 @@ const connectTasks: TasksConnector = function connectTasks<TOutput = unknown>(
     let runner: TaskRunner | undefined;
     let output: TOutput | undefined;
     let isLoading = false;
-    let error: TasksError | undefined;
+    let error: TaskError | undefined;
     let disposed = false;
     let triggerRender: () => void = noop;
     let requestId = 0;
@@ -308,7 +308,7 @@ const connectTasks: TasksConnector = function connectTasks<TOutput = unknown>(
 
     const getWidgetRenderState = (
       renderOptions: InitOptions | RenderOptions
-    ): WidgetRenderState<TasksRenderState<TOutput>, TasksConnectorParams> => {
+    ): WidgetRenderState<TaskRenderState<TOutput>, TaskConnectorParams> => {
       // Wrappers read the state before `init`, and may `submit` from it.
       if (!runner) {
         runner = createRunner(renderOptions.instantSearchInstance);
@@ -326,7 +326,7 @@ const connectTasks: TasksConnector = function connectTasks<TOutput = unknown>(
     };
 
     return {
-      $$type: 'ais.tasks',
+      $$type: 'ais.task',
 
       dependsOn: 'none' as const,
 
@@ -338,10 +338,10 @@ const connectTasks: TasksConnector = function connectTasks<TOutput = unknown>(
           const renderState = getWidgetRenderState(initOptions);
           // Transitions happen outside the index's render cycle. An inner
           // widget (e.g. in `connectPromptSuggestions`) has no `parent` and
-          // must not claim the index's `tasks` entry.
+          // must not claim the index's `task` entry.
           if (widget.parent) {
             storeRenderState({
-              renderState: { tasks: renderState },
+              renderState: { task: renderState },
               instantSearchInstance,
               parent: widget.parent,
             });
@@ -380,7 +380,7 @@ const connectTasks: TasksConnector = function connectTasks<TOutput = unknown>(
       ) {
         return {
           ...renderState,
-          tasks: getWidgetRenderState(renderOptions),
+          task: getWidgetRenderState(renderOptions),
         };
       },
 
@@ -393,4 +393,4 @@ const connectTasks: TasksConnector = function connectTasks<TOutput = unknown>(
   };
 };
 
-export default connectTasks;
+export default connectTask;

@@ -23,7 +23,7 @@ import {
   connectChat,
   connectFilterSuggestions,
   connectCompare,
-  connectTasks,
+  connectTask,
 } from '../connectors';
 import instantsearch from '../index.es';
 import { noop } from '../lib/utils';
@@ -807,18 +807,18 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
       })
       .start();
   },
-  createTasksConnectorTests({ instantSearchOptions, widgetParams }) {
+  createTaskConnectorTests({ instantSearchOptions, widgetParams }) {
     const { submitInput = {}, ...connectorParams } = widgetParams;
     const container = document.body.appendChild(document.createElement('div'));
 
-    const customTasks = connectTasks((renderOptions) => {
+    const customTask = connectTask((renderOptions) => {
       const { output, isLoading, error, submit, abort } = renderOptions;
       container.innerHTML = `
-        <output data-testid="Tasks-output">${
+        <output data-testid="Task-output">${
           output === undefined ? '' : JSON.stringify(output)
         }</output>
-        <span data-testid="Tasks-isLoading">${isLoading}</span>
-        <span data-testid="Tasks-error">${
+        <span data-testid="Task-isLoading">${isLoading}</span>
+        <span data-testid="Task-error">${
           error
             ? JSON.stringify({
                 name: error.name,
@@ -828,24 +828,24 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
               })
             : ''
         }</span>
-        <button data-testid="Tasks-submit">submit</button>
-        <button data-testid="Tasks-abort">abort</button>
+        <button data-testid="Task-submit">submit</button>
+        <button data-testid="Task-abort">abort</button>
       `;
 
       container
-        .querySelector('[data-testid="Tasks-submit"]')!
+        .querySelector('[data-testid="Task-submit"]')!
         .addEventListener('click', () => {
           submit(submitInput);
         });
       container
-        .querySelector('[data-testid="Tasks-abort"]')!
+        .querySelector('[data-testid="Task-abort"]')!
         .addEventListener('click', () => {
           abort();
         });
     });
 
     instantsearch(instantSearchOptions)
-      .addWidgets([customTasks(connectorParams)])
+      .addWidgets([customTask(connectorParams)])
       .start();
   },
 };
@@ -883,7 +883,7 @@ const testOptions: TestOptionsMap<TestSuites> = {
   createChatConnectorTests: undefined,
   createFilterSuggestionsConnectorTests: undefined,
   createCompareConnectorTests: undefined,
-  createTasksConnectorTests: undefined,
+  createTaskConnectorTests: undefined,
 };
 
 describe('Common connector tests (InstantSearch.js)', () => {

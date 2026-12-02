@@ -16,4 +16,4 @@ export * from './looking-similar';
 export * from './chat';
 export * from './filter-suggestions';
 export * from './compare';
-export * from './tasks';
+export * from './task';

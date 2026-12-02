@@ -11,7 +11,7 @@ import {
   noop,
   warning,
 } from '../../lib/utils';
-import connectTasks from '../tasks/connectTasks';
+import connectTask from '../task/connectTask';
 
 import type { TaskTransportOptions } from '../../lib/tasks';
 import type {
@@ -24,10 +24,7 @@ import type {
   WidgetRenderState,
 } from '../../types';
 import type { ChatRenderState } from '../chat/connectChat';
-import type {
-  TasksConnectorParams,
-  TasksRenderState,
-} from '../tasks/connectTasks';
+import type { TaskConnectorParams, TaskRenderState } from '../task/connectTask';
 import type { SearchResults } from 'algoliasearch-helper';
 
 const withUsage = createDocumentationMessageGenerator({
@@ -212,7 +209,7 @@ const connectPromptSuggestions: PromptSuggestionsConnector =
         );
       }
 
-      let tasksState: TasksRenderState | undefined;
+      let taskState: TaskRenderState | undefined;
       let suggestions: string[] = [];
       let isLoading = false;
       let error: Error | undefined;
@@ -352,7 +349,7 @@ const connectPromptSuggestions: PromptSuggestionsConnector =
 
       // Copies an inner render's state into this widget's and re-renders on the
       // client.
-      const adoptInnerState = (renderState: TasksRenderState) => {
+      const adoptInnerState = (renderState: TaskRenderState) => {
         error = renderState.error;
         if (renderState.error) {
           // A failed task (including a mid-stream `error` event) must not leave
@@ -373,7 +370,7 @@ const connectPromptSuggestions: PromptSuggestionsConnector =
         renderOptions: InitOptions | RenderOptions,
         { force = false }: { force?: boolean } = {}
       ) => {
-        if (disposed || !tasksState) return;
+        if (disposed || !taskState) return;
         const hadDroppedInnerRender = droppedInnerRender;
         refetchPending = false;
         droppedInnerRender = false;
@@ -388,7 +385,7 @@ const connectPromptSuggestions: PromptSuggestionsConnector =
           (resolvedContext === undefined && !results?.hits?.length) ||
           Object.keys(input).length === 0
         ) {
-          tasksState.invalidate();
+          taskState.invalidate();
           suggestions = [];
           isLoading = false;
           // The output is gone, so the same payload must be allowed to rebuild it.
@@ -413,13 +410,13 @@ const connectPromptSuggestions: PromptSuggestionsConnector =
           // suggestions, and nothing later clears it: `refresh()` is blocked by
           // its own `isLoading` guard and an unchanged payload keeps skipping.
           if (hadDroppedInnerRender) {
-            adoptInnerState(tasksState);
+            adoptInnerState(taskState);
           }
           return;
         }
 
         lastSubmittedPayload = payload;
-        tasksState.submit(input);
+        taskState.submit(input);
       };
 
       const refresh = () => {
@@ -475,8 +472,8 @@ const connectPromptSuggestions: PromptSuggestionsConnector =
 
       // Mirrors each inner render (submit start → skeleton, stream partials,
       // resolve/error) into this widget's state and re-renders on the client.
-      const handleInnerRender = (renderState: TasksRenderState) => {
-        tasksState = renderState;
+      const handleInnerRender = (renderState: TaskRenderState) => {
+        taskState = renderState;
         if (renderState.error) {
           // Keep a failed payload retryable: without this the next automatic
           // attempt with the same payload would be skipped as a duplicate and
@@ -509,9 +506,9 @@ const connectPromptSuggestions: PromptSuggestionsConnector =
         }
       });
 
-      let tasksParams: TasksConnectorParams;
+      let taskParams: TaskConnectorParams;
       if (agentId) {
-        tasksParams = {
+        taskParams = {
           agentId,
           transport,
           task: configurationId,
@@ -519,7 +516,7 @@ const connectPromptSuggestions: PromptSuggestionsConnector =
           stream: true,
         };
       } else if (transport) {
-        tasksParams = {
+        taskParams = {
           transport,
           task: configurationId,
           kind: PROMPT_SUGGESTIONS_TASK_KIND,
@@ -533,7 +530,7 @@ const connectPromptSuggestions: PromptSuggestionsConnector =
         );
       }
 
-      const tasksWidget = connectTasks(handleInnerRender, noop)(tasksParams);
+      const taskWidget = connectTask(handleInnerRender, noop)(taskParams);
 
       return {
         $$type: 'ais.promptSuggestions',
@@ -544,7 +541,7 @@ const connectPromptSuggestions: PromptSuggestionsConnector =
         init(initOptions) {
           const { instantSearchInstance } = initOptions;
 
-          tasksWidget.init!(initOptions);
+          taskWidget.init!(initOptions);
 
           // Set after the inner init so its initial no-op render is still
           // ignored, and before the first outward render so `refresh()` has a
@@ -624,7 +621,7 @@ const connectPromptSuggestions: PromptSuggestionsConnector =
           disposed = true;
           clearTimeout(debounceTimer);
           validateChat.cancel();
-          tasksWidget.dispose!(disposeOptions);
+          taskWidget.dispose!(disposeOptions);
           unmountFn();
         },
 

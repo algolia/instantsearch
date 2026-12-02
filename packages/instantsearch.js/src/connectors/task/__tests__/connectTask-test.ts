@@ -7,9 +7,9 @@ import algoliasearchHelper from 'algoliasearch-helper';
 
 import { createInitOptions } from '../../../../test/createWidget';
 import instantsearch from '../../../index.es';
-import { connectTasks } from '../../index';
+import { connectTask } from '../../index';
 
-import type { TasksConnectorParams } from '../connectTasks';
+import type { TaskConnectorParams } from '../connectTask';
 import type { TaskTransport } from 'instantsearch.js/es/lib/tasks';
 
 function jsonResponse(body: unknown): Response {
@@ -49,9 +49,9 @@ function flush(ms = 0) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-function init(params: TasksConnectorParams) {
+function init(params: TaskConnectorParams) {
   const renderFn = jest.fn();
-  const widget = connectTasks(renderFn)(params);
+  const widget = connectTask(renderFn)(params);
   const helper = algoliasearchHelper(createSearchClient(), '');
   widget.init!(createInitOptions({ helper }));
   const lastState = () =>
@@ -59,7 +59,7 @@ function init(params: TasksConnectorParams) {
   return { renderFn, widget, lastState };
 }
 
-describe('connectTasks', () => {
+describe('connectTask', () => {
   const originalFetch = global.fetch;
 
   beforeEach(() => {
@@ -76,44 +76,44 @@ describe('connectTasks', () => {
     it('throws without a render function', () => {
       expect(() => {
         // @ts-expect-error testing invalid input
-        connectTasks()({ agentId: 'a', task: 't' });
+        connectTask()({ agentId: 'a', task: 't' });
       }).toThrowError(/render function is not valid/);
     });
 
     it('throws when neither agentId nor transport is provided', () => {
-      const makeWidget = connectTasks(jest.fn());
+      const makeWidget = connectTask(jest.fn());
       expect(() =>
-        makeWidget({ task: 't' } as TasksConnectorParams)
+        makeWidget({ task: 't' } as TaskConnectorParams)
       ).toThrowError(/agentId.*transport/);
     });
 
     it('throws when neither task nor kind is provided', () => {
-      const makeWidget = connectTasks(jest.fn());
+      const makeWidget = connectTask(jest.fn());
       expect(() => makeWidget({ agentId: 'a' })).toThrowError(
         /Either the `task` or `kind` option is required/
       );
     });
 
     it('accepts a kind without a task ID', () => {
-      const widget = connectTasks(jest.fn())({
+      const widget = connectTask(jest.fn())({
         agentId: 'a',
         kind: 'prompt_suggestions',
       });
       expect(widget).toEqual(
         expect.objectContaining({
-          $$type: 'ais.tasks',
+          $$type: 'ais.task',
         })
       );
     });
 
     it('returns the widget descriptor', () => {
-      const widget = connectTasks(jest.fn())({
+      const widget = connectTask(jest.fn())({
         agentId: 'a',
         task: 't',
       });
       expect(widget).toEqual(
         expect.objectContaining({
-          $$type: 'ais.tasks',
+          $$type: 'ais.task',
           init: expect.any(Function),
           render: expect.any(Function),
           dispose: expect.any(Function),
@@ -763,7 +763,7 @@ describe('connectTasks', () => {
         searchClient: createSearchClient(),
       });
       search.addWidgets([
-        connectTasks(jest.fn())({
+        connectTask(jest.fn())({
           agentId: 'a',
           task: 't',
           stream: false,
@@ -772,11 +772,11 @@ describe('connectTasks', () => {
       ]);
       search.start();
 
-      const submitted = search.renderState.indexName.tasks!.submit({});
-      expect(search.renderState.indexName.tasks!.isLoading).toBe(true);
+      const submitted = search.renderState.indexName.task!.submit({});
+      expect(search.renderState.indexName.task!.isLoading).toBe(true);
       await submitted;
 
-      expect(search.renderState.indexName.tasks).toEqual(
+      expect(search.renderState.indexName.task).toEqual(
         expect.objectContaining({ isLoading: false, output: { ok: true } })
       );
       search.dispose();
@@ -791,7 +791,7 @@ describe('connectTasks', () => {
         searchClient: createSearchClient(),
       });
       search.addWidgets([
-        connectTasks(jest.fn())({
+        connectTask(jest.fn())({
           agentId: 'a',
           task: 't',
           stream: false,
@@ -802,11 +802,11 @@ describe('connectTasks', () => {
       await flush(0);
       const seen: unknown[] = [];
       search.on('render', () => {
-        const { isLoading, output } = search.renderState.indexName.tasks!;
+        const { isLoading, output } = search.renderState.indexName.task!;
         seen.push({ isLoading, output });
       });
 
-      await search.renderState.indexName.tasks!.submit({});
+      await search.renderState.indexName.task!.submit({});
       await flush(0);
 
       expect(seen).toContainEqual({ isLoading: true, output: undefined });
@@ -823,12 +823,12 @@ describe('connectTasks', () => {
         indexName: 'indexName',
         searchClient: createSearchClient(),
       });
-      search.addWidgets([connectTasks(jest.fn())({ agentId: 'a', task: 't' })]);
+      search.addWidgets([connectTask(jest.fn())({ agentId: 'a', task: 't' })]);
       search.start();
       await flush(0);
 
       const renderFn = jest.fn();
-      search.addWidgets([connectTasks(renderFn)({ agentId: 'a', task: 'u' })]);
+      search.addWidgets([connectTask(renderFn)({ agentId: 'a', task: 'u' })]);
       await flush(0);
 
       expect(renderFn).toHaveBeenCalledWith(
@@ -843,7 +843,7 @@ describe('connectTasks', () => {
         Promise.resolve(jsonResponse({ output: { ok: true } }))
       ) as unknown as typeof fetch;
       const renderFn = jest.fn();
-      const widget = connectTasks(renderFn)({
+      const widget = connectTask(renderFn)({
         agentId: 'a',
         task: 't',
         stream: false,
@@ -858,7 +858,7 @@ describe('connectTasks', () => {
       expect(initOptions.instantSearchInstance.renderState).toEqual({});
     });
     it('does not depend on search results', () => {
-      const widget = connectTasks(jest.fn())({ agentId: 'a', task: 't' });
+      const widget = connectTask(jest.fn())({ agentId: 'a', task: 't' });
 
       expect(widget.dependsOn).toBe('none');
     });
@@ -867,7 +867,7 @@ describe('connectTasks', () => {
       global.fetch = jest.fn(() =>
         Promise.resolve(jsonResponse({ output: { ok: true } }))
       ) as unknown as typeof fetch;
-      const widget = connectTasks(jest.fn())({
+      const widget = connectTask(jest.fn())({
         agentId: 'a',
         task: 't',
         stream: false,
@@ -890,12 +890,12 @@ describe('connectTasks', () => {
       await expect(renderState.submit({})).resolves.toEqual({ ok: true });
     });
 
-    it('exposes its render state under `tasks` in the index render state', () => {
-      const widget = connectTasks(jest.fn())({ agentId: 'a', task: 't' });
+    it('exposes its render state under `task` in the index render state', () => {
+      const widget = connectTask(jest.fn())({ agentId: 'a', task: 't' });
       const helper = algoliasearchHelper(createSearchClient(), '');
 
       expect(
-        widget.getRenderState({}, createInitOptions({ helper })).tasks
+        widget.getRenderState({}, createInitOptions({ helper })).task
       ).toEqual(
         expect.objectContaining({
           output: undefined,

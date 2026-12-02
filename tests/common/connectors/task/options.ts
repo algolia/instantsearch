@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 
 import { skippableDescribe } from '../../common';
 
-import type { TasksConnectorSetup } from '.';
+import type { TaskConnectorSetup } from '.';
 import type { SetupOptions, TestOptions } from '../../common';
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -34,13 +34,13 @@ function hangUntilAborted(signal: AbortSignal): Promise<Response> {
 }
 
 export function createOptionsTests(
-  setup: TasksConnectorSetup,
+  setup: TaskConnectorSetup,
   { act, skippedTests }: Required<TestOptions>
 ) {
   skippableDescribe('options', skippedTests, () => {
     test('renders an idle state without triggering a search', async () => {
       const searchClient = createSearchClient();
-      const options: SetupOptions<TasksConnectorSetup> = {
+      const options: SetupOptions<TaskConnectorSetup> = {
         instantSearchOptions: { indexName: 'indexName', searchClient },
         widgetParams: {
           agentId: 'agentId',
@@ -51,8 +51,8 @@ export function createOptionsTests(
 
       await setup(options);
 
-      expect(screen.getByTestId('Tasks-isLoading')).toHaveTextContent('false');
-      expect(screen.getByTestId('Tasks-output')).toHaveTextContent('');
+      expect(screen.getByTestId('Task-isLoading')).toHaveTextContent('false');
+      expect(screen.getByTestId('Task-output')).toHaveTextContent('');
 
       await act(async () => {
         await wait(0);
@@ -63,7 +63,7 @@ export function createOptionsTests(
 
     test('submits the input and renders the output', async () => {
       const fetch = createFetch();
-      const options: SetupOptions<TasksConnectorSetup> = {
+      const options: SetupOptions<TaskConnectorSetup> = {
         instantSearchOptions: {
           indexName: 'indexName',
           searchClient: createSearchClient(),
@@ -80,7 +80,7 @@ export function createOptionsTests(
       await setup(options);
 
       await act(async () => {
-        userEvent.click(screen.getByTestId('Tasks-submit'));
+        userEvent.click(screen.getByTestId('Task-submit'));
         await wait(0);
       });
 
@@ -93,15 +93,15 @@ export function createOptionsTests(
         task: 'task',
         input: { query: 'shoes' },
       });
-      expect(screen.getByTestId('Tasks-isLoading')).toHaveTextContent('false');
-      expect(screen.getByTestId('Tasks-output')).toHaveTextContent(
+      expect(screen.getByTestId('Task-isLoading')).toHaveTextContent('false');
+      expect(screen.getByTestId('Task-output')).toHaveTextContent(
         '{"answer":42}'
       );
     });
 
     test('forwards the cache and analytics opt-outs', async () => {
       const fetch = createFetch();
-      const options: SetupOptions<TasksConnectorSetup> = {
+      const options: SetupOptions<TaskConnectorSetup> = {
         instantSearchOptions: {
           indexName: 'indexName',
           searchClient: createSearchClient(),
@@ -119,7 +119,7 @@ export function createOptionsTests(
       await setup(options);
 
       await act(async () => {
-        userEvent.click(screen.getByTestId('Tasks-submit'));
+        userEvent.click(screen.getByTestId('Task-submit'));
         await wait(0);
       });
 
@@ -133,7 +133,7 @@ export function createOptionsTests(
         message: 'Input blocked by guardrails',
         details: { category: 'competitors' },
       };
-      const options: SetupOptions<TasksConnectorSetup> = {
+      const options: SetupOptions<TaskConnectorSetup> = {
         instantSearchOptions: {
           indexName: 'indexName',
           searchClient: createSearchClient(),
@@ -152,24 +152,24 @@ export function createOptionsTests(
       await setup(options);
 
       await act(async () => {
-        userEvent.click(screen.getByTestId('Tasks-submit'));
+        userEvent.click(screen.getByTestId('Task-submit'));
         await wait(0);
       });
 
       expect(
-        JSON.parse(screen.getByTestId('Tasks-error').textContent ?? '')
+        JSON.parse(screen.getByTestId('Task-error').textContent ?? '')
       ).toEqual({
         name: 'TaskHttpError',
         message: 'HTTP error 422: Input blocked by guardrails',
         status: 422,
         body: errorBody,
       });
-      expect(screen.getByTestId('Tasks-isLoading')).toHaveTextContent('false');
+      expect(screen.getByTestId('Task-isLoading')).toHaveTextContent('false');
     });
 
     test('fails with a TimeoutError once `timeout` elapses', async () => {
       const fetch = createFetch(hangUntilAborted);
-      const options: SetupOptions<TasksConnectorSetup> = {
+      const options: SetupOptions<TaskConnectorSetup> = {
         instantSearchOptions: {
           indexName: 'indexName',
           searchClient: createSearchClient(),
@@ -185,11 +185,11 @@ export function createOptionsTests(
       await setup(options);
 
       await act(async () => {
-        userEvent.click(screen.getByTestId('Tasks-submit'));
+        userEvent.click(screen.getByTestId('Task-submit'));
         await wait(0);
       });
 
-      expect(screen.getByTestId('Tasks-isLoading')).toHaveTextContent('true');
+      expect(screen.getByTestId('Task-isLoading')).toHaveTextContent('true');
 
       await act(async () => {
         await wait(20);
@@ -197,19 +197,19 @@ export function createOptionsTests(
 
       expect(fetch.mock.calls[0][1]!.signal!.aborted).toBe(true);
       expect(
-        JSON.parse(screen.getByTestId('Tasks-error').textContent ?? '')
+        JSON.parse(screen.getByTestId('Task-error').textContent ?? '')
       ).toEqual(
         expect.objectContaining({
           name: 'TimeoutError',
           message: 'Task request timed out after 10ms',
         })
       );
-      expect(screen.getByTestId('Tasks-isLoading')).toHaveTextContent('false');
+      expect(screen.getByTestId('Task-isLoading')).toHaveTextContent('false');
     });
 
     test('aborts an in-flight request without an error', async () => {
       const fetch = createFetch(hangUntilAborted);
-      const options: SetupOptions<TasksConnectorSetup> = {
+      const options: SetupOptions<TaskConnectorSetup> = {
         instantSearchOptions: {
           indexName: 'indexName',
           searchClient: createSearchClient(),
@@ -224,20 +224,20 @@ export function createOptionsTests(
       await setup(options);
 
       await act(async () => {
-        userEvent.click(screen.getByTestId('Tasks-submit'));
+        userEvent.click(screen.getByTestId('Task-submit'));
         await wait(0);
       });
 
-      expect(screen.getByTestId('Tasks-isLoading')).toHaveTextContent('true');
+      expect(screen.getByTestId('Task-isLoading')).toHaveTextContent('true');
 
       await act(async () => {
-        userEvent.click(screen.getByTestId('Tasks-abort'));
+        userEvent.click(screen.getByTestId('Task-abort'));
         await wait(0);
       });
 
       expect(fetch.mock.calls[0][1]!.signal!.aborted).toBe(true);
-      expect(screen.getByTestId('Tasks-isLoading')).toHaveTextContent('false');
-      expect(screen.getByTestId('Tasks-error')).toHaveTextContent('');
+      expect(screen.getByTestId('Task-isLoading')).toHaveTextContent('false');
+      expect(screen.getByTestId('Task-error')).toHaveTextContent('');
     });
   });
 }
