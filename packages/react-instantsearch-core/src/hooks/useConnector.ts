@@ -109,16 +109,20 @@ export function useConnector<
     };
   }, [connector, stableProps, stableAdditionalWidgetProperties]);
 
-  const [state, setState] = useState<TDescription['renderState']>(() => {
+  const getInitialRenderState = (
+    isReplacing = false
+  ): TDescription['renderState'] => {
     if (widget.getWidgetRenderState) {
       // The helper exists because we've started InstantSearch.
       const helper = parentIndex.getHelper()!;
       const uiState = parentIndex.getWidgetUiState<UiState>({})[
         parentIndex.getIndexId()
       ];
-      helper.state =
-        widget.getWidgetSearchParameters?.(helper.state, { uiState }) ||
-        helper.state;
+      if (!isReplacing) {
+        helper.state =
+          widget.getWidgetSearchParameters?.(helper.state, { uiState }) ||
+          helper.state;
+      }
       const { results, scopedResults, recommendResults } =
         getIndexSearchResults(parentIndex);
 
@@ -151,7 +155,28 @@ export function useConnector<
     }
 
     return {};
-  });
+  };
+
+  const [state, setState] = useState(() => getInitialRenderState());
+  const [stateWidget, setStateWidget] = useState(widget);
+
+  // Consumer effects run before the replaced widget renders, so they would
+  // otherwise call the disposed widget's callbacks. Only callbacks are swapped:
+  // the rest waits for the widget's render, to avoid showing stale results.
+  if (stateWidget !== widget) {
+    setStateWidget(widget);
+    const nextState: Record<string, unknown> =
+      getInitialRenderState(true) || {};
+    setState(
+      Object.keys(nextState).reduce<TDescription['renderState']>(
+        (acc, key) =>
+          typeof nextState[key] === 'function'
+            ? { ...acc, [key]: nextState[key] }
+            : acc,
+        state
+      )
+    );
+  }
 
   useWidget({
     widget,
