@@ -3974,6 +3974,40 @@ data: [DONE]`,
           });
         });
 
+        it('sends the current userToken with a client tool result', async () => {
+          const { widget, setUserToken } = getWidgetWithMainHelper({
+            agentIndexName: 'products',
+          });
+          setUserToken('user-a');
+          widget.chatInstance.messages = [
+            { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+            {
+              id: 'a1',
+              role: 'assistant',
+              parts: [
+                {
+                  type: 'tool-myTool',
+                  toolCallId: 'call_1',
+                  state: 'input-available',
+                  input: {},
+                },
+              ],
+            },
+          ] as unknown as UIMessage[];
+          setUserToken('user-b');
+
+          await widget.chatInstance.addToolResult({
+            tool: 'myTool',
+            toolCallId: 'call_1',
+            output: { ok: true },
+          });
+
+          expect(fetchMock).toHaveBeenCalledTimes(1);
+          expect(getBody().algolia).toEqual({
+            searchParameters: { products: { userToken: 'user-b' } },
+          });
+        });
+
         it('names `agentIndexName` when the agent rejects the index', async () => {
           fetchMock.mockImplementation(() =>
             Promise.resolve(
