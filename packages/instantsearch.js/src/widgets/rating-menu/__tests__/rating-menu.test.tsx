@@ -124,6 +124,42 @@ describe('ratingMenu', () => {
     expect(search.getUiState().indexName.ratingMenu).toBeUndefined();
   });
 
+  test('keeps the focus on an input of a custom `item` template', async () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const search = instantsearch({
+      indexName: 'indexName',
+      searchClient: createMockedSearchClient(),
+    });
+
+    search.addWidgets([
+      ratingMenu({
+        container,
+        attribute: 'price',
+        templates: {
+          item: ({ value, isRefined }) => (
+            <label>
+              <input type="radio" value={value} defaultChecked={isRefined} />
+              {value} & up
+            </label>
+          ),
+        },
+      }),
+    ]);
+    search.start();
+    await wait(0);
+
+    userEvent.click(await findByRole(container, 'radio', { name: '3 & up' }));
+    await wait(0);
+
+    expect(search.getUiState().indexName.ratingMenu).toEqual({ price: 3 });
+    expect(
+      await findByRole(container, 'radio', { name: '3 & up' })
+    ).toHaveFocus();
+
+    container.remove();
+  });
+
   describe('options', () => {
     test('throws without a `container`', () => {
       expect(() => {

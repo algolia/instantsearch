@@ -8,7 +8,11 @@ import { Fragment, h, render } from 'preact';
 
 import TemplateComponent from '../../components/Template/Template';
 import { prepareTemplateProps } from '../../lib/templating';
-import { getContainerNode, shouldRefineFromItemClick } from '../../lib/utils';
+import {
+  focusInputByValue,
+  getContainerNode,
+  shouldRefineFromItemClick,
+} from '../../lib/utils';
 
 import type { PreparedTemplateProps } from '../../lib/templating';
 import type { ComponentCSSClasses, Template } from '../../types';
@@ -140,6 +144,9 @@ const renderer = ({
     templateProps?: PreparedTemplateProps<RatingMenuTemplates>;
   };
 }) => {
+  // The value of the item refined from a click, to restore the focus on its
+  // input after rendering.
+  let lastRefinedValue: string | undefined = undefined;
   // Latest render values, read by the item component so that it keeps the
   // same identity across renders (a new one would remount every item).
   let current: Pick<RatingMenuRenderState, 'refine' | 'createURL'>;
@@ -158,6 +165,7 @@ const renderer = ({
           shouldRefineFromItemClick(originalEvent, item.isRefined) &&
           (item.count > 0 || item.isRefined)
         ) {
+          lastRefinedValue = item.value;
           current.refine(item.value);
         }
       }}
@@ -212,6 +220,11 @@ const renderer = ({
       />,
       containerNode
     );
+
+    if (lastRefinedValue !== undefined) {
+      focusInputByValue(containerNode, lastRefinedValue);
+      lastRefinedValue = undefined;
+    }
   };
 };
 

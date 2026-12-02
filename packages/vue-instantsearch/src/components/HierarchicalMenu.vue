@@ -7,6 +7,24 @@ import { createSuitMixin } from '../mixins/suit';
 import { createWidgetMixin } from '../mixins/widget';
 import { Fragment, getScopedSlot, renderReactCompat } from '../util/vue-compat';
 
+const levelListClassName = /^ais-HierarchicalMenu-list--lvl(\d+)$/;
+
+// The per-level list classes (`ais-HierarchicalMenu-list--lvl1`, …) have no
+// fixed set of keys, so collect them from the user's class names.
+function getLevelListClassNames(classNames) {
+  const levelLists = {};
+
+  Object.keys(classNames).forEach((className) => {
+    const match = className.match(levelListClassName);
+
+    if (match) {
+      levelLists[match[1]] = classNames[className];
+    }
+  });
+
+  return levelLists;
+}
+
 export default {
   name: 'AisHierarchicalMenu',
   mixins: [
@@ -123,6 +141,7 @@ export default {
         noRefinementRoot: this.classNames['ais-HierarchicalMenu--noRefinement'],
         list: this.classNames['ais-HierarchicalMenu-list'],
         childList: this.classNames['ais-HierarchicalMenu-list--child'],
+        levelLists: getLevelListClassNames(this.classNames),
         item: this.classNames['ais-HierarchicalMenu-item'],
         selectedItem: this.classNames['ais-HierarchicalMenu-item--selected'],
         parentItem: this.classNames['ais-HierarchicalMenu-item--parent'],

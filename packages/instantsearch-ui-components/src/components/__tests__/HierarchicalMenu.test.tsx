@@ -233,4 +233,24 @@ describe('HierarchicalMenu', () => {
       'COUNT'
     );
   });
+
+  test('forwards the class names of each level list', () => {
+    const { container } = render(
+      <HierarchicalMenu
+        {...createProps({
+          classNames: { levelLists: { 0: 'LVL0', 1: ['LVL1', 'LVL1-BIS'] } },
+        })}
+      />
+    );
+
+    expect(
+      container.querySelector('.ais-HierarchicalMenu-list--lvl0')
+    ).toHaveClass('LVL0');
+    expect(
+      container.querySelector('.ais-HierarchicalMenu-list--lvl0')
+    ).not.toHaveClass('LVL1');
+    expect(
+      container.querySelector('.ais-HierarchicalMenu-list--lvl1')
+    ).toHaveClass('LVL1', 'LVL1-BIS');
+  });
 });

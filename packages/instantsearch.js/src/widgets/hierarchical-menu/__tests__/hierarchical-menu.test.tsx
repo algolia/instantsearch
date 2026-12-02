@@ -456,6 +456,50 @@ See documentation: https://www.algolia.com/doc/api-reference/widgets/hierarchica
         'categories.lvl0': ['Cameras & Camcorders', 'Digital Cameras'],
       });
     });
+
+    test('keeps the focus on an input of a custom `item` template', async () => {
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+      const search = instantsearch({
+        indexName: 'indexName',
+        searchClient: createMockedSearchClient(),
+      });
+      search.addWidgets([
+        hierarchicalMenu({
+          container,
+          attributes,
+          templates: {
+            // The template data has the item's `value`, which its type lacks.
+            item: ({ label, isRefined, ...data }) => (
+              <label>
+                <input
+                  type="checkbox"
+                  value={(data as typeof data & { value: string }).value}
+                  defaultChecked={isRefined}
+                />
+                {label}
+              </label>
+            ),
+          },
+        }),
+      ]);
+      search.start();
+      await wait(0);
+
+      fireEvent.click(
+        within(container).getByRole('checkbox', { name: 'Video Games' })
+      );
+      await wait(0);
+
+      expect(search.getUiState().indexName.hierarchicalMenu).toEqual({
+        'categories.lvl0': ['Video Games'],
+      });
+      expect(
+        within(container).getByRole('checkbox', { name: 'Video Games' })
+      ).toHaveFocus();
+
+      container.remove();
+    });
   });
 
   describe('insights', () => {
