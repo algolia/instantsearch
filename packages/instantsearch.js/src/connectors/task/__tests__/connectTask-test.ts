@@ -754,7 +754,7 @@ describe('connectTask', () => {
   });
 
   describe('widget lifecycle', () => {
-    it('keeps the shared render state in sync on a tasks-only page', async () => {
+    it('keeps the shared render state in sync on a task-only page', async () => {
       const customFetch = jest.fn(() =>
         Promise.resolve(jsonResponse({ output: { ok: true } }))
       ) as unknown as typeof fetch;
@@ -782,7 +782,7 @@ describe('connectTask', () => {
       search.dispose();
     });
 
-    it('notifies `render` subscribers of each transition on a tasks-only page', async () => {
+    it('notifies `render` subscribers of each transition on a task-only page', async () => {
       const customFetch = jest.fn(() =>
         Promise.resolve(jsonResponse({ output: { ok: true } }))
       ) as unknown as typeof fetch;
@@ -818,7 +818,7 @@ describe('connectTask', () => {
       search.dispose();
     });
 
-    it('renders a widget added to a tasks-only index after start', async () => {
+    it('renders a widget added to a task-only index after start', async () => {
       const search = instantsearch({
         indexName: 'indexName',
         searchClient: createSearchClient(),
