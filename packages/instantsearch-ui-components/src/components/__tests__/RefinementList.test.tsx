@@ -291,6 +291,18 @@ describe('RefinementList', () => {
     );
   });
 
+  test('does not render the show more button for search results or an empty list', () => {
+    const { container, rerender } = render(
+      <RefinementList {...createProps()} showMore isFromSearch />
+    );
+
+    expect(container.querySelector('.ais-RefinementList-showMore')).toBeNull();
+
+    rerender(<RefinementList {...createProps()} showMore items={[]} />);
+
+    expect(container.querySelector('.ais-RefinementList-showMore')).toBeNull();
+  });
+
   test('accepts an item component', () => {
     const { container } = render(
       <RefinementList

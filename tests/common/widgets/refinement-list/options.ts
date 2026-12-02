@@ -1805,6 +1805,65 @@ export function createOptionsTests(
         ).toBeInTheDocument();
       });
 
+      test('hides the "Show more" button while searching', async () => {
+        const searchClient = createMockedSearchClient();
+
+        await setup({
+          instantSearchOptions: {
+            indexName: 'indexName',
+            searchClient,
+          },
+          widgetParams: {
+            attribute: 'brand',
+            showMore: true,
+            searchable: true,
+          },
+        });
+
+        await act(async () => {
+          await wait(0);
+        });
+
+        expect(
+          document.querySelector('.ais-RefinementList-showMore')
+        ).toBeInTheDocument();
+
+        userEvent.type(
+          document.querySelector('.ais-SearchBox-input') as HTMLInputElement,
+          'app'
+        );
+
+        await act(async () => {
+          await wait(0);
+        });
+
+        expect(
+          document.querySelectorAll('.ais-RefinementList-item').length
+        ).toBeGreaterThan(0);
+        expect(
+          document.querySelector('.ais-RefinementList-showMore')
+        ).toBeNull();
+
+        userEvent.clear(
+          document.querySelector('.ais-SearchBox-input') as HTMLInputElement
+        );
+        userEvent.type(
+          document.querySelector('.ais-SearchBox-input') as HTMLInputElement,
+          'nothing'
+        );
+
+        await act(async () => {
+          await wait(0);
+        });
+
+        expect(
+          document.querySelector('.ais-RefinementList-noResults')
+        ).toBeInTheDocument();
+        expect(
+          document.querySelector('.ais-RefinementList-showMore')
+        ).toBeNull();
+      });
+
       test.skip('does not accept a `showMoreLimit` limit below `limit`', async () => {
         const searchClient = createMockedSearchClient();
 

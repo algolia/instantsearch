@@ -142,6 +142,10 @@ export type RefinementListProps = Omit<ComponentProps<'div'>, 'onChange'> & {
    * Overrides each item, including its `<li>` root.
    */
   itemComponent?: (props: RefinementListItemComponentProps) => JSX.Element;
+  /**
+   * Whether to render the "Show more" button. It is never rendered for facet
+   * search results or an empty list.
+   */
   showMore?: boolean;
   canToggleShowMore?: boolean;
   isShowingMore?: boolean;
@@ -298,7 +302,8 @@ export function createRefinementListComponent({
             </ul>
           )
         )}
-        {showMore && (
+        {/* There is nothing to show more of in facet search results or in an empty list. */}
+        {showMore && !isFromSearch && items.length > 0 && (
           <ShowMoreButton
             widgetName="RefinementList"
             canToggleShowMore={canToggleShowMore}

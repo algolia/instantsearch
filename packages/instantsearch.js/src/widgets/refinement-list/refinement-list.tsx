@@ -410,7 +410,7 @@ const renderer = ({
             rootTagName="fragment"
           />
         )}
-        showMore={Boolean(showMore && !isFromSearch && items.length > 0)}
+        showMore={showMore}
         canToggleShowMore={canToggleShowMore}
         isShowingMore={isShowingMore}
         onToggleShowMore={toggleShowMore}
