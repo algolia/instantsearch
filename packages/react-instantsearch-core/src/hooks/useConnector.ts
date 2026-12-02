@@ -48,6 +48,9 @@ export function useConnector<
   const previousStatusRef = useRef(search.status);
 
   const widget = useMemo(() => {
+    // The comparison below ignores functions, so a replaced widget would
+    // otherwise keep exposing the disposed widget's callbacks.
+    previousRenderStateRef.current = null;
     const createWidget = connector(
       (connectorState, isFirstRender) => {
         // We skip the `init` widget render because:
