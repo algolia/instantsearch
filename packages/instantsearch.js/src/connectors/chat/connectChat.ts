@@ -578,7 +578,8 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     }> = [];
     let nextQueuedId = 0;
     let isQueuePaused = false;
-    // Set when Stop or an error pauses the queue, cleared once no reply runs.
+    // Set when Stop or an error pauses the queue, cleared once no reply runs
+    // or a regenerate replaces that reply.
     let isPausedTurnSettling = false;
     // Unanswered tool calls of the last reply at that pause.
     let pausedToolCallIds: string[] = [];
@@ -594,6 +595,9 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     // Bumped when the counted turns stop mattering (cleared conversation,
     // replaced chat instance), so that their end no longer changes the count.
     let turnEpoch = 0;
+    // Status changes seen so far: a turn that fails without one never reached
+    // the error status, which is what pauses the queue otherwise.
+    let statusChanges = 0;
     let drainTimer: ReturnType<typeof setTimeout> | undefined;
     let renderQueue: () => void = noop;
 
@@ -604,12 +608,14 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
 
     // Client tools still running, whose results continue the turn. Read from
     // the last reply: a user message appended after it keeps the hold, an
-    // appended reply ends it.
+    // appended reply ends it. Calls with input still streaming are left out:
+    // a finished reply cannot complete them.
     const unansweredToolCallIds = () =>
       (findLastAssistantMessage(_chatInstance.messages)?.parts || []).flatMap(
         (part) =>
           'toolCallId' in part &&
-          (part.state === 'input-streaming' || part.state === 'input-available')
+          part.state === 'input-available' &&
+          part.providerExecuted !== true
             ? [part.toolCallId]
             : []
       );
@@ -658,6 +664,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
 
     const trackTurn = <TResult>(startTurn: () => PromiseLike<TResult>) => {
       const epoch = turnEpoch;
+      const statusChangesAtStart = statusChanges;
       pendingTurns++;
       const settle = () => {
         if (epoch === turnEpoch) {
@@ -682,6 +689,12 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           return result;
         },
         (error) => {
+          // E.g. a file that cannot be read. A failure that went through the
+          // error status has paused the queue already: the user may have
+          // started it again since.
+          if (epoch === turnEpoch && statusChangesAtStart === statusChanges) {
+            isQueuePaused = true;
+          }
           settle();
           throw error;
         }
@@ -774,6 +787,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
 
     const regenerate: Chat<TUiMessage>['regenerate'] = (...args) => {
       dropQueue();
+      isPausedTurnSettling = false;
       return trackTurn(() => _chatInstance.regenerate(...args));
     };
 
@@ -1379,6 +1393,9 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         const renderOnStatusChange = () => {
           const statusChanged = _chatInstance.status !== lastStatus;
           lastStatus = _chatInstance.status;
+          if (statusChanged) {
+            statusChanges++;
+          }
           if (statusChanged && _chatInstance.status === 'error') {
             isQueuePaused = true;
             isPausedTurnSettling = true;

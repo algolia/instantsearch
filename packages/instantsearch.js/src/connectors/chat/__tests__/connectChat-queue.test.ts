@@ -631,6 +631,151 @@ describe('connectChat queue for sends made while a reply runs', () => {
     await waitFor(() => expect(sentTexts()).toEqual(['first', 'third']));
   });
 
+  // A `FileList` whose file cannot be read: the send rejects before the
+  // chat changes status.
+  const unreadableFiles = { length: 1, 0: {} } as unknown as FileList;
+
+  it('pauses when a queued send rejects before the chat changes status', async () => {
+    const {
+      getRenderState,
+      sentTexts,
+      queuedTexts,
+      chat,
+      finishReply,
+      startFirstReply,
+    } = setup();
+    await startFirstReply();
+
+    const second = getRenderState()
+      .sendMessage({ text: 'second', files: unreadableFiles })
+      .then(
+        () => 'resolved',
+        () => 'rejected'
+      );
+    getRenderState().sendMessage({ text: 'third' });
+    await finishReply(0);
+    await tick();
+    await tick();
+    await tick();
+
+    await expect(second).resolves.toBe('rejected');
+    expect(chat.messages.filter((m) => m.role === 'user')).toHaveLength(1);
+    expect(sentTexts()).toEqual(['first']);
+    expect(queuedTexts()).toEqual(['third']);
+
+    getRenderState().sendMessage({ text: 'fourth' });
+    await waitFor(() => expect(sentTexts()).toEqual(['first', 'third']));
+    expect(queuedTexts()).toEqual(['fourth']);
+  });
+
+  it('does not pause again when a send rejects after the error status and a resume', async () => {
+    const {
+      getRenderState,
+      sentTexts,
+      queuedTexts,
+      chat,
+      endReply,
+      startFirstReply,
+    } = setup();
+    await startFirstReply();
+    // The queued send sets the error status, then rejects a task later.
+    let rejectLate: (error: Error) => void = () => {};
+    const realSend = chat.sendMessage;
+    let calls = 0;
+    chat.sendMessage = ((...args: Parameters<typeof realSend>) => {
+      calls++;
+      if (calls === 1) {
+        (chat as any).setStatus({ status: 'error', error: new Error('x') });
+        return new Promise<void>((_, reject) => {
+          rejectLate = reject;
+        });
+      }
+      return realSend(...args);
+    }) as typeof realSend;
+
+    const second = getRenderState()
+      .sendMessage({ text: 'second' })
+      .then(
+        () => 'resolved',
+        () => 'rejected'
+      );
+    getRenderState().sendMessage({ text: 'third' });
+    endReply(0);
+    await waitFor(() => expect(chat.status).toBe('error'));
+    await tick();
+    expect(queuedTexts()).toEqual(['third']);
+
+    // The user resumes while that send has not settled.
+    getRenderState().sendMessage({ text: 'fourth' });
+    rejectLate(new Error('late'));
+    await expect(second).resolves.toBe('rejected');
+    await waitFor(() => expect(sentTexts()).toEqual(['first', 'third']));
+    expect(queuedTexts()).toEqual(['fourth']);
+  });
+
+  it('does not pause a new conversation when a send from the cleared one rejects', async () => {
+    const {
+      getRenderState,
+      sentTexts,
+      queuedTexts,
+      chat,
+      replies,
+      finishReply,
+      startFirstReply,
+    } = setup();
+    await startFirstReply();
+    let rejectLate: (error: Error) => void = () => {};
+    const realSend = chat.sendMessage;
+    let calls = 0;
+    chat.sendMessage = ((...args: Parameters<typeof realSend>) => {
+      calls++;
+      if (calls === 1) {
+        return new Promise<void>((_, reject) => {
+          rejectLate = reject;
+        });
+      }
+      return realSend(...args);
+    }) as typeof realSend;
+
+    const second = getRenderState()
+      .sendMessage({ text: 'second' })
+      .then(
+        () => 'resolved',
+        () => 'rejected'
+      );
+    await finishReply(0);
+    await tick();
+    expect(queuedTexts()).toEqual([]);
+
+    getRenderState().clearMessages();
+    getRenderState().sendMessage({ text: 'new first' });
+    await waitFor(() => expect(replies).toHaveLength(2));
+    getRenderState().sendMessage({ text: 'new second' });
+    rejectLate(new Error('obsolete'));
+    await expect(second).resolves.toBe('rejected');
+    await finishReply(1);
+    await waitFor(() =>
+      expect(sentTexts()).toEqual(['first', 'new first', 'new second'])
+    );
+    expect(queuedTexts()).toEqual([]);
+  });
+
+  it('pauses when an idle send rejects with a message queued behind it', async () => {
+    const { getRenderState, sentTexts, queuedTexts } = setup();
+    const first = getRenderState()
+      .sendMessage({ text: 'first', files: unreadableFiles })
+      .then(
+        () => 'resolved',
+        () => 'rejected'
+      );
+    getRenderState().sendMessage({ text: 'second' });
+    await expect(first).resolves.toBe('rejected');
+    await tick();
+    await tick();
+    expect(sentTexts()).toEqual([]);
+    expect(queuedTexts()).toEqual(['second']);
+  });
+
   describe('promise of a queued send', () => {
     const settled = (promise: Promise<void>) => {
       const state = { done: false };
@@ -1678,6 +1823,172 @@ describe('connectChat queue for sends made while a reply runs', () => {
 
       expect(sendMessages).toHaveBeenCalledTimes(2);
       expect(queuedTexts()).toEqual(['second']);
+    });
+
+    it.each([
+      [
+        'Stop, regenerate and a send in the same task',
+        async ({ getRenderState }: ReturnType<typeof setup>) => {
+          getRenderState().stop();
+          getRenderState()
+            .regenerate()
+            .catch(() => {});
+          getRenderState().sendMessage({ text: 'second' });
+        },
+        false,
+      ],
+      [
+        'Stop and regenerate in the same task, with a send once the new reply asked for the tool',
+        async ({ getRenderState }: ReturnType<typeof setup>) => {
+          getRenderState().stop();
+          getRenderState()
+            .regenerate()
+            .catch(() => {});
+        },
+        true,
+      ],
+      [
+        'a regenerate and a send as the reply fails',
+        async ({ chat, getRenderState, replies }: ReturnType<typeof setup>) => {
+          let regenerated = false;
+          chat['~registerStatusCallback'](() => {
+            if (!regenerated && chat.status === 'error') {
+              regenerated = true;
+              getRenderState()
+                .regenerate()
+                .catch(() => {});
+              getRenderState().sendMessage({ text: 'second' });
+            }
+          });
+          replies[0].error(new Error('reply failed'));
+        },
+        false,
+      ],
+      [
+        'Stop, a send, regenerate and a send in the same task',
+        async ({ getRenderState }: ReturnType<typeof setup>) => {
+          getRenderState().stop();
+          getRenderState().sendMessage({ text: 'dropped' });
+          getRenderState()
+            .regenerate()
+            .catch(() => {});
+          getRenderState().sendMessage({ text: 'second' });
+        },
+        false,
+      ],
+      [
+        'a settled Stop and a regenerate',
+        async ({ getRenderState }: ReturnType<typeof setup>) => {
+          await getRenderState().stop();
+          await tick();
+          getRenderState()
+            .regenerate()
+            .catch(() => {});
+        },
+        true,
+      ],
+    ])(
+      'holds the queue on a regenerated reply that repeats the tool call id after %s',
+      async (_, startReply, sendLate) => {
+        const created = setup();
+        const { chat, getRenderState, sendMessages, queuedTexts, replies } =
+          created;
+        getRenderState()
+          .sendMessage({ text: 'first' })
+          .catch(() => {});
+        await waitFor(() => expect(chat.status).toBe('streaming'));
+        endStepWithToolCall(replies[0]);
+        await waitFor(() =>
+          expect(pendingToolParts(chat.messages)).toHaveLength(1)
+        );
+
+        await startReply(created);
+        await waitFor(() => expect(replies).toHaveLength(2));
+        await waitFor(() => expect(chat.status).toBe('streaming'));
+        endStepWithToolCall(replies[1]);
+        await waitFor(() =>
+          expect(pendingToolParts(chat.messages.slice(-1))).toHaveLength(1)
+        );
+        if (sendLate) {
+          getRenderState().sendMessage({ text: 'second' });
+        }
+        await created.finishReply(1);
+        await tick();
+        await tick();
+
+        expect(sendMessages).toHaveBeenCalledTimes(2);
+        expect(queuedTexts()).toEqual(['second']);
+      }
+    );
+
+    it('sends the queued message once a reply ends on a tool call the server runs', async () => {
+      const { getRenderState, sentTexts, queuedTexts, finishReply, replies } =
+        setup();
+      getRenderState().sendMessage({ text: 'first' });
+      await waitFor(() => expect(replies).toHaveLength(1));
+      getRenderState().sendMessage({ text: 'second' });
+      replies[0].enqueue({
+        type: 'tool-input-available',
+        toolCallId: 'call-1',
+        toolName: 'demo',
+        input: {},
+        providerExecuted: true,
+      });
+      await finishReply(0);
+
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
+      expect(queuedTexts()).toEqual([]);
+    });
+
+    it('holds the queue on a tool call still streaming its input while the reply runs', async () => {
+      const {
+        chat,
+        getRenderState,
+        sentTexts,
+        queuedTexts,
+        replies,
+        startFirstReply,
+      } = setup();
+      await startFirstReply();
+      replies[0].enqueue({
+        type: 'tool-input-start',
+        toolCallId: 'call-1',
+        toolName: 'demo',
+      });
+      getRenderState().sendMessage({ text: 'second' });
+      await waitFor(() =>
+        expect(pendingToolParts(chat.messages)).toHaveLength(1)
+      );
+      await tick();
+
+      expect(sentTexts()).toEqual(['first']);
+      expect(queuedTexts()).toEqual(['second']);
+    });
+
+    it('sends the queued message once a reply ends on a tool call whose input never completed', async () => {
+      const {
+        chat,
+        getRenderState,
+        sentTexts,
+        queuedTexts,
+        finishReply,
+        replies,
+        startFirstReply,
+      } = setup();
+      await startFirstReply();
+      replies[0].enqueue({
+        type: 'tool-input-start',
+        toolCallId: 'call-1',
+        toolName: 'demo',
+      });
+      getRenderState().sendMessage({ text: 'second' });
+      await waitFor(() =>
+        expect(pendingToolParts(chat.messages)).toHaveLength(1)
+      );
+      await finishReply(0);
+
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
+      expect(queuedTexts()).toEqual([]);
     });
 
     it('holds the queue on a new tool call when Stop comes again after the send that followed Stop', async () => {
