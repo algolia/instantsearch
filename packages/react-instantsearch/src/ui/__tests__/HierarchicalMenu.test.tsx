@@ -313,6 +313,7 @@ describe('HierarchicalMenu', () => {
             <button
               aria-expanded="false"
               class="ais-HierarchicalMenu-showMore"
+              type="button"
             >
               Show more
             </button>
@@ -472,6 +473,7 @@ describe('HierarchicalMenu', () => {
             aria-expanded="false"
             class="ais-HierarchicalMenu-showMore SHOWMORE ais-HierarchicalMenu-showMore--disabled DISABLEDSHOWMORE"
             disabled=""
+            type="button"
           >
             Show more
           </button>

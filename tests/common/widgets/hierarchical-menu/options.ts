@@ -816,6 +816,7 @@ export function createOptionsTests(
             <button
               aria-expanded="false"
               class="ais-HierarchicalMenu-showMore"
+              type="button"
             >
               Show more
             </button>

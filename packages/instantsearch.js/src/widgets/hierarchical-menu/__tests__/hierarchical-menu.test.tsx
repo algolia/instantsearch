@@ -179,6 +179,7 @@ See documentation: https://www.algolia.com/doc/api-reference/widgets/hierarchica
             <button
               aria-expanded="false"
               class="ais-HierarchicalMenu-showMore"
+              type="button"
             >
               Show more
             </button>
@@ -277,6 +278,7 @@ See documentation: https://www.algolia.com/doc/api-reference/widgets/hierarchica
             <button
               aria-expanded="false"
               class="ais-HierarchicalMenu-showMore"
+              type="button"
             >
               Show more
             </button>
@@ -379,6 +381,7 @@ See documentation: https://www.algolia.com/doc/api-reference/widgets/hierarchica
             <button
               aria-expanded="false"
               class="ais-HierarchicalMenu-showMore"
+              type="button"
             >
               Show more
             </button>

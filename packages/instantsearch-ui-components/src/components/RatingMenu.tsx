@@ -250,6 +250,8 @@ export function createRatingMenuComponent({ createElement }: Renderer) {
               >
                 {isDisabled ? (
                   <div
+                    // A `div` has no accessible name without a role.
+                    role="link"
                     className={linkClassName}
                     aria-label={ariaLabel}
                     aria-disabled="true"

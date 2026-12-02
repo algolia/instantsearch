@@ -539,4 +539,47 @@ describe('numericMenu item clicks', () => {
       price: ':500',
     });
   });
+
+  test('resets the radios of a custom item when its refinement is cleared', async () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const search = instantsearch({
+      indexName: 'indexName',
+      searchClient: createSearchClient(),
+    });
+    search.addWidgets([
+      numericMenu({
+        container,
+        attribute: 'price',
+        items: [{ label: 'All' }, { label: 'Less than 500', end: 500 }],
+        templates: {
+          item: ({ label, isRefined }) => (
+            <label>
+              <input type="radio" name="price" defaultChecked={isRefined} />
+              {label}
+            </label>
+          ),
+        },
+      }),
+    ]);
+    search.start();
+    await wait(0);
+
+    // Interact with both radios, so that neither follows its default anymore.
+    for (const name of ['Less than 500', 'All', 'Less than 500']) {
+      fireEvent.click(within(container).getByRole('radio', { name }));
+      await wait(0);
+    }
+    expect(search.getUiState().indexName.numericMenu).toEqual({
+      price: ':500',
+    });
+
+    search.setUiState({ indexName: {} });
+    await wait(0);
+
+    expect(within(container).getByRole('radio', { name: 'All' })).toBeChecked();
+    expect(
+      within(container).getByRole('radio', { name: 'Less than 500' })
+    ).not.toBeChecked();
+  });
 });

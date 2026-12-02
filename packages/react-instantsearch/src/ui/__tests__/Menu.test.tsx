@@ -166,6 +166,7 @@ describe('Menu', () => {
             <button
               aria-expanded="false"
               class="ais-Menu-showMore"
+              type="button"
             >
               Show more
             </button>
@@ -258,6 +259,7 @@ describe('Menu', () => {
             aria-expanded="false"
             class="ais-Menu-showMore SHOWMORE ais-Menu-showMore--disabled DISABLEDSHOWMORE"
             disabled=""
+            type="button"
           >
             Show more
           </button>
