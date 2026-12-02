@@ -51,6 +51,9 @@ export function useConnector<
   const recommendIdxRef = useRef<number | null>(null);
 
   const widget = useMemo(() => {
+    // The comparison below ignores functions, so a replaced widget would
+    // otherwise keep exposing the disposed widget's callbacks.
+    previousRenderStateRef.current = null;
     const createWidget = connector(
       (connectorState, isFirstRender) => {
         // We skip the `init` widget render because:
