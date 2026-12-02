@@ -19,6 +19,7 @@ import { createChatMessageLoaderComponent } from './ChatMessageLoader';
 import {
   ChevronDownIcon,
   CheckIcon,
+  CloseIcon,
   CopyIcon,
   LoadingSpinnerIcon,
   ReloadIcon,
@@ -109,6 +110,19 @@ export type ChatMessagesTranslations = {
    * Label for the feedback spinner
    */
   sendingFeedbackLabel?: string;
+  /**
+   * Text shown for a queued prompt shortcut, whose prompt only the server knows
+   */
+  queuedPromptShortcutText?: string;
+  /**
+   * Text that tells screen reader users a message is queued
+   */
+  queuedMessageStatusText?: string;
+  /**
+   * Label for the button that removes a queued message. A function receives
+   * the text shown for the message, so the label can name it.
+   */
+  removeQueuedMessageLabel?: string | ((context: { text: string }) => string);
 };
 
 export type ChatMessagesClassNames = {
@@ -276,6 +290,15 @@ export type ChatMessagesProps<
    * Function to stop the current streaming response
    */
   stop?: ChatLayoutOwnProps['stop'];
+  /**
+   * Messages sent while a reply runs, oldest first. They render after the
+   * conversation. A message without `text` is a prompt shortcut.
+   */
+  queuedMessages?: Array<{ id: string; text?: string }>;
+  /**
+   * Removes a queued message, so it is never sent
+   */
+  onRemoveQueuedMessage?: (id: string) => void;
   /**
    * Whether the chat panel is open
    */
@@ -748,6 +771,34 @@ export function createChatMessagesComponent({
     createElement,
     Fragment,
   });
+  const QueuedMessage = createChatMessageComponent({ createElement, Fragment });
+  // Declared once so the remove button stays mounted, and keeps focus, while
+  // the reply streams. The label and the handler come in through `actions`.
+  function QueuedMessageActions({
+    actions,
+    message,
+  }: {
+    actions: ChatMessageActionProps[];
+    message: ChatMessageBase;
+  }) {
+    const [action] = actions;
+
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        iconOnly
+        className="ais-ChatMessage-action ais-ChatMessage-removeQueued"
+        aria-label={action.title}
+        onClick={(event) => {
+          focusAfterQueuedMessageRemoval(event.currentTarget as HTMLElement);
+          action.onClick?.(message);
+        }}
+      >
+        <CloseIcon createElement={createElement} />
+      </Button>
+    );
+  }
   // Skip re-rendering (and re-compiling the markdown of) completed messages on
   // every streaming delta. The deps tuple matches the row's render inputs;
   // callbacks/`indexUiState` are intentionally excluded because `getUiState()`
@@ -900,6 +951,8 @@ export function createChatMessagesComponent({
       sendMessage,
       regenerate = () => Promise.resolve(),
       stop = () => Promise.resolve(),
+      queuedMessages = [],
+      onRemoveQueuedMessage,
       open = false,
       maximized = false,
       setInput,
@@ -930,6 +983,9 @@ export function createChatMessagesComponent({
       thumbsDownLabel: 'Dislike',
       feedbackThankYouText: 'Thanks for your feedback!',
       sendingFeedbackLabel: 'Sending feedback...',
+      queuedPromptShortcutText: 'Message queued',
+      queuedMessageStatusText: 'Queued',
+      removeQueuedMessageLabel: ({ text }) => `Remove queued message: ${text}`,
       ...userTranslations,
     };
 
@@ -1043,6 +1099,12 @@ export function createChatMessagesComponent({
         translations={{ loaderText }}
       />
     ) : undefined;
+
+    const { queuedMessageStatusText, removeQueuedMessageLabel } = translations;
+    const QueuedMessageStatus = useMemo(
+      () => () => <span>{queuedMessageStatusText}</span>,
+      [queuedMessageStatusText]
+    );
 
     return (
       <div
@@ -1163,6 +1225,42 @@ export function createChatMessagesComponent({
                 context={context}
               />
             )}
+
+            {queuedMessages.map(({ id, text: ownText }) => {
+              const text = ownText ?? translations.queuedPromptShortcutText!;
+
+              return (
+                <QueuedMessage
+                  key={id}
+                  side="right"
+                  variant="neutral"
+                  className="ais-ChatMessage--queued"
+                  data-role="user"
+                  message={{
+                    id,
+                    role: 'user',
+                    parts: [{ type: 'text', text }],
+                  }}
+                  parseMarkdown={userMessageProps?.parseMarkdown}
+                  indexUiState={indexUiState}
+                  setIndexUiState={setIndexUiState}
+                  classNames={messageClassNames}
+                  translations={messageTranslations}
+                  context={context as ChatComponentContext}
+                  leadingComponent={QueuedMessageStatus}
+                  actions={[
+                    {
+                      title:
+                        typeof removeQueuedMessageLabel === 'function'
+                          ? removeQueuedMessageLabel({ text })
+                          : removeQueuedMessageLabel,
+                      onClick: () => onRemoveQueuedMessage?.(id),
+                    },
+                  ]}
+                  actionsComponent={QueuedMessageActions}
+                />
+              );
+            })}
           </div>
         </div>
 
@@ -1185,6 +1283,25 @@ export function createChatMessagesComponent({
     );
   };
 }
+
+// Focus moves before the bubble leaves, so it never falls back to the page:
+// to the next queued message, else the previous one, else the composer.
+const focusAfterQueuedMessageRemoval = (button: HTMLElement) => {
+  const buttons = Array.from(
+    button
+      .closest('.ais-ChatMessages')!
+      .querySelectorAll<HTMLElement>('.ais-ChatMessage-removeQueued')
+  );
+  const index = buttons.indexOf(button);
+  const target =
+    buttons[index + 1] ||
+    buttons[index - 1] ||
+    (button.closest('.ais-Chat') || document).querySelector<HTMLElement>(
+      '.ais-ChatPrompt-textarea'
+    );
+
+  target?.focus();
+};
 
 const getLoaderPhase = (
   status: ChatStatus,

@@ -48,12 +48,13 @@ export type ChatTriggerRenderState = {
   /**
    * Opens the sibling chat widget, optionally submitting a message to it.
    * Without a message, the chat is opened and its input focused. Returns
-   * `true` when a message was submitted.
+   * `true` when the chat took the message. While the chat is busy, the
+   * message is queued (in memory only) and sent after the replies before it.
    */
   openChat: (options?: OpenChatOptions) => boolean;
   /**
-   * Whether the chat is submitting or streaming a message, and so can't accept
-   * a new one. `false` until the chat has initialized.
+   * Whether the chat is submitting or streaming a message. A message sent
+   * meanwhile is queued, not refused. `false` until the chat has initialized.
    */
   isChatBusy: boolean;
   widgetParams: ChatTriggerConnectorParams;

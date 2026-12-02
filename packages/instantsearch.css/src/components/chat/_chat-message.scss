@@ -102,6 +102,29 @@
   border-radius: var(--ais-border-radius-md);
 }
 
+// A queued message is content, not a disabled control: its text is muted
+// rather than faded, so it keeps a 4.5:1 contrast on the bubble.
+.ais-ChatMessage--queued .ais-ChatMessage-message {
+  color: rgba(var(--ais-muted-color-rgb), var(--ais-muted-color-alpha));
+}
+
+// Holds the queued state as text for screen readers only.
+.ais-ChatMessage--queued .ais-ChatMessage-leading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ais-ChatMessage-removeQueued {
+  min-width: 24px;
+  min-height: 24px;
+}
+
 .ais-ChatMessage-actions {
   display: flex;
   align-items: center;

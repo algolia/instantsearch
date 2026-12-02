@@ -48,8 +48,11 @@ const PROMPT_SHORTCUT_SENTINEL =
 // Centralizes the "open the chat from an entry point" behavior shared by the
 // SearchBox AI button, the Autocomplete AI button, prompt suggestions, and any
 // future entry point. The chat is always opened; the message is only sent when
-// it is non-empty and the chat is not already processing a message.
-// Returns true when a message was submitted, so callers can clear their input.
+// it is non-empty. While the chat is processing another message, the chat
+// queues this one and sends it after the replies before it. The queue lives in
+// memory only.
+// Returns true when the chat took the message, sent or queued, so callers can
+// clear their input.
 export function openChat(
   chatRenderState: Partial<ChatRenderState> | undefined,
   { message, referer, turnContext }: OpenChatOptions = {}
@@ -70,7 +73,7 @@ export function openChat(
 
   chatRenderState.setOpen?.(true);
 
-  if (isChatBusy(chatRenderState) || !chatRenderState.sendMessage) {
+  if (!chatRenderState.sendMessage) {
     return false;
   }
 

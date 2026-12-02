@@ -304,10 +304,8 @@ export function createChatPromptComponent({ createElement }: Renderer) {
                   return;
                 }
                 event.preventDefault();
-                if (canStop) {
-                  onStop?.();
-                  return;
-                }
+                // While a reply runs, Enter sends the typed text to the queue.
+                // Only the button stops the reply.
                 if (!hasValue) {
                   return;
                 }

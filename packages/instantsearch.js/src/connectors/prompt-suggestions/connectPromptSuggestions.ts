@@ -113,7 +113,8 @@ export type PromptSuggestionsRenderState = {
   onSuggestionClick: (prompt: string) => void;
   /**
    * Hands the prompt to the `connectChat` widget on the same index. `true` if
-   * dispatched, else `false`.
+   * the chat took it, else `false`. While the chat is busy, the prompt is
+   * queued (in memory only) and sent after the replies before it.
    *
    * `undefined` once the widget has established that no chat widget is mounted
    * on the same index — there is nothing to send to. The widget layer treats

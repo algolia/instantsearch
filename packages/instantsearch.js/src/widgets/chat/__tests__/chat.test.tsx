@@ -7,6 +7,7 @@ import { wait } from '@instantsearch/testutils/wait';
 import { fireEvent, screen } from '@testing-library/dom';
 
 import instantsearch from '../../../index.es';
+import { Chat } from '../../../lib/chat';
 import { openChat } from '../../../lib/chat/openChat';
 import { warning } from '../../../lib/utils';
 import { createInsightsMiddleware } from '../../../middlewares';
@@ -860,7 +861,7 @@ describe('chat', () => {
       externalButton.focus();
 
       openChat(
-        { ...search.renderState.indexName.chat, status: 'submitted' },
+        { ...search.renderState.indexName.chat, sendMessage: jest.fn() },
         { message: 'macbook' }
       );
       await wait(0);
@@ -961,6 +962,72 @@ describe('chat', () => {
 
       expect(textareaAfter).toBe(textareaBefore);
       expect(document.activeElement).toBe(textareaAfter);
+    });
+  });
+
+  describe('queued messages', () => {
+    test('takes the queued message texts from `templates.messages`', async () => {
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+
+      // The reply never ends, so later messages stay queued.
+      const chatInstance = new Chat({
+        persistence: false,
+        transport: {
+          sendMessages: () =>
+            Promise.resolve(
+              new ReadableStream({
+                start(controller) {
+                  controller.enqueue({ type: 'start', messageId: 'reply' });
+                },
+              })
+            ),
+          reconnectToStream: () => Promise.resolve(null),
+        },
+      });
+      const search = instantsearch({
+        indexName: 'indexName',
+        searchClient: createSearchClient(),
+      });
+
+      search.addWidgets([
+        chat({
+          container,
+          chat: chatInstance,
+          requiresSearch: false,
+          templates: {
+            messages: {
+              queuedPromptShortcutText: 'Message en attente',
+              queuedMessageStatusText: 'En attente',
+              removeQueuedMessageLabelText: ({ text }) => `Retirer : ${text}`,
+            },
+          },
+        }),
+      ]);
+      search.start();
+      await wait(0);
+
+      const getChat = () => search.renderState.indexName.chat!;
+      getChat().sendMessage({ text: 'first' });
+      await wait(0);
+      getChat().sendMessage({ text: 'second' });
+      openChat(getChat(), { message: '__ALGOLIA_COMPARE_products__' });
+      await wait(0);
+
+      expect(
+        Array.from(container.querySelectorAll('.ais-ChatMessage--queued')).map(
+          (bubble) => [
+            bubble.querySelector('.ais-ChatMessage-leading')!.textContent,
+            bubble.querySelector('.ais-ChatMessage-message')!.textContent,
+            bubble
+              .querySelector('.ais-ChatMessage-removeQueued')!
+              .getAttribute('aria-label'),
+          ]
+        )
+      ).toEqual([
+        ['En attente', 'second', 'Retirer : second'],
+        ['En attente', 'Message en attente', 'Retirer : Message en attente'],
+      ]);
     });
   });
 });

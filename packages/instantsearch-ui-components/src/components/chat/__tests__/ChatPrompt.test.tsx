@@ -241,10 +241,16 @@ describe('ChatPrompt', () => {
       expect(onSubmit).not.toHaveBeenCalled();
     });
 
-    test('does not stop the response on Enter while composing', () => {
+    test('does not submit or stop on Enter while composing during a reply', () => {
+      const onSubmit = jest.fn();
       const onStop = jest.fn();
       const { container } = render(
-        <ChatPrompt status="streaming" onStop={onStop} />
+        <ChatPrompt
+          status="streaming"
+          value="Next question"
+          onSubmit={onSubmit}
+          onStop={onStop}
+        />
       );
 
       fireEvent.keyDown(container.querySelector('textarea')!, {
@@ -252,14 +258,18 @@ describe('ChatPrompt', () => {
         isComposing: true,
       });
 
+      expect(onSubmit).not.toHaveBeenCalled();
       expect(onStop).not.toHaveBeenCalled();
     });
 
-    test('does not stop the response on Enter when `onKeyDown` prevented it', () => {
+    test('does not submit or stop on Enter during a reply when `onKeyDown` prevented it', () => {
+      const onSubmit = jest.fn();
       const onStop = jest.fn();
       const { container } = render(
         <ChatPrompt
           status="streaming"
+          value="Next question"
+          onSubmit={onSubmit}
           onStop={onStop}
           onKeyDown={(event) => event.preventDefault()}
         />
@@ -267,7 +277,70 @@ describe('ChatPrompt', () => {
 
       fireEvent.keyDown(container.querySelector('textarea')!, { key: 'Enter' });
 
+      expect(onSubmit).not.toHaveBeenCalled();
       expect(onStop).not.toHaveBeenCalled();
+    });
+
+    test.each(['submitted', 'streaming'] as const)(
+      'submits on Enter while the chat is %s, without stopping the reply',
+      (status) => {
+        const onSubmit = jest.fn();
+        const onStop = jest.fn();
+        const { container } = render(
+          <ChatPrompt
+            status={status}
+            value="Next question"
+            onSubmit={onSubmit}
+            onStop={onStop}
+          />
+        );
+
+        fireEvent.keyDown(container.querySelector('textarea')!, {
+          key: 'Enter',
+        });
+
+        expect(onSubmit).toHaveBeenCalledTimes(1);
+        expect(onStop).not.toHaveBeenCalled();
+      }
+    );
+
+    test('does nothing on Enter while a reply runs and nothing is typed', () => {
+      const onSubmit = jest.fn();
+      const onStop = jest.fn();
+      const { container } = render(
+        <ChatPrompt status="streaming" onSubmit={onSubmit} onStop={onStop} />
+      );
+
+      fireEvent.keyDown(container.querySelector('textarea')!, { key: 'Enter' });
+
+      expect(onStop).not.toHaveBeenCalled();
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    test('stops a running reply from the button with the keyboard, also with text typed', () => {
+      const onSubmit = jest.fn();
+      const onStop = jest.fn();
+      const { container } = render(
+        <ChatPrompt
+          status="streaming"
+          value="Next question"
+          onSubmit={onSubmit}
+          onStop={onStop}
+        />
+      );
+      const button = container.querySelector<HTMLButtonElement>(
+        '.ais-ChatPrompt-submit'
+      )!;
+
+      expect(button).toHaveAttribute('aria-label', 'Stop response');
+      expect(button).not.toBeDisabled();
+      expect(button.tabIndex).toBe(0);
+
+      button.focus();
+      userEvent.keyboard('{enter}');
+
+      expect(onStop).toHaveBeenCalledTimes(1);
+      expect(onSubmit).not.toHaveBeenCalled();
     });
 
     test('blurs on Escape', () => {

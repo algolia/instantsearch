@@ -2880,4 +2880,253 @@ describe('ChatMessages', () => {
       {}
     );
   });
+
+  describe('queued messages', () => {
+    const messages: ChatMessageBase[] = [
+      { id: '1', role: 'user', parts: [{ type: 'text', text: 'first' }] },
+      {
+        id: '2',
+        role: 'assistant',
+        parts: [{ type: 'text', text: 'Answering…' }],
+      },
+    ];
+    const baseProps = {
+      messages,
+      status: 'streaming' as const,
+      indexUiState: {},
+      setIndexUiState: jest.fn(),
+      tools: {},
+      onReload: jest.fn(),
+      onClose: jest.fn(),
+    };
+
+    // Removes the message from the list, like the chat does.
+    function QueueHarness({ initialQueue }: { initialQueue: string[] }) {
+      const [queue, setQueue] = useState(initialQueue);
+
+      return (
+        <div className="ais-Chat">
+          <ChatMessages
+            {...baseProps}
+            queuedMessages={queue.map((text) => ({ id: text, text }))}
+            onRemoveQueuedMessage={(id) =>
+              setQueue((current) => current.filter((text) => text !== id))
+            }
+          />
+          <textarea className="ais-ChatPrompt-textarea" />
+        </div>
+      );
+    }
+
+    const getRemoveButton = (text: string) =>
+      screen.getByRole('button', { name: `Remove queued message: ${text}` });
+
+    test('renders each queued message as a greyed user bubble at the end of the log', () => {
+      const { container } = render(
+        <ChatMessages
+          {...baseProps}
+          status="error"
+          error={new Error('failed')}
+          queuedMessages={[
+            { id: 'q1', text: 'second' },
+            { id: 'q2', text: 'third' },
+          ]}
+          onRemoveQueuedMessage={jest.fn()}
+        />
+      );
+
+      const content = container.querySelector(
+        '[role="log"] .ais-ChatMessages-content'
+      )!;
+      const queued = Array.from(
+        container.querySelectorAll('.ais-ChatMessage--queued')
+      );
+
+      expect(Array.from(content.children).slice(-2)).toEqual(queued);
+      expect(
+        queued.map((bubble) => [
+          bubble.className,
+          bubble.getAttribute('data-role'),
+          bubble.querySelector('.ais-ChatMessage-message')!.textContent,
+        ])
+      ).toEqual([
+        [
+          'ais-ChatMessage ais-ChatMessage--right ais-ChatMessage--neutral ais-ChatMessage--queued',
+          'user',
+          'second',
+        ],
+        [
+          'ais-ChatMessage ais-ChatMessage--right ais-ChatMessage--neutral ais-ChatMessage--queued',
+          'user',
+          'third',
+        ],
+      ]);
+    });
+
+    test('says in text that a message is queued', () => {
+      const { container, rerender } = render(
+        <ChatMessages
+          {...baseProps}
+          queuedMessages={[{ id: 'q1', text: 'second' }]}
+        />
+      );
+
+      const bubble = container.querySelector('.ais-ChatMessage--queued')!;
+      expect(
+        bubble.querySelector('.ais-ChatMessage-leading')
+      ).toHaveTextContent('Queued');
+      // The state comes before the message it describes.
+      expect(bubble.textContent).toBe('Queuedsecond');
+
+      rerender(
+        <ChatMessages
+          {...baseProps}
+          queuedMessages={[{ id: 'q1', text: 'second' }]}
+          translations={{ queuedMessageStatusText: 'En attente' }}
+        />
+      );
+
+      expect(
+        container.querySelector(
+          '.ais-ChatMessage--queued .ais-ChatMessage-leading'
+        )
+      ).toHaveTextContent('En attente');
+    });
+
+    test('names the message in the remove button and removes it by id', () => {
+      const onRemoveQueuedMessage = jest.fn();
+      const { container } = render(
+        <ChatMessages
+          {...baseProps}
+          queuedMessages={[
+            { id: 'q1', text: 'second' },
+            { id: 'q2', text: 'third' },
+          ]}
+          onRemoveQueuedMessage={onRemoveQueuedMessage}
+        />
+      );
+
+      expect(
+        Array.from(
+          container.querySelectorAll('.ais-ChatMessage-removeQueued')
+        ).map((button) => button.getAttribute('aria-label'))
+      ).toEqual([
+        'Remove queued message: second',
+        'Remove queued message: third',
+      ]);
+
+      getRemoveButton('third').click();
+
+      expect(onRemoveQueuedMessage).toHaveBeenCalledTimes(1);
+      expect(onRemoveQueuedMessage).toHaveBeenCalledWith('q2');
+    });
+
+    test('takes the remove label from the translations', () => {
+      const { container, rerender } = render(
+        <ChatMessages
+          {...baseProps}
+          queuedMessages={[{ id: 'q1', text: 'second' }]}
+          translations={{ removeQueuedMessageLabel: 'Discard' }}
+        />
+      );
+
+      expect(
+        container.querySelector('.ais-ChatMessage-removeQueued')
+      ).toHaveAttribute('aria-label', 'Discard');
+
+      rerender(
+        <ChatMessages
+          {...baseProps}
+          queuedMessages={[{ id: 'q1', text: 'second' }]}
+          translations={{
+            removeQueuedMessageLabel: ({ text }) => `Discard "${text}"`,
+          }}
+        />
+      );
+
+      expect(
+        container.querySelector('.ais-ChatMessage-removeQueued')
+      ).toHaveAttribute('aria-label', 'Discard "second"');
+    });
+
+    test('moves focus to the next queued message after a removal', () => {
+      render(<QueueHarness initialQueue={['second', 'third', 'fourth']} />);
+
+      act(() => {
+        getRemoveButton('third').click();
+      });
+
+      expect(screen.queryByText('third')).toBeNull();
+      expect(getRemoveButton('fourth')).toHaveFocus();
+    });
+
+    test('moves focus to the previous queued message when the last one is removed', () => {
+      render(<QueueHarness initialQueue={['second', 'third']} />);
+
+      act(() => {
+        getRemoveButton('third').click();
+      });
+
+      expect(getRemoveButton('second')).toHaveFocus();
+    });
+
+    test('moves focus to the composer when the only queued message is removed', () => {
+      const { container } = render(<QueueHarness initialQueue={['second']} />);
+
+      act(() => {
+        getRemoveButton('second').click();
+      });
+
+      expect(container.querySelector('.ais-ChatMessage--queued')).toBeNull();
+      expect(container.querySelector('textarea')).toHaveFocus();
+    });
+
+    test('keeps focus on a remove button while the reply streams', () => {
+      const queuedMessages = [{ id: 'q1', text: 'second' }];
+      const { rerender } = render(
+        <ChatMessages {...baseProps} queuedMessages={queuedMessages} />
+      );
+      const button = getRemoveButton('second');
+      button.focus();
+
+      rerender(
+        <ChatMessages
+          {...baseProps}
+          messages={[
+            messages[0],
+            {
+              id: '2',
+              role: 'assistant',
+              parts: [{ type: 'text', text: 'Answering… more' }],
+            },
+          ]}
+          queuedMessages={queuedMessages}
+        />
+      );
+
+      expect(getRemoveButton('second')).toBe(button);
+      expect(button).toHaveFocus();
+    });
+
+    test('shows "Message queued" for a prompt shortcut', () => {
+      const { container } = render(
+        <ChatMessages {...baseProps} queuedMessages={[{ id: 'q1' }]} />
+      );
+
+      expect(
+        container.querySelector(
+          '.ais-ChatMessage--queued .ais-ChatMessage-message'
+        )
+      ).toHaveTextContent('Message queued');
+      expect(
+        container.querySelector('.ais-ChatMessage-removeQueued')
+      ).toHaveAttribute('aria-label', 'Remove queued message: Message queued');
+    });
+
+    test('renders nothing extra without queued messages', () => {
+      const { container } = render(<ChatMessages {...baseProps} />);
+
+      expect(container.querySelector('.ais-ChatMessage--queued')).toBeNull();
+    });
+  });
 });

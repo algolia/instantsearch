@@ -100,6 +100,44 @@ describe('useChatTrigger', () => {
     expect(screen.getByTestId('entrypoint')).toBeEnabled();
   });
 
+  test('queues the message and returns true while the chat is busy', async () => {
+    const chat = createChat();
+    const sendMessage = jest.fn();
+    (chat as any).sendMessage = sendMessage;
+    let openChat: ReturnType<typeof useChatTrigger>['openChat'] | undefined;
+    let queuedMessages: ReturnType<typeof useChat>['queuedMessages'] = [];
+
+    function Capture() {
+      ({ queuedMessages } = useChat<UIMessage>({
+        chat,
+        requiresSearch: false,
+      } as any));
+      ({ openChat } = useChatTrigger());
+      return null;
+    }
+
+    render(
+      <InstantSearch searchClient={createSearchClient()} indexName="indexName">
+        <Capture />
+      </InstantSearch>
+    );
+
+    await act(async () => {
+      chat._state.status = 'streaming';
+    });
+
+    let submitted: boolean | undefined;
+    await act(async () => {
+      submitted = openChat!({ message: 'macbook' });
+    });
+
+    expect(submitted).toBe(true);
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(queuedMessages).toEqual([
+      { id: expect.any(String), text: 'macbook' },
+    ]);
+  });
+
   test('submits to the chat mounted when it is called, not when it rendered', async () => {
     const chat = createChat();
     const sendMessage = jest.fn();

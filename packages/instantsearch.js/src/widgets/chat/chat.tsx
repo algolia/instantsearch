@@ -199,6 +199,8 @@ type ChatWrapperProps = {
   clearMessages: () => void;
   onFeedback?: ChatRenderState['sendChatMessageFeedback'];
   feedbackState: ChatRenderState['feedbackState'];
+  queuedMessages: ChatRenderState['queuedMessages'];
+  removeQueuedMessage: ChatRenderState['removeQueuedMessage'];
   toolsForUi: ClientSideTools;
   headerProps: {
     layoutComponent: ComponentProps<typeof Chat>['headerComponent'];
@@ -284,6 +286,8 @@ function ChatWrapper({
   clearMessages,
   onFeedback,
   feedbackState,
+  queuedMessages,
+  removeQueuedMessage,
   toolsForUi,
   headerProps,
   messagesProps,
@@ -353,6 +357,8 @@ function ChatWrapper({
         onClose: () => setChatOpen(false),
         onFeedback,
         feedbackState,
+        queuedMessages,
+        onRemoveQueuedMessage: removeQueuedMessage,
         messages: chatMessages,
         indexUiState,
         isScrollAtBottom: isAtBottom,
@@ -684,6 +690,8 @@ const createRenderer = <THit extends RecordWithObjectID = RecordWithObjectID>({
       suggestions,
       sendChatMessageFeedback: onFeedback,
       feedbackState,
+      queuedMessages,
+      removeQueuedMessage,
       '~consumeInputFocus': consumeInputFocus,
       '~isOpenStatePersistenceEnabled': isOpenStatePersistenceEnabled,
     } = props;
@@ -790,6 +798,10 @@ const createRenderer = <THit extends RecordWithObjectID = RecordWithObjectID>({
         responseCompleteStatusText:
           templates.messages?.responseCompleteStatusText,
         errorStatusText: templates.messages?.errorStatusText,
+        queuedPromptShortcutText: templates.messages?.queuedPromptShortcutText,
+        queuedMessageStatusText: templates.messages?.queuedMessageStatusText,
+        removeQueuedMessageLabel:
+          templates.messages?.removeQueuedMessageLabelText,
       });
 
     assistantMessageTemplateRef.current = prepareTemplateProps({
@@ -862,6 +874,8 @@ const createRenderer = <THit extends RecordWithObjectID = RecordWithObjectID>({
           clearMessages={clearMessages}
           onFeedback={onFeedback}
           feedbackState={feedbackState}
+          queuedMessages={queuedMessages}
+          removeQueuedMessage={removeQueuedMessage}
           toolsForUi={toolsForUi}
           headerProps={{
             layoutComponent: stableHeaderLayoutComponent,
@@ -1097,6 +1111,22 @@ export type ChatTemplates<THit extends NonNullable<object> = BaseHit> =
        * Announced to screen readers when the chat ends in an error
        */
       errorStatusText?: string;
+      /**
+       * Text shown for a queued prompt shortcut, whose prompt only the server
+       * knows
+       */
+      queuedPromptShortcutText?: string;
+      /**
+       * Text that tells screen reader users a message is queued
+       */
+      queuedMessageStatusText?: string;
+      /**
+       * Label for the button that removes a queued message. A function
+       * receives the text shown for the message, so the label can name it.
+       */
+      removeQueuedMessageLabelText?:
+        | string
+        | ((context: { text: string }) => string);
     }>;
 
     /**
