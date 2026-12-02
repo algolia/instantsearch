@@ -186,6 +186,15 @@ describe('RatingMenu', () => {
     expect(props.onRefine).toHaveBeenCalledWith(props.items[0]);
   });
 
+  test('renders no list without items', () => {
+    const { container } = render(
+      <RatingMenu {...createProps({ items: [] })} />
+    );
+
+    expect(container.firstChild).toHaveClass('ais-RatingMenu--noRefinement');
+    expect(container.querySelector('.ais-RatingMenu-list')).toBeNull();
+  });
+
   test('disables items without results', () => {
     const props = createProps();
     const { container } = render(<RatingMenu {...props} />);

@@ -127,13 +127,16 @@ describe('HierarchicalMenu', () => {
 
   test('renders no list without items', () => {
     const { container } = render(
-      <HierarchicalMenu {...createProps({ items: [] })} />
+      <HierarchicalMenu {...createProps({ items: [] })} showMore />
     );
 
     expect(container.firstChild).toHaveClass(
       'ais-HierarchicalMenu--noRefinement'
     );
     expect(container.querySelector('ul')).toBeNull();
+    expect(
+      container.querySelector('.ais-HierarchicalMenu-showMore')
+    ).toBeNull();
   });
 
   test('refines on click and keeps modifier clicks', () => {

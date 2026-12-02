@@ -98,7 +98,7 @@ export default {
       items: this.state.items,
       createURL: this.state.createURL,
       onRefine: (item) => this.state.refine(item.value),
-      showMore: this.state.canRefine && this.showMore,
+      showMore: this.showMore,
       canToggleShowMore: this.state.canToggleShowMore,
       isShowingMore: this.state.isShowingMore,
       onToggleShowMore: this.state.toggleShowMore,

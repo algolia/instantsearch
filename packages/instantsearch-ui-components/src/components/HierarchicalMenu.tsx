@@ -124,6 +124,10 @@ export type HierarchicalMenuProps = ComponentProps<'div'> & {
    * Overrides each item, including its `<li>` root.
    */
   itemComponent?: (props: HierarchicalMenuItemComponentProps) => JSX.Element;
+  /**
+   * Whether to render the "Show more" button. It is never rendered for an
+   * empty list.
+   */
   showMore?: boolean;
   canToggleShowMore?: boolean;
   isShowingMore?: boolean;
@@ -289,7 +293,8 @@ export function createHierarchicalMenuComponent({
         )}
       >
         {renderList(items, 0)}
-        {showMore && (
+        {/* There is nothing to show more of in an empty list. */}
+        {showMore && items.length > 0 && (
           <ShowMoreButton
             widgetName="HierarchicalMenu"
             canToggleShowMore={canToggleShowMore}

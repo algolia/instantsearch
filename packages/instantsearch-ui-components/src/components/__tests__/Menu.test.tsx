@@ -78,12 +78,16 @@ describe('Menu', () => {
   });
 
   test('adds the noRefinement modifier without items', () => {
-    const { container } = render(<Menu {...createProps({ items: [] })} />);
+    const { container } = render(
+      <Menu {...createProps({ items: [] })} showMore />
+    );
 
     expect(container.firstChild).toHaveClass(
       'ais-Menu',
       'ais-Menu--noRefinement'
     );
+    expect(container.querySelector('.ais-Menu-list')).toBeNull();
+    expect(container.querySelector('.ais-Menu-showMore')).toBeNull();
   });
 
   test('refines on click and keeps modifier clicks', () => {

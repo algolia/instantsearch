@@ -15,6 +15,31 @@ export function createOptionsTests(
   { act }: Required<TestOptions>
 ) {
   describe('options', () => {
+    test('renders no list or "Show more" button without items', async () => {
+      await setup({
+        instantSearchOptions: {
+          indexName: 'instant_search',
+          searchClient: createSearchClient({}),
+        },
+        widgetParams: {
+          attributes: ['categories.lvl0', 'categories.lvl1'],
+          showMore: true,
+        },
+      });
+
+      await act(async () => {
+        await wait(0);
+      });
+
+      expect(document.querySelector('.ais-HierarchicalMenu')).toHaveClass(
+        'ais-HierarchicalMenu--noRefinement'
+      );
+      expect(document.querySelector('.ais-HierarchicalMenu-list')).toBeNull();
+      expect(
+        document.querySelector('.ais-HierarchicalMenu-showMore')
+      ).toBeNull();
+    });
+
     test('renders with props', async () => {
       const { searchClient, attributes } =
         createMockedSearchClientAndAttributes();
