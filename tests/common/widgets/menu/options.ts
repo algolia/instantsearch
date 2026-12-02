@@ -550,6 +550,7 @@ export function createOptionsTests(
             <button
               aria-expanded="false"
               class="ais-Menu-showMore"
+              type="button"
             >
               Show more
             </button>

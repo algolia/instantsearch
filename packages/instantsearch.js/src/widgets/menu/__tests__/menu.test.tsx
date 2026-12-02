@@ -131,6 +131,7 @@ describe('menu', () => {
             <button
               aria-expanded="false"
               class="ais-Menu-showMore"
+              type="button"
             >
               Show more
             </button>
@@ -146,6 +147,7 @@ describe('menu', () => {
         <button
           aria-expanded="true"
           class="ais-Menu-showMore"
+          type="button"
         >
           Show less
         </button>
@@ -246,6 +248,7 @@ describe('menu', () => {
             <button
               aria-expanded="false"
               class="ais-Menu-showMore"
+              type="button"
             >
               <span>
                 Show more
@@ -263,6 +266,7 @@ describe('menu', () => {
         <button
           aria-expanded="true"
           class="ais-Menu-showMore"
+          type="button"
         >
           <span>
             Show less
@@ -366,6 +370,7 @@ describe('menu', () => {
             <button
               aria-expanded="false"
               class="ais-Menu-showMore"
+              type="button"
             >
               <span>
                 Show more
@@ -383,6 +388,7 @@ describe('menu', () => {
         <button
           aria-expanded="true"
           class="ais-Menu-showMore"
+          type="button"
         >
           <span>
             Show less

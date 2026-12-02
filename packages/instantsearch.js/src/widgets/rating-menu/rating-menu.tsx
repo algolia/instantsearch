@@ -164,6 +164,9 @@ const renderer = ({
     >
       {templates.item !== undefined ? (
         <TemplateComponent
+          // Remount when the item changes, so that uncontrolled inputs in
+          // custom templates (e.g. `defaultChecked`) reflect it.
+          key={`${item.isRefined}/${item.count}`}
           {...renderState.templateProps!}
           templateKey="item"
           rootTagName="fragment"

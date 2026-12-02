@@ -124,6 +124,7 @@ describe('RatingMenu', () => {
               aria-disabled="true"
               aria-label="1 & up"
               class="ais-RatingMenu-link"
+              role="link"
             >
               <svg
                 aria-hidden="true"

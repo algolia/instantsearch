@@ -56,6 +56,7 @@ export function createShowMoreButtonComponent({ createElement }: Renderer) {
 
     return (
       <button
+        type="button"
         className={cx(
           `ais-${widgetName}-showMore`,
           classNames.showMore,
