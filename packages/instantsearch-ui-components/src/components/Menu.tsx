@@ -103,6 +103,10 @@ export type MenuProps = ComponentProps<'div'> & {
    * Overrides each item, including its `<li>` root.
    */
   itemComponent?: (props: MenuItemComponentProps) => JSX.Element;
+  /**
+   * Whether to render the "Show more" button. It is never rendered for an
+   * empty list.
+   */
   showMore?: boolean;
   canToggleShowMore?: boolean;
   isShowingMore?: boolean;
@@ -163,44 +167,47 @@ export function createMenuComponent({ createElement, Fragment }: Renderer) {
           props.className
         )}
       >
-        <ul className={cx('ais-Menu-list', classNames.list)}>
-          {items.map((item) => (
-            <ItemComponent
-              key={item.value}
-              item={item}
-              className={cx(
-                'ais-Menu-item',
-                classNames.item,
-                item.isRefined &&
-                  cx('ais-Menu-item--selected', classNames.selectedItem)
-              )}
-            >
-              <a
-                className={cx('ais-Menu-link', classNames.link)}
-                href={createURL(item.value)}
-                onClick={
-                  onRefine
-                    ? (event) => {
-                        if (isModifierClick(event)) {
-                          return;
-                        }
-                        event.preventDefault();
-                        onRefine(item);
-                      }
-                    : undefined
-                }
+        {items.length > 0 && (
+          <ul className={cx('ais-Menu-list', classNames.list)}>
+            {items.map((item) => (
+              <ItemComponent
+                key={item.value}
+                item={item}
+                className={cx(
+                  'ais-Menu-item',
+                  classNames.item,
+                  item.isRefined &&
+                    cx('ais-Menu-item--selected', classNames.selectedItem)
+                )}
               >
-                <span className={cx('ais-Menu-label', classNames.label)}>
-                  {item.label}
-                </span>
-                <span className={cx('ais-Menu-count', classNames.count)}>
-                  {item.count.toLocaleString()}
-                </span>
-              </a>
-            </ItemComponent>
-          ))}
-        </ul>
-        {showMore && (
+                <a
+                  className={cx('ais-Menu-link', classNames.link)}
+                  href={createURL(item.value)}
+                  onClick={
+                    onRefine
+                      ? (event) => {
+                          if (isModifierClick(event)) {
+                            return;
+                          }
+                          event.preventDefault();
+                          onRefine(item);
+                        }
+                      : undefined
+                  }
+                >
+                  <span className={cx('ais-Menu-label', classNames.label)}>
+                    {item.label}
+                  </span>
+                  <span className={cx('ais-Menu-count', classNames.count)}>
+                    {item.count.toLocaleString()}
+                  </span>
+                </a>
+              </ItemComponent>
+            ))}
+          </ul>
+        )}
+        {/* There is nothing to show more of in an empty list. */}
+        {showMore && items.length > 0 && (
           <ShowMoreButton
             widgetName="Menu"
             canToggleShowMore={canToggleShowMore}

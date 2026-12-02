@@ -97,6 +97,7 @@ describe('NumericMenu', () => {
     );
 
     expect(container.firstChild).toHaveClass('ais-NumericMenu--noRefinement');
+    expect(container.querySelector('.ais-NumericMenu-list')).toBeNull();
   });
 
   test('refines when a radio is selected', () => {

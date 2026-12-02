@@ -81,6 +81,26 @@ export function createOptionsTests(
       ).toEqual(['42', (12345).toLocaleString()]);
     });
 
+    test('renders no list or "Show more" button without items', async () => {
+      await setup({
+        instantSearchOptions: {
+          indexName: 'indexName',
+          searchClient: createAlgoliaSearchClient({}),
+        },
+        widgetParams: { attribute: 'brand', showMore: true },
+      });
+
+      await act(async () => {
+        await wait(0);
+      });
+
+      expect(document.querySelector('.ais-Menu')).toHaveClass(
+        'ais-Menu--noRefinement'
+      );
+      expect(document.querySelector('.ais-Menu-list')).toBeNull();
+      expect(document.querySelector('.ais-Menu-showMore')).toBeNull();
+    });
+
     test('renders with props', async () => {
       await setup({
         instantSearchOptions: {

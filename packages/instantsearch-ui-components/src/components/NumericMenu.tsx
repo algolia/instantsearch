@@ -122,45 +122,52 @@ export function createNumericMenuComponent({ createElement }: Renderer) {
           props.className
         )}
       >
-        <ul className={cx('ais-NumericMenu-list', classNames.list)}>
-          {items.map((item) => (
-            <ItemComponent
-              key={item.label}
-              item={item}
-              className={cx(
-                'ais-NumericMenu-item',
-                classNames.item,
-                item.isRefined &&
-                  cx('ais-NumericMenu-item--selected', classNames.selectedItem)
-              )}
-            >
-              <label className={cx('ais-NumericMenu-label', classNames.label)}>
-                <input
-                  type="radio"
-                  className={cx('ais-NumericMenu-radio', classNames.radio)}
-                  name={attribute}
-                  value={item.value}
-                  checked={item.isRefined}
-                  onChange={
-                    onRefine
-                      ? () => {
-                          onRefine(item);
-                        }
-                      : undefined
-                  }
-                />
-                <span
-                  className={cx(
-                    'ais-NumericMenu-labelText',
-                    classNames.labelText
-                  )}
+        {items.length > 0 && (
+          <ul className={cx('ais-NumericMenu-list', classNames.list)}>
+            {items.map((item) => (
+              <ItemComponent
+                key={item.label}
+                item={item}
+                className={cx(
+                  'ais-NumericMenu-item',
+                  classNames.item,
+                  item.isRefined &&
+                    cx(
+                      'ais-NumericMenu-item--selected',
+                      classNames.selectedItem
+                    )
+                )}
+              >
+                <label
+                  className={cx('ais-NumericMenu-label', classNames.label)}
                 >
-                  {item.label}
-                </span>
-              </label>
-            </ItemComponent>
-          ))}
-        </ul>
+                  <input
+                    type="radio"
+                    className={cx('ais-NumericMenu-radio', classNames.radio)}
+                    name={attribute}
+                    value={item.value}
+                    checked={item.isRefined}
+                    onChange={
+                      onRefine
+                        ? () => {
+                            onRefine(item);
+                          }
+                        : undefined
+                    }
+                  />
+                  <span
+                    className={cx(
+                      'ais-NumericMenu-labelText',
+                      classNames.labelText
+                    )}
+                  >
+                    {item.label}
+                  </span>
+                </label>
+              </ItemComponent>
+            ))}
+          </ul>
+        )}
       </div>
     );
   };

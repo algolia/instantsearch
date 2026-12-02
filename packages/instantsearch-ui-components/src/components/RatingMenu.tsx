@@ -181,107 +181,114 @@ export function createRatingMenuComponent({ createElement }: Renderer) {
             <path d="M12 6.76l1.379 4.246h4.465l-3.612 2.625 1.379 4.246-3.611-2.625-3.612 2.625 1.379-4.246-3.612-2.625h4.465l1.38-4.246zm0-6.472l-2.833 8.718h-9.167l7.416 5.389-2.833 8.718 7.417-5.388 7.416 5.388-2.833-8.718 7.417-5.389h-9.167l-2.833-8.718z" />
           </symbol>
         </svg>
-        <ul className={cx('ais-RatingMenu-list', classNames.list)}>
-          {items.map((item) => {
-            // A selected item stays enabled so that it can be cleared.
-            const isDisabled = !item.count && !item.isRefined;
-            const content = [
-              ...item.stars.map((isFull, index) => (
-                <svg
-                  key={index}
+        {items.length > 0 && (
+          <ul className={cx('ais-RatingMenu-list', classNames.list)}>
+            {items.map((item) => {
+              // A selected item stays enabled so that it can be cleared.
+              const isDisabled = !item.count && !item.isRefined;
+              const content = [
+                ...item.stars.map((isFull, index) => (
+                  <svg
+                    key={index}
+                    aria-hidden="true"
+                    width="24"
+                    height="24"
+                    className={cx(
+                      'ais-RatingMenu-starIcon',
+                      classNames.starIcon,
+                      isFull
+                        ? cx(
+                            'ais-RatingMenu-starIcon--full',
+                            classNames.fullStarIcon
+                          )
+                        : cx(
+                            'ais-RatingMenu-starIcon--empty',
+                            classNames.emptyStarIcon
+                          )
+                    )}
+                  >
+                    <use
+                      href={
+                        isFull
+                          ? '#ais-RatingMenu-starSymbol'
+                          : '#ais-RatingMenu-starEmptySymbol'
+                      }
+                    />
+                  </svg>
+                )),
+                <span
+                  key="label"
                   aria-hidden="true"
-                  width="24"
-                  height="24"
+                  className={cx('ais-RatingMenu-label', classNames.label)}
+                >
+                  {andUpComponent ? andUpComponent() : translations.andUpText}
+                </span>,
+                <span
+                  key="count"
+                  className={cx('ais-RatingMenu-count', classNames.count)}
+                >
+                  {item.count.toLocaleString()}
+                </span>,
+              ];
+              const linkClassName = cx('ais-RatingMenu-link', classNames.link);
+              const ariaLabel = translations.itemAriaLabel({
+                value: item.value,
+              });
+
+              return (
+                <ItemComponent
+                  key={item.value}
+                  item={item}
                   className={cx(
-                    'ais-RatingMenu-starIcon',
-                    classNames.starIcon,
-                    isFull
-                      ? cx(
-                          'ais-RatingMenu-starIcon--full',
-                          classNames.fullStarIcon
-                        )
-                      : cx(
-                          'ais-RatingMenu-starIcon--empty',
-                          classNames.emptyStarIcon
-                        )
+                    'ais-RatingMenu-item',
+                    classNames.item,
+                    item.isRefined &&
+                      cx(
+                        'ais-RatingMenu-item--selected',
+                        classNames.selectedItem
+                      ),
+                    isDisabled &&
+                      cx(
+                        'ais-RatingMenu-item--disabled',
+                        classNames.disabledItem
+                      )
                   )}
                 >
-                  <use
-                    href={
-                      isFull
-                        ? '#ais-RatingMenu-starSymbol'
-                        : '#ais-RatingMenu-starEmptySymbol'
-                    }
-                  />
-                </svg>
-              )),
-              <span
-                key="label"
-                aria-hidden="true"
-                className={cx('ais-RatingMenu-label', classNames.label)}
-              >
-                {andUpComponent ? andUpComponent() : translations.andUpText}
-              </span>,
-              <span
-                key="count"
-                className={cx('ais-RatingMenu-count', classNames.count)}
-              >
-                {item.count.toLocaleString()}
-              </span>,
-            ];
-            const linkClassName = cx('ais-RatingMenu-link', classNames.link);
-            const ariaLabel = translations.itemAriaLabel({ value: item.value });
-
-            return (
-              <ItemComponent
-                key={item.value}
-                item={item}
-                className={cx(
-                  'ais-RatingMenu-item',
-                  classNames.item,
-                  item.isRefined &&
-                    cx(
-                      'ais-RatingMenu-item--selected',
-                      classNames.selectedItem
-                    ),
-                  isDisabled &&
-                    cx('ais-RatingMenu-item--disabled', classNames.disabledItem)
-                )}
-              >
-                {isDisabled ? (
-                  <div
-                    // A `div` has no accessible name without a role.
-                    role="link"
-                    className={linkClassName}
-                    aria-label={ariaLabel}
-                    aria-disabled="true"
-                  >
-                    {content}
-                  </div>
-                ) : (
-                  <a
-                    className={linkClassName}
-                    aria-label={ariaLabel}
-                    href={createURL(item.value)}
-                    onClick={
-                      onRefine
-                        ? (event) => {
-                            if (isModifierClick(event)) {
-                              return;
+                  {isDisabled ? (
+                    <div
+                      // A `div` has no accessible name without a role.
+                      role="link"
+                      className={linkClassName}
+                      aria-label={ariaLabel}
+                      aria-disabled="true"
+                    >
+                      {content}
+                    </div>
+                  ) : (
+                    <a
+                      className={linkClassName}
+                      aria-label={ariaLabel}
+                      href={createURL(item.value)}
+                      onClick={
+                        onRefine
+                          ? (event) => {
+                              if (isModifierClick(event)) {
+                                return;
+                              }
+                              event.preventDefault();
+                              onRefine(item);
                             }
-                            event.preventDefault();
-                            onRefine(item);
-                          }
-                        : undefined
-                    }
-                  >
-                    {content}
-                  </a>
-                )}
-              </ItemComponent>
-            );
-          })}
-        </ul>
+                          : undefined
+                      }
+                    >
+                      {content}
+                    </a>
+                  )}
+                </ItemComponent>
+              );
+            })}
+          </ul>
+        )}
       </div>
     );
   };

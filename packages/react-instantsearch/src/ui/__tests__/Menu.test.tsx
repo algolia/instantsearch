@@ -280,11 +280,7 @@ describe('Menu', () => {
       <div>
         <div
           class="ais-Menu ROOT ais-Menu--noRefinement NOREFINEMENTROOT MyCustomMenu"
-        >
-          <ul
-            class="ais-Menu-list"
-          />
-        </div>
+        />
       </div>
     `);
   });
