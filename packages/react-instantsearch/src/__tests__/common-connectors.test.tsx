@@ -28,6 +28,7 @@ import {
   useTrendingFacets,
   useLookingSimilar,
   useCompare,
+  useTask,
 } from '..';
 
 import type {
@@ -47,6 +48,7 @@ import type {
   UseTrendingFacetsProps,
   UseLookingSimilarProps,
   UseCompareProps,
+  UseTaskProps,
 } from '..';
 import type { TestOptionsMap, TestSetupsMap } from '@instantsearch/tests';
 import type {
@@ -577,8 +579,43 @@ const testSetups: TestSetupsMap<TestSuites, 'react'> = {
       </InstantSearch>
     );
   },
-  createTaskConnectorTests: () => {
-    throw new Error('Task is not supported in React InstantSearch yet');
+  createTaskConnectorTests: ({ instantSearchOptions, widgetParams }) => {
+    const { submitInput = {}, ...connectorParams } = widgetParams;
+
+    function CustomTask(props: UseTaskProps) {
+      const { output, isLoading, error, submit, abort } = useTask(props);
+
+      return (
+        <>
+          <output data-testid="Task-output">
+            {output === undefined ? '' : JSON.stringify(output)}
+          </output>
+          <span data-testid="Task-isLoading">{String(isLoading)}</span>
+          <span data-testid="Task-error">
+            {error
+              ? JSON.stringify({
+                  name: error.name,
+                  message: error.message,
+                  status: 'status' in error ? error.status : undefined,
+                  body: 'body' in error ? error.body : undefined,
+                })
+              : ''}
+          </span>
+          <button data-testid="Task-submit" onClick={() => submit(submitInput)}>
+            submit
+          </button>
+          <button data-testid="Task-abort" onClick={() => abort()}>
+            abort
+          </button>
+        </>
+      );
+    }
+
+    render(
+      <InstantSearch {...instantSearchOptions}>
+        <CustomTask {...connectorParams} />
+      </InstantSearch>
+    );
   },
 };
 
@@ -607,7 +644,7 @@ const testOptions: TestOptionsMap<TestSuites> = {
   createRecommendedForYouConnectorTests: { act },
   createChatConnectorTests: { act, skippedTests: { options: true } },
   createCompareConnectorTests: { act },
-  createTaskConnectorTests: { act, skippedTests: { options: true } },
+  createTaskConnectorTests: { act },
 };
 
 describe('Common connector tests (React InstantSearch)', () => {
