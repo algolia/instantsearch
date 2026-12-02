@@ -1218,7 +1218,32 @@ describe('refinementList', () => {
       expect(notPrevented).toBe(false);
       expect(getRefinements(search)).toEqual(['Apple']);
       // custom items render without a wrapper element
-      expect(link.parentElement).toHaveClass('ais-RefinementList-item');
+      expect(container.querySelectorAll('a')[0].parentElement).toHaveClass(
+        'ais-RefinementList-item'
+      );
+    });
+
+    test('resets the inputs of a custom item when its refinement is cleared', async () => {
+      const { container, search } = await setupWidget({
+        templates: {
+          item: ({ value, isRefined }) => (
+            <input type="checkbox" value={value} defaultChecked={isRefined} />
+          ),
+        },
+      });
+      const getCheckbox = () =>
+        container.querySelector<HTMLInputElement>('input[value="Apple"]')!;
+
+      fireEvent.click(getCheckbox());
+      await wait(0);
+      expect(getRefinements(search)).toEqual(['Apple']);
+      expect(getCheckbox().checked).toBe(true);
+
+      search.setUiState({ indexName: {} });
+      await wait(0);
+
+      expect(getRefinements(search)).toEqual([]);
+      expect(getCheckbox().checked).toBe(false);
     });
 
     test('clears the search box query after leaving search mode', async () => {
