@@ -30,9 +30,11 @@ describe('Pagination', () => {
     const wrapper = mount(Pagination);
 
     expect(
-      wrapper
-        .findAll('.ais-Pagination-link')
-        .wrappers.map((link) => [link.element.tagName, link.text()])
+      // DOM queries: `findAll` returns a `WrapperArray` in Vue 2 test utils
+      // but a plain array in Vue 3 test utils.
+      [...wrapper.element.querySelectorAll('.ais-Pagination-link')].map(
+        (link) => [link.tagName, link.textContent.trim()]
+      )
     ).toEqual([
       ['SPAN', '‹‹'],
       ['SPAN', '‹'],
@@ -107,9 +109,9 @@ describe('Pagination', () => {
       wrapper.find('.ais-Pagination-item--firstPage').element.innerHTML
     ).toBe('<span class="first">first true</span>');
     expect(
-      wrapper
-        .findAll('.ais-Pagination-item--page .page')
-        .wrappers.map((b) => [b.text(), b.attributes('data-url')])
+      [
+        ...wrapper.element.querySelectorAll('.ais-Pagination-item--page .page'),
+      ].map((b) => [b.textContent.trim(), b.getAttribute('data-url')])
     ).toEqual([
       ['0', '/?page=1'],
       ['1', '/?page=2'],
