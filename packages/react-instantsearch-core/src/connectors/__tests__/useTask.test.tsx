@@ -5,6 +5,7 @@
 import { createSearchClient } from '@instantsearch/mocks';
 import { createInstantSearchTestWrapper, wait } from '@instantsearch/testutils';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { useEffect } from 'react';
 
 import { useTask } from '../useTask';
 
@@ -113,5 +114,45 @@ describe('useTask', () => {
     await waitFor(() => {
       expect(result.current.output).toEqual({ answer: 42 });
     });
+  });
+
+  test('submits to the new task from an effect on the props change', async () => {
+    const wrapper = createInstantSearchTestWrapper({
+      searchClient: createSearchClient(),
+    });
+    const fetch = createFetch();
+    const outputs: Array<{ answer: number } | undefined> = [];
+    const { rerender } = renderHook(
+      ({ task }: { task: string }) => {
+        const { submit } = useTask<{ answer: number }>({
+          agentId: 'agentId',
+          task,
+          stream: false,
+          transport: { fetch },
+        });
+
+        useEffect(() => {
+          if (task === 'task2') {
+            submit({ query: 'shoes' }).then((output) => outputs.push(output));
+          }
+        }, [task, submit]);
+      },
+      { wrapper, initialProps: { task: 'task1' } }
+    );
+    await act(async () => {
+      await wait(0);
+    });
+
+    await act(async () => {
+      rerender({ task: 'task2' });
+      await wait(0);
+    });
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetch.mock.calls[0][1]!.body as string)).toEqual({
+      task: 'task2',
+      input: { query: 'shoes' },
+    });
+    expect(outputs).toEqual([{ answer: 42 }]);
   });
 });
