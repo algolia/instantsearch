@@ -196,6 +196,7 @@ export default {
                 this.searchForFacetValues = '';
               },
               classNames: getSearchBoxClassNames(this.classNames),
+              translations: { inputAriaLabel: 'Search for filters' },
             })
         : undefined,
       showNoResults: Boolean(

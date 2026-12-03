@@ -150,6 +150,7 @@ export function RefinementList({
             translations={{
               submitButtonTitle: mergedTranslations.submitButtonTitle,
               resetButtonTitle: mergedTranslations.resetButtonTitle,
+              inputAriaLabel: 'Search for filters',
             }}
           />
         )

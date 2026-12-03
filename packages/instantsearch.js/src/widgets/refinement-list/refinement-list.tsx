@@ -418,6 +418,7 @@ const renderer = ({
                     }
                   }}
                   {...searchBoxTemplateProps}
+                  translations={{ inputAriaLabel: 'Search for filters' }}
                   classNames={{
                     root: userCssClasses.searchableRoot,
                     form: userCssClasses.searchableForm,
