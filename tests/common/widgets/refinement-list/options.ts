@@ -1739,6 +1739,7 @@ export function createOptionsTests(
             <button
               aria-expanded="false"
               class="ais-RefinementList-showMore"
+              type="button"
             >
               Show more
             </button>

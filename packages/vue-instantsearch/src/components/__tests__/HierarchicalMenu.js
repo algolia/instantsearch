@@ -166,6 +166,38 @@ it('exposes send-event method for insights middleware', async () => {
   expect(sendEvent).toHaveBeenCalledTimes(1);
 });
 
+it('applies the class names of each level list', () => {
+  __setState({ ...defaultState });
+
+  const wrapper = mount({
+    components: { HierarchicalMenu },
+    data() {
+      return {
+        props: {
+          ...defaultProps,
+          classNames: {
+            'ais-HierarchicalMenu-list': 'LIST',
+            'ais-HierarchicalMenu-list--lvl0': 'LVL0',
+            'ais-HierarchicalMenu-list--lvl1': 'LVL1',
+            'ais-HierarchicalMenu-list--lvl2': 'LVL2',
+          },
+        },
+      };
+    },
+    template: `<HierarchicalMenu v-bind="props" />`,
+  });
+
+  const lvl0 = wrapper.find('.ais-HierarchicalMenu-list--lvl0');
+  expect(lvl0.classes()).toEqual(expect.arrayContaining(['LIST', 'LVL0']));
+  expect(lvl0.classes()).not.toContain('LVL1');
+  expect(wrapper.find('.ais-HierarchicalMenu-list--lvl1').classes()).toEqual(
+    expect.arrayContaining(['LIST', 'LVL1'])
+  );
+  expect(wrapper.find('.ais-HierarchicalMenu-list--lvl2').classes()).toEqual(
+    expect.arrayContaining(['LIST', 'LVL2'])
+  );
+});
+
 describe('custom default render', () => {
   const defaultSlot = `
     <template v-slot="state">
