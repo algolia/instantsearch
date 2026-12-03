@@ -130,7 +130,7 @@ describe('refinementList', () => {
                   role="search"
                 >
                   <input
-                    aria-label="Search"
+                    aria-label="Search for filters"
                     autocapitalize="off"
                     autocomplete="off"
                     autocorrect="off"
@@ -369,7 +369,7 @@ describe('refinementList', () => {
                   role="search"
                 >
                   <input
-                    aria-label="Search"
+                    aria-label="Search for filters"
                     autocapitalize="off"
                     autocomplete="off"
                     autocorrect="off"
@@ -555,7 +555,7 @@ describe('refinementList', () => {
                   role="search"
                 >
                   <input
-                    aria-label="Search"
+                    aria-label="Search for filters"
                     autocapitalize="off"
                     autocomplete="off"
                     autocorrect="off"
@@ -732,7 +732,7 @@ describe('refinementList', () => {
                   role="search"
                 >
                   <input
-                    aria-label="Search"
+                    aria-label="Search for filters"
                     autocapitalize="off"
                     autocomplete="off"
                     autocorrect="off"
@@ -853,7 +853,7 @@ describe('refinementList', () => {
                   role="search"
                 >
                   <input
-                    aria-label="Search"
+                    aria-label="Search for filters"
                     autocapitalize="off"
                     autocomplete="off"
                     autocorrect="off"
@@ -983,7 +983,7 @@ describe('refinementList', () => {
                   role="search"
                 >
                   <input
-                    aria-label="Search"
+                    aria-label="Search for filters"
                     autocapitalize="off"
                     autocomplete="off"
                     autocorrect="off"
@@ -1104,7 +1104,7 @@ describe('refinementList', () => {
                   role="search"
                 >
                   <input
-                    aria-label="Search"
+                    aria-label="Search for filters"
                     autocapitalize="off"
                     autocomplete="off"
                     autocorrect="off"

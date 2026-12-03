@@ -184,6 +184,7 @@ export default {
                 placeholder: this.searchablePlaceholder,
                 submitTitle: 'Submit the search query',
                 resetTitle: 'Clear the search query',
+                inputAriaLabel: 'Search for filters',
                 classNames: this.classNames,
               })
             )
