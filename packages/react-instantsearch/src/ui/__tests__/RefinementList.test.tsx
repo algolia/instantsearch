@@ -190,6 +190,7 @@ describe('RefinementList', () => {
             <button
               aria-expanded="false"
               class="ais-RefinementList-showMore"
+              type="button"
             >
               Show more
             </button>
@@ -618,6 +619,7 @@ describe('RefinementList', () => {
             aria-expanded="false"
             class="ais-RefinementList-showMore SHOWMORE ais-RefinementList-showMore--disabled DISABLEDSHOWMORE"
             disabled=""
+            type="button"
           >
             Show more
           </button>
