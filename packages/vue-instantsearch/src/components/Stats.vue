@@ -14,6 +14,7 @@ import {
   getScopedSlot,
   isVue3,
   renderReactCompat,
+  renderScopedSlot,
 } from '../util/vue-compat';
 
 export default {
@@ -74,7 +75,12 @@ export default {
     }
 
     const Stats = createStatsComponent({ createElement: h, Fragment });
-    const defaultSlot = getScopedSlot(this, 'default');
+    // An empty slot renders the default text, like `<slot>` does.
+    const slotContent = renderScopedSlot(getScopedSlot(this, 'default'), {
+      ...this.state,
+      results:
+        this.state.instantSearchInstance.mainIndex.getHelper().lastResults,
+    });
 
     return h(Stats, {
       classNames: this.classNames && {
@@ -83,15 +89,7 @@ export default {
         announcement: this.classNames['ais-Stats-announcement'],
       },
       text: getStatsText(this.state),
-      textComponent:
-        defaultSlot &&
-        (() =>
-          defaultSlot({
-            ...this.state,
-            results:
-              this.state.instantSearchInstance.mainIndex.getHelper()
-                .lastResults,
-          })),
+      textComponent: slotContent && (() => slotContent),
       announcement: this.announcement,
     });
   }),

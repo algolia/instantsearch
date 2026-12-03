@@ -100,4 +100,20 @@ describe('AisStats', () => {
       jest.useRealTimers();
     }
   });
+
+  it('renders the default text for an empty default slot', () => {
+    __setState(makeState(10));
+    const wrapper = mount({
+      components: { Stats },
+      template: `
+        <Stats>
+          <template v-slot><span v-if="false">custom</span></template>
+        </Stats>
+      `,
+    });
+
+    expect(wrapper.find('.ais-Stats-text').text()).toBe(
+      '10 results found in 10ms'
+    );
+  });
 });
