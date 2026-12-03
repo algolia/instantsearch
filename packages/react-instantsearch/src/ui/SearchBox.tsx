@@ -65,6 +65,10 @@ export type SearchBoxTranslations = {
    * The alternative text of the AI mode button.
    */
   aiModeButtonTitle?: string;
+  /**
+   * The accessible name (aria-label) of the input.
+   */
+  inputAriaLabel?: string;
 };
 
 export type SearchBoxProps = Omit<
@@ -249,7 +253,7 @@ export function SearchBox({
             classNames.input,
             inputProps?.className
           )}
-          aria-label="Search"
+          aria-label={translations.inputAriaLabel ?? 'Search'}
           autoComplete="off"
           autoCorrect="off"
           autoCapitalize="off"
