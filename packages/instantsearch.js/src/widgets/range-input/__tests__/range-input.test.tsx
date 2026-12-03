@@ -332,6 +332,36 @@ describe('rangeInput', () => {
       `);
     });
 
+    test('passes an empty object as the templates data', async () => {
+      const container = document.createElement('div');
+      const searchClient = createMockedSearchClient();
+      const separatorText = jest.fn(({ label = 'and' }) => label);
+      const submitText = jest.fn(({ label = 'Apply' }) => label);
+
+      const search = instantsearch({ indexName: 'indexName', searchClient });
+
+      search.addWidgets([
+        rangeInput({
+          container,
+          attribute: 'price',
+          templates: { separatorText, submitText },
+        }),
+      ]);
+
+      search.start();
+
+      await wait(0);
+
+      expect(separatorText).toHaveBeenCalledWith({}, expect.anything());
+      expect(submitText).toHaveBeenCalledWith({}, expect.anything());
+      expect(
+        container.querySelector('.ais-RangeInput-separator')!.textContent
+      ).toBe('and');
+      expect(
+        container.querySelector('.ais-RangeInput-submit')!.textContent
+      ).toBe('Apply');
+    });
+
     function createMockedSearchClient() {
       return createSearchClient({
         search: jest.fn((requests) =>

@@ -135,6 +135,8 @@ const renderer = ({
       const content = renderTemplate({
         templates: templateProps.templates,
         templateKey,
+        // Templates have always received an empty object as their data
+        data: {},
       });
 
       if (content === null) {
