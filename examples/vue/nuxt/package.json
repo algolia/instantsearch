@@ -20,7 +20,7 @@
     "instantsearch.js": "4.123.1",
     "nuxt": "^2.4.5",
     "vue-instantsearch": "4.33.1",
-    "vue-server-renderer": "2.7.16"
+    "vue-server-renderer": "2.7.14"
   },
   "devDependencies": {
     "webpack": "4.47.0"

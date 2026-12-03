@@ -607,6 +607,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@babel/helper-string-parser@npm:^7.29.15":
+  version: 7.29.15
+  resolution: "@babel/helper-string-parser@npm:7.29.15"
+  checksum: 10c0/8d130fb596ef470c646f2f98fb50ada5a653ea9fd583dba0884f15327b8022c749e839e0c4e4ee9c670d258e10b997e23b7224ca57cc08dca5e808d4fe5d7048
+  languageName: node
+  linkType: hard
+
 "@babel/helper-string-parser@npm:^7.29.7":
   version: 7.29.7
   resolution: "@babel/helper-string-parser@npm:7.29.7"
@@ -668,6 +675,17 @@ __metadata:
   bin:
     parser: ./bin/babel-parser.js
   checksum: 10c0/acc890c5e6a6dd40863a47b50bac111d7185ee6fbbe163ebe11d5214854ca2adb901462ad4d718a65090ef84bd2230e9e8ab45a2e0caccc685f1f57ab0bb1e28
+  languageName: node
+  linkType: hard
+
+"@babel/parser@npm:^7.18.4":
+  version: 7.29.15
+  resolution: "@babel/parser@npm:7.29.15"
+  dependencies:
+    "@babel/types": "npm:^7.29.15"
+  bin:
+    parser: ./bin/babel-parser.js
+  checksum: 10c0/5fca335e83d30af8e2dd632c3630526cf410ea6b6567c2f7a5e44e13deba39caf7146ba35f9d6abea34d6d4e869eb32e00dc37fa5213d288ff987cff360db6a6
   languageName: node
   linkType: hard
 
@@ -2155,6 +2173,16 @@ __metadata:
     "@babel/helper-string-parser": "npm:^7.29.7"
     "@babel/helper-validator-identifier": "npm:^7.29.7"
   checksum: 10c0/be7c279f0abf2a086c633e21b49c7ca80275d05283cc5a268b67a708c9914bd0c944f1422b3eb3cb37682a2af5d560abf520ccf9b01b53ecbfe6b71fbc3fdde6
+  languageName: node
+  linkType: hard
+
+"@babel/types@npm:^7.29.15":
+  version: 7.29.15
+  resolution: "@babel/types@npm:7.29.15"
+  dependencies:
+    "@babel/helper-string-parser": "npm:^7.29.15"
+    "@babel/helper-validator-identifier": "npm:^7.29.7"
+  checksum: 10c0/2a153a44daccd3f93f33b64f57f9614a160ba1e53ef3c35c305ad687678a537e59b17f0a501901df8618304b905f3268ba39d96ffb78b0b5790e96dc2a9b5833
   languageName: node
   linkType: hard
 
@@ -8489,12 +8517,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/node@npm:*, @types/node@npm:>=18":
-  version: 26.4.1
-  resolution: "@types/node@npm:26.4.1"
-  dependencies:
-    undici-types: "npm:~8.3.0"
-  checksum: 10c0/29568336db8bc67740744782492af0e81ab1f88d86eaa07e38cf0a4c8bae7250a7b4b85c80ac1014fc98b2bc6d4bcac872b2c494ee0671b3880eada7c1fdbc94
+"@types/node@npm:*, @types/node@npm:18.11.13":
+  version: 18.11.13
+  resolution: "@types/node@npm:18.11.13"
+  checksum: 10c0/fcd31679f79ba190dd6b4cc68c00de321f19ed6ce6f1dfe4bdcaeae600ec9e82d33ebe29fd59fac8eb3171696d50d8ebc5b06f7ff78995e3196c0cbb13e57ac1
   languageName: node
   linkType: hard
 
@@ -8505,10 +8531,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/node@npm:18.11.13":
-  version: 18.11.13
-  resolution: "@types/node@npm:18.11.13"
-  checksum: 10c0/fcd31679f79ba190dd6b4cc68c00de321f19ed6ce6f1dfe4bdcaeae600ec9e82d33ebe29fd59fac8eb3171696d50d8ebc5b06f7ff78995e3196c0cbb13e57ac1
+"@types/node@npm:>=18":
+  version: 26.4.1
+  resolution: "@types/node@npm:26.4.1"
+  dependencies:
+    undici-types: "npm:~8.3.0"
+  checksum: 10c0/29568336db8bc67740744782492af0e81ab1f88d86eaa07e38cf0a4c8bae7250a7b4b85c80ac1014fc98b2bc6d4bcac872b2c494ee0671b3880eada7c1fdbc94
   languageName: node
   linkType: hard
 
@@ -9392,6 +9420,17 @@ __metadata:
     "@vue/compiler-core": "npm:3.2.47"
     "@vue/shared": "npm:3.2.47"
   checksum: 10c0/03ed60850addeb39a34eb8df3b39271eef39f9a193af69a145af911b23c2fb536c722e8b160ff1993cbab723d6882cfae9d1d84220cd01e51224ce15ada3311a
+  languageName: node
+  linkType: hard
+
+"@vue/compiler-sfc@npm:2.7.14":
+  version: 2.7.14
+  resolution: "@vue/compiler-sfc@npm:2.7.14"
+  dependencies:
+    "@babel/parser": "npm:^7.18.4"
+    postcss: "npm:^8.4.14"
+    source-map: "npm:^0.6.1"
+  checksum: 10c0/29fe06d8da1f8721488468653be671aaa48d63fcd03c47261164cb770b4ecbde1e1455e6affbc9ef062f2729da6988000ba470fc43a2f8a454a61d51af68725d
   languageName: node
   linkType: hard
 
@@ -17651,9 +17690,9 @@ __metadata:
     instantsearch.js: "npm:4.123.1"
     vite: "npm:5.0.7"
     vite-plugin-commonjs: "npm:0.10.0"
-    vue: "npm:2.7.16"
+    vue: "npm:2.7.14"
     vue-instantsearch: "npm:4.33.1"
-    vue-template-compiler: "npm:2.7.16"
+    vue-template-compiler: "npm:2.7.14"
   languageName: unknown
   linkType: soft
 
@@ -17669,10 +17708,10 @@ __metadata:
     instantsearch.js: "npm:4.123.1"
     vite: "npm:5.0.7"
     vite-plugin-commonjs: "npm:0.10.0"
-    vue: "npm:2.7.16"
+    vue: "npm:2.7.14"
     vue-instantsearch: "npm:4.33.1"
     vue-slider-component: "npm:3.0.32"
-    vue-template-compiler: "npm:2.7.16"
+    vue-template-compiler: "npm:2.7.14"
   languageName: unknown
   linkType: soft
 
@@ -17688,9 +17727,9 @@ __metadata:
     instantsearch.js: "npm:4.123.1"
     vite: "npm:5.0.7"
     vite-plugin-commonjs: "npm:0.10.0"
-    vue: "npm:2.7.16"
+    vue: "npm:2.7.14"
     vue-instantsearch: "npm:4.33.1"
-    vue-template-compiler: "npm:2.7.16"
+    vue-template-compiler: "npm:2.7.14"
   languageName: unknown
   linkType: soft
 
@@ -17706,9 +17745,9 @@ __metadata:
     instantsearch.js: "npm:4.123.1"
     vite: "npm:5.0.7"
     vite-plugin-commonjs: "npm:0.10.0"
-    vue: "npm:2.7.16"
+    vue: "npm:2.7.14"
     vue-instantsearch: "npm:4.33.1"
-    vue-template-compiler: "npm:2.7.16"
+    vue-template-compiler: "npm:2.7.14"
   languageName: unknown
   linkType: soft
 
@@ -17725,7 +17764,7 @@ __metadata:
     instantsearch.js: "npm:4.123.1"
     nuxt: "npm:^2.4.5"
     vue-instantsearch: "npm:4.33.1"
-    vue-server-renderer: "npm:2.7.16"
+    vue-server-renderer: "npm:2.7.14"
     webpack: "npm:4.47.0"
   languageName: unknown
   linkType: soft
@@ -17742,9 +17781,9 @@ __metadata:
     instantsearch.js: "npm:4.123.1"
     vite: "npm:5.0.7"
     vite-plugin-commonjs: "npm:0.10.0"
-    vue: "npm:2.7.16"
+    vue: "npm:2.7.14"
     vue-instantsearch: "npm:4.33.1"
-    vue-template-compiler: "npm:2.7.16"
+    vue-template-compiler: "npm:2.7.14"
   languageName: unknown
   linkType: soft
 
@@ -17761,11 +17800,11 @@ __metadata:
     instantsearch.css: "npm:8.25.1"
     instantsearch.js: "npm:4.123.1"
     qs: "npm:6.9.7"
-    vue: "npm:2.7.16"
+    vue: "npm:2.7.14"
     vue-instantsearch: "npm:4.33.1"
     vue-router: "npm:^3.0.2"
-    vue-server-renderer: "npm:2.7.16"
-    vue-template-compiler: "npm:2.7.16"
+    vue-server-renderer: "npm:2.7.14"
+    vue-template-compiler: "npm:2.7.14"
     webpack: "npm:4.47.0"
   languageName: unknown
   linkType: soft
@@ -38705,13 +38744,13 @@ __metadata:
     mitt: "npm:^2.1.0"
     rollup-plugin-vue2: "npm:rollup-plugin-vue@4.3.2"
     rollup-plugin-vue3: "npm:rollup-plugin-vue@6.0.0"
-    vue: "npm:2.7.16"
+    vue: "npm:2.7.14"
     vue-i18n: "npm:8.24.4"
     vue-i18n-vue3: "npm:vue-i18n@^9.2.2"
     vue-router: "npm:3.4.3"
     vue-router4: "npm:vue-router@4.0.0"
-    vue-server-renderer: "npm:2.7.16"
-    vue-template-compiler: "npm:2.7.16"
+    vue-server-renderer: "npm:2.7.14"
+    vue-template-compiler: "npm:2.7.14"
     vuex: "npm:3.5.1"
     vuex4: "npm:vuex@4.0.0"
   peerDependencies:
@@ -38809,7 +38848,23 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vue-server-renderer@npm:2.7.16, vue-server-renderer@npm:^2.7.16":
+"vue-server-renderer@npm:2.7.14":
+  version: 2.7.14
+  resolution: "vue-server-renderer@npm:2.7.14"
+  dependencies:
+    chalk: "npm:^4.1.2"
+    hash-sum: "npm:^2.0.0"
+    he: "npm:^1.2.0"
+    lodash.template: "npm:^4.5.0"
+    lodash.uniq: "npm:^4.5.0"
+    resolve: "npm:^1.22.0"
+    serialize-javascript: "npm:^6.0.0"
+    source-map: "npm:0.5.6"
+  checksum: 10c0/2cad14a1453b630c56d2da225c34d12ed1ceefe3d3aba0826f6d1c0ac50c5c6a235f9cd4b131171ae8e1f2187ab86c3fba3f9516e980e7cf166cd8b627e34f9b
+  languageName: node
+  linkType: hard
+
+"vue-server-renderer@npm:^2.7.16":
   version: 2.7.16
   resolution: "vue-server-renderer@npm:2.7.16"
   dependencies:
@@ -38844,7 +38899,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vue-template-compiler@npm:2.7.16, vue-template-compiler@npm:^2.6.14, vue-template-compiler@npm:^2.7.16":
+"vue-template-compiler@npm:2.7.14":
+  version: 2.7.14
+  resolution: "vue-template-compiler@npm:2.7.14"
+  dependencies:
+    de-indent: "npm:^1.0.2"
+    he: "npm:^1.2.0"
+  checksum: 10c0/7f261b40d088c76ce9c66dde29220d0e5df43f974895a0aee97347ac48ed0958c21272dcdf8b163dcc2b9688eca528c1d72d12b3b8b1dcae1dde6a306d7cbb20
+  languageName: node
+  linkType: hard
+
+"vue-template-compiler@npm:^2.6.14, vue-template-compiler@npm:^2.7.16":
   version: 2.7.16
   resolution: "vue-template-compiler@npm:2.7.16"
   dependencies:
@@ -38861,7 +38926,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vue@npm:2.7.16, vue@npm:^2.7.16":
+"vue@npm:2.7.14":
+  version: 2.7.14
+  resolution: "vue@npm:2.7.14"
+  dependencies:
+    "@vue/compiler-sfc": "npm:2.7.14"
+    csstype: "npm:^3.1.0"
+  checksum: 10c0/8eb326718c445eb5900d08e2f5a2d86b493d475d3a79f49695066092afa3176d2aad4db98682b3c5432f6fffb92719a124b7e137264e71d5b9be14d5193222c6
+  languageName: node
+  linkType: hard
+
+"vue@npm:^2.7.16":
   version: 2.7.16
   resolution: "vue@npm:2.7.16"
   dependencies:

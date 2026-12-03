@@ -63,13 +63,13 @@
     "babel-preset-vue": "2.0.2",
     "rollup-plugin-vue2": "npm:rollup-plugin-vue@4.3.2",
     "rollup-plugin-vue3": "npm:rollup-plugin-vue@6.0.0",
-    "vue": "2.7.16",
+    "vue": "2.7.14",
     "vue-i18n": "8.24.4",
     "vue-i18n-vue3": "npm:vue-i18n@^9.2.2",
     "vue-router": "3.4.3",
     "vue-router4": "npm:vue-router@4.0.0",
-    "vue-server-renderer": "2.7.16",
-    "vue-template-compiler": "2.7.16",
+    "vue-server-renderer": "2.7.14",
+    "vue-template-compiler": "2.7.14",
     "vuex": "3.5.1",
     "vuex4": "npm:vuex@4.0.0"
   }
