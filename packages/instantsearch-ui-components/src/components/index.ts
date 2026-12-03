@@ -36,6 +36,7 @@ export * from './LookingSimilar';
 export * from './Menu';
 export * from './NumericMenu';
 export * from './PoweredBy';
+export * from './RangeInput';
 export * from './RatingMenu';
 export * from './RefinementList';
 export * from './RelatedProducts';
