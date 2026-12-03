@@ -300,6 +300,7 @@ describe('refinementList', () => {
               aria-expanded="false"
               class="ais-RefinementList-showMore SHOW-MORE ais-RefinementList-showMore--disabled DISABLED-SHOW-MORE"
               disabled=""
+              type="button"
             >
               Show more
             </button>
@@ -514,6 +515,7 @@ describe('refinementList', () => {
             <button
               aria-expanded="false"
               class="ais-RefinementList-showMore"
+              type="button"
             >
               Show more
             </button>
@@ -809,6 +811,7 @@ describe('refinementList', () => {
             <button
               aria-expanded="false"
               class="ais-RefinementList-showMore"
+              type="button"
             >
               <span>
                 Show more
@@ -1059,6 +1062,7 @@ describe('refinementList', () => {
             <button
               aria-expanded="false"
               class="ais-RefinementList-showMore"
+              type="button"
             >
               <span>
                 Show more
