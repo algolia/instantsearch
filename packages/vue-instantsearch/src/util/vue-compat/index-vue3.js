@@ -348,3 +348,33 @@ export function getDefaultSlot(component) {
 export function getScopedSlot(component, name) {
   return (component.$slots || component.slots || {})[name];
 }
+// Same check as Vue's `<slot>` fallback: only comments (e.g. a false `v-if`)
+// and fragments of them count as no content.
+function hasContent(nodes) {
+  return nodes.some(
+    (node) =>
+      !Vue.isVNode(node) ||
+      (node.type !== Vue.Comment &&
+        !(
+          node.type === Vue.Fragment &&
+          Array.isArray(node.children) &&
+          !hasContent(node.children)
+        ))
+  );
+}
+
+/**
+ * Renders a scoped slot, or returns `undefined` when it has no content (or the
+ * component has no such slot), so the caller can render its default content
+ * like `<slot>` does.
+ */
+export function renderScopedSlot(slot, props) {
+  if (!slot) {
+    return undefined;
+  }
+  const nodes = slot(props);
+  if (nodes === undefined || nodes === null) {
+    return undefined;
+  }
+  return hasContent(Array.isArray(nodes) ? nodes : [nodes]) ? nodes : undefined;
+}
