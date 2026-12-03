@@ -35,6 +35,7 @@ export * from './InfiniteHits';
 export * from './LookingSimilar';
 export * from './Menu';
 export * from './NumericMenu';
+export * from './Pagination';
 export * from './PoweredBy';
 export * from './RangeInput';
 export * from './RatingMenu';
