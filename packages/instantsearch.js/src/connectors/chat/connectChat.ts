@@ -662,7 +662,14 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       pendingTurns = 0;
     };
 
-    const trackTurn = <TResult>(startTurn: () => PromiseLike<TResult>) => {
+    // `pausesOnRejection` is off for a continuation decision: the chat reports
+    // its failure as the error status, which pauses the queue, or ignores it
+    // (retired response) or reports it without a status change (a newer
+    // response started), so that nothing waits on it.
+    const trackTurn = <TResult>(
+      startTurn: () => PromiseLike<TResult>,
+      pausesOnRejection = true
+    ) => {
       const epoch = turnEpoch;
       const statusChangesAtStart = statusChanges;
       pendingTurns++;
@@ -692,7 +699,11 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           // E.g. a file that cannot be read. A failure that went through the
           // error status has paused the queue already: the user may have
           // started it again since.
-          if (epoch === turnEpoch && statusChangesAtStart === statusChanges) {
+          if (
+            pausesOnRejection &&
+            epoch === turnEpoch &&
+            statusChangesAtStart === statusChanges
+          ) {
             isQueuePaused = true;
           }
           settle();
@@ -1129,7 +1140,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           return typeof shouldSend === 'boolean'
             ? shouldSend
             : _chatInstance === chat
-              ? trackTurn(() => shouldSend)
+              ? trackTurn(() => shouldSend, false)
               : shouldSend;
         },
         transport,
@@ -1395,10 +1406,11 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         let lastStatus = _chatInstance.status;
         const renderOnStatusChange = () => {
           const statusChanged = _chatInstance.status !== lastStatus;
-          lastStatus = _chatInstance.status;
-          if (statusChanged) {
+          // Leaving `error` is the caller moving on, not the outcome of a turn.
+          if (statusChanged && lastStatus !== 'error') {
             statusChanges++;
           }
+          lastStatus = _chatInstance.status;
           if (statusChanged && _chatInstance.status === 'error') {
             isQueuePaused = true;
             isPausedTurnSettling = true;

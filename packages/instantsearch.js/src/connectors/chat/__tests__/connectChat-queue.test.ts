@@ -1298,6 +1298,218 @@ describe('connectChat queue for sends made while a reply runs', () => {
     });
   });
 
+  describe('a decision pending while the messages are replaced', () => {
+    const toolCall = {
+      type: 'tool-input-available',
+      toolCallId: 'call-1',
+      toolName: 'demo',
+      input: {},
+    } as const;
+    // Ends the first reply on a tool call, so that the chat asks whether to
+    // continue and the decision stays pending.
+    const askChat = async (
+      widget: { chatInstance: { messages: unknown } },
+      replies: any[],
+      predicate: jest.Mock
+    ) => {
+      replies[0].enqueue(toolCall);
+      await waitFor(() =>
+        expect(JSON.stringify(widget.chatInstance.messages)).toContain('call-1')
+      );
+      replies[0].enqueue({ type: 'finish' });
+      replies[0].close();
+      await waitFor(() => expect(predicate).toHaveBeenCalled());
+    };
+
+    it('does not pause the queue when the retired decision rejects', async () => {
+      let reject!: (error: Error) => void;
+      const predicate = jest.fn(
+        () => new Promise<boolean>((_, rej) => (reject = rej))
+      );
+      const { widget, getRenderState, sentTexts, replies } = setup(
+        { sendAutomaticallyWhen: predicate } as any,
+        {},
+        { builtChat: true }
+      );
+      getRenderState().sendMessage({ text: 'first' });
+      await waitFor(() => expect(replies).toHaveLength(1));
+      await askChat(widget, replies, predicate);
+
+      getRenderState().setMessages([]);
+      getRenderState().sendMessage({ text: 'second' });
+      reject(new Error('old'));
+
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
+    });
+
+    it('does not pause the queue when an edit that keeps the ids retires the decision', async () => {
+      let reject!: (error: Error) => void;
+      const predicate = jest.fn(
+        () => new Promise<boolean>((_, rej) => (reject = rej))
+      );
+      const { widget, getRenderState, sentTexts, replies } = setup(
+        { sendAutomaticallyWhen: predicate } as any,
+        {},
+        { builtChat: true }
+      );
+      getRenderState().sendMessage({ text: 'first' });
+      await waitFor(() => expect(replies).toHaveLength(1));
+      await askChat(widget, replies, predicate);
+
+      getRenderState().setMessages((messages) =>
+        messages.map((message) =>
+          message.role === 'assistant'
+            ? {
+                ...message,
+                parts: message.parts.filter((part) => !('toolCallId' in part)),
+              }
+            : message
+        )
+      );
+      getRenderState().sendMessage({ text: 'second' });
+      reject(new Error('old'));
+
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
+    });
+
+    it('pauses the queue when a decision of the current response rejects', async () => {
+      let reject!: (error: Error) => void;
+      const predicate = jest.fn(
+        () => new Promise<boolean>((_, rej) => (reject = rej))
+      );
+      const { widget, getRenderState, sentTexts, queuedTexts, replies } = setup(
+        { sendAutomaticallyWhen: predicate } as any,
+        {},
+        { builtChat: true }
+      );
+      getRenderState().sendMessage({ text: 'first' });
+      await waitFor(() => expect(replies).toHaveLength(1));
+      await askChat(widget, replies, predicate);
+
+      getRenderState().sendMessage({ text: 'second' });
+      reject(new Error('decision failed'));
+      await tick();
+      await tick();
+
+      expect(sentTexts()).toEqual(['first']);
+      expect(queuedTexts()).toEqual(['second']);
+    });
+
+    it('keeps the queue paused when a replace keeps the reply and its decision then rejects', async () => {
+      let reject!: (error: Error) => void;
+      const predicate = jest.fn(
+        () => new Promise<boolean>((_, rej) => (reject = rej))
+      );
+      const { widget, getRenderState, sentTexts, queuedTexts, replies } = setup(
+        { sendAutomaticallyWhen: predicate } as any,
+        {},
+        { builtChat: true }
+      );
+      getRenderState().sendMessage({ text: 'first' });
+      await waitFor(() => expect(replies).toHaveLength(1));
+      await askChat(widget, replies, predicate);
+
+      getRenderState().setMessages((messages) => messages.slice(1));
+      getRenderState().sendMessage({ text: 'second' });
+      reject(new Error('decision failed'));
+      await tick();
+      await tick();
+
+      expect(sentTexts()).toEqual(['first']);
+      expect(queuedTexts()).toEqual(['second']);
+    });
+
+    it('still holds the queue when the replace keeps every message', async () => {
+      let resolve!: (value: boolean) => void;
+      const predicate = jest.fn(
+        () => new Promise<boolean>((res) => (resolve = res))
+      );
+      const { widget, getRenderState, sentTexts, replies } = setup(
+        { sendAutomaticallyWhen: predicate } as any,
+        {},
+        { builtChat: true }
+      );
+      getRenderState().sendMessage({ text: 'first' });
+      await waitFor(() => expect(replies).toHaveLength(1));
+      await askChat(widget, replies, predicate);
+
+      getRenderState().setMessages((messages) => [...messages]);
+      getRenderState().sendMessage({ text: 'second' });
+      await tick();
+      await tick();
+
+      expect(
+        getRenderState().queuedMessages.map((message) => message.text)
+      ).toEqual(['second']);
+      expect(sentTexts()).toEqual(['first']);
+      resolve(false);
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
+    });
+  });
+
+  describe('an error cleared while a send fails before reaching the chat', () => {
+    const unreadable = { length: 1, 0: {} } as unknown as FileList;
+
+    it('still pauses the queue', async () => {
+      const {
+        getRenderState,
+        sentTexts,
+        queuedTexts,
+        chat,
+        startFirstReply,
+        replies,
+      } = setup();
+      await startFirstReply();
+      replies[0].error(new Error('disconnected'));
+      await waitFor(() => expect(chat.status).toBe('error'));
+      await tick();
+
+      const second = getRenderState()
+        .sendMessage({ text: 'second', files: unreadable })
+        .then(
+          () => 'resolved',
+          () => 'rejected'
+        );
+      getRenderState().sendMessage({ text: 'third' });
+      expect(queuedTexts()).toEqual(['third']);
+      getRenderState().clearError();
+      await expect(second).resolves.toBe('rejected');
+      await tick();
+      await tick();
+
+      expect(sentTexts()).toEqual(['first']);
+      expect(queuedTexts()).toEqual(['third']);
+    });
+
+    it('does not pause again for a stopped turn that rejects after the queue resumed', async () => {
+      const { getRenderState, sentTexts, queuedTexts, chat } = setup();
+      const realSend = chat.sendMessage;
+      let rejectLate: (error: Error) => void = () => {};
+      let calls = 0;
+      chat.sendMessage = ((...args: Parameters<typeof realSend>) => {
+        calls++;
+        if (calls === 1) {
+          (chat as any).setStatus({ status: 'streaming' });
+          return new Promise<void>((_, reject) => {
+            rejectLate = reject;
+          });
+        }
+        return realSend(...args);
+      }) as typeof realSend;
+      getRenderState()
+        .sendMessage({ text: 'first' })
+        .catch(() => {});
+      await tick();
+      getRenderState().stop();
+      await tick();
+      getRenderState().sendMessage({ text: 'second' });
+      rejectLate(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+
+      await waitFor(() => expect(sentTexts()).toEqual(['second']));
+      expect(queuedTexts()).toEqual([]);
+    });
+  });
+
   describe('turns made of several steps', () => {
     const hasToolResultOnly = ({ messages }: { messages: UIMessage[] }) => {
       const last = messages[messages.length - 1];
