@@ -5,7 +5,12 @@ import { createSearchBoxComponent } from 'instantsearch-ui-components';
 import { createSuitMixin } from '../mixins/suit';
 import { createWidgetMixin } from '../mixins/widget';
 import { getSearchBoxClassNames } from '../util/searchBoxClassNames';
-import { Fragment, getScopedSlot, renderReactCompat } from '../util/vue-compat';
+import {
+  Fragment,
+  getScopedSlot,
+  renderReactCompat,
+  renderScopedSlot,
+} from '../util/vue-compat';
 
 export default {
   name: 'AisSearchBox',
@@ -138,20 +143,24 @@ export default {
       return null;
     }
 
-    const defaultSlot = getScopedSlot(this, 'default');
-    if (defaultSlot) {
-      return h('div', { className: this.suit() }, [
-        defaultSlot({
-          currentRefinement: this.currentRefinement,
-          isSearchStalled: this.isSearchStalled,
-          refine: this.state.refine,
-        }),
-      ]);
+    // An empty slot renders the default content, like `<slot>` does.
+    const defaultSlotContent = renderScopedSlot(
+      getScopedSlot(this, 'default'),
+      {
+        currentRefinement: this.currentRefinement,
+        isSearchStalled: this.isSearchStalled,
+        refine: this.state.refine,
+      }
+    );
+    if (defaultSlotContent !== undefined) {
+      return h('div', { className: this.suit() }, [defaultSlotContent]);
     }
 
-    const submitIconSlot = getScopedSlot(this, 'submit-icon');
-    const resetIconSlot = getScopedSlot(this, 'reset-icon');
-    const loadingIndicatorSlot = getScopedSlot(this, 'loading-indicator');
+    const submitIcon = renderScopedSlot(getScopedSlot(this, 'submit-icon'));
+    const resetIcon = renderScopedSlot(getScopedSlot(this, 'reset-icon'));
+    const loadingIndicator = renderScopedSlot(
+      getScopedSlot(this, 'loading-indicator')
+    );
 
     const SearchBox = createSearchBoxComponent({
       createElement: h,
@@ -175,10 +184,9 @@ export default {
         this.currentRefinement = '';
         this.$emit('reset');
       },
-      submitIconComponent: submitIconSlot && (() => submitIconSlot()),
-      resetIconComponent: resetIconSlot && (() => resetIconSlot()),
-      loadingIconComponent:
-        loadingIndicatorSlot && (() => loadingIndicatorSlot()),
+      submitIconComponent: submitIcon && (() => submitIcon),
+      resetIconComponent: resetIcon && (() => resetIcon),
+      loadingIconComponent: loadingIndicator && (() => loadingIndicator),
       classNames: getSearchBoxClassNames(this.classNames),
       translations: {
         submitButtonTitle: this.submitTitle,
