@@ -78,6 +78,8 @@ async function setupChatWithOpenReplies(
     document.querySelector<HTMLButtonElement>(
       `.ais-ChatMessage-removeQueued[aria-label="Remove queued message: ${text}"]`
     )!;
+  const getSubmitButton = () =>
+    document.querySelector<HTMLButtonElement>('.ais-ChatPrompt-submit')!;
   const getSentTexts = () =>
     chat.messages
       .filter((message) => message.role === 'user')
@@ -93,6 +95,7 @@ async function setupChatWithOpenReplies(
     send,
     getQueuedTexts,
     getRemoveButton,
+    getSubmitButton,
     getSentTexts,
   };
 }
@@ -195,9 +198,47 @@ export function createQueueTests(
       expect(getSentTexts()).toEqual(['first']);
     });
 
-    test('does nothing on Enter with an empty input, and stops only from the button', async () => {
-      const { chat, sendMessages, settle, pressEnter, send, getQueuedTexts } =
-        await setupChatWithOpenReplies(setup, act);
+    test('queues the typed text from the Send button while a reply runs', async () => {
+      const {
+        chat,
+        sendMessages,
+        getTextarea,
+        settle,
+        send,
+        getQueuedTexts,
+        getSubmitButton,
+      } = await setupChatWithOpenReplies(setup, act);
+
+      await send('first');
+
+      expect(getSubmitButton()).toHaveAttribute('aria-label', 'Stop response');
+
+      userEvent.type(getTextarea(), 'second');
+      await settle();
+
+      expect(getSubmitButton()).toHaveAttribute('aria-label', 'Send message');
+      expect(getSubmitButton()).toBeEnabled();
+
+      userEvent.click(getSubmitButton());
+      await settle();
+
+      expect(chat.status).toBe('streaming');
+      expect(sendMessages).toHaveBeenCalledTimes(1);
+      expect(getQueuedTexts()).toEqual(['second']);
+      expect(getTextarea()).toHaveValue('');
+      expect(getSubmitButton()).toHaveAttribute('aria-label', 'Stop response');
+    });
+
+    test('does nothing on Enter with an empty input, and stops from the button', async () => {
+      const {
+        chat,
+        sendMessages,
+        settle,
+        pressEnter,
+        send,
+        getQueuedTexts,
+        getSubmitButton,
+      } = await setupChatWithOpenReplies(setup, act);
 
       await send('first');
       await send('second');
@@ -207,9 +248,7 @@ export function createQueueTests(
       expect(chat.status).toBe('streaming');
       expect(getQueuedTexts()).toEqual(['second']);
 
-      const stopButton = document.querySelector<HTMLButtonElement>(
-        '.ais-ChatPrompt-submit'
-      )!;
+      const stopButton = getSubmitButton();
       expect(stopButton).toHaveAttribute('aria-label', 'Stop response');
       expect(stopButton).toBeEnabled();
 
