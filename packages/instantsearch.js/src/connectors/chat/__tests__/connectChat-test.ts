@@ -3598,6 +3598,54 @@ data: [DONE]`,
       ).toEqual([token, 'and in blue?']);
       expect(followUp[0].metadata).toEqual({ turnContext });
     });
+
+    it('rewrites and replays a `__SHORTCUT_<id>__` token sent as a plain message', async () => {
+      const token = '__SHORTCUT_size_guide__';
+      const displayText = 'What size should I get for {{product_name}}?';
+      const turnContext = { product_name: 'Trail Jacket' };
+      const fetchMock = jest
+        .fn()
+        .mockResolvedValueOnce(echoStream({ sentinel: token, displayText }))
+        .mockResolvedValueOnce(
+          chatStream([
+            { type: 'start', messageId: 'assistant-2' },
+            { type: 'text-start', id: 'text-2' },
+            { type: 'text-delta', id: 'text-2', delta: 'A medium.' },
+            { type: 'text-end', id: 'text-2' },
+            { type: 'finish' },
+          ])
+        );
+      const { widget } = getInitializedWidget({
+        agentId: undefined,
+        transport: { fetch: fetchMock },
+        persistence: false,
+      });
+
+      await widget.chatInstance.sendMessage({
+        text: token,
+        metadata: { turnContext },
+      });
+      await wait(0);
+
+      const [firstSent] = JSON.parse(fetchMock.mock.calls[0][1].body)
+        .messages as UIMessage[];
+      expect(firstSent.parts).toEqual([{ type: 'text', text: token }]);
+      expect(firstSent.metadata).toEqual({ turnContext });
+      expect(widget.chatInstance.messages[0].parts).toEqual([
+        { type: 'text', text: displayText },
+      ]);
+
+      await widget.chatInstance.sendMessage({ text: 'and in blue?' });
+      await wait(0);
+
+      const followUp = (
+        JSON.parse(fetchMock.mock.calls[1][1].body).messages as UIMessage[]
+      ).filter((message) => message.role === 'user');
+      expect(
+        followUp.map((message) => (message.parts[0] as { text: string }).text)
+      ).toEqual([token, 'and in blue?']);
+      expect(followUp[0].metadata).toEqual({ turnContext });
+    });
   });
 
   describe('transport configuration', () => {
