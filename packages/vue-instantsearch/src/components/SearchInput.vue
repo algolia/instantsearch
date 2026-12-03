@@ -16,7 +16,7 @@
       autocomplete="off"
       spellcheck="false"
       maxlength="512"
-      aria-label="Search"
+      :aria-label="inputAriaLabel"
       :placeholder="placeholder"
       :autofocus="autofocus"
       :class="suit('input')"
@@ -137,6 +137,10 @@ export default {
       default: false,
     },
     submitTitle: {
+      type: String,
+      default: 'Search',
+    },
+    inputAriaLabel: {
       type: String,
       default: 'Search',
     },
