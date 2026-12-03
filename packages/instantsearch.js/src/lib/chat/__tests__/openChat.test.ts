@@ -118,6 +118,29 @@ describe('openChat', () => {
     }
   );
 
+  test.each([
+    ['an id of 64 characters', `a${'b'.repeat(63)}`, true],
+    ['an id of 65 characters', `a${'b'.repeat(64)}`, false],
+  ])(
+    'marks a sentinel with %s only when the shortcut id rule allows it',
+    (_, id, marked) => {
+      const message = `__ALGOLIA_COMPARISON_${id}__`;
+      const chat = createChatRenderState();
+
+      openChat(chat, { message });
+
+      expect(chat.sendMessage).toHaveBeenCalledWith(
+        marked
+          ? {
+              text: message,
+              metadata: { promptShortcut: { sentinel: message } },
+            }
+          : { text: message },
+        undefined
+      );
+    }
+  );
+
   test('sends a shortcut token passed as `message` as an ordinary message', () => {
     const chat = createChatRenderState();
 

@@ -51,13 +51,17 @@ export type OpenChatOptions = {
   turnContext?: Record<string, string>;
 };
 
+// Mirrors the backend's `SHORTCUT_ID_PATTERN`: a letter, then 2-63 word
+// characters or hyphens.
+const PROMPT_SHORTCUT_ID_SOURCE = '[A-Za-z][\\w-]{2,63}';
+
 // A prompt-shortcut sentinel (`__ALGOLIA_<KIND>_<id>__`, e.g. the `compare`
 // widget's configured comparison) stands for a prompt the server holds; the
-// server also decides what the transcript shows for it. Mirrors the backend's
-// matching: SCREAMING_SNAKE kind, then an id that starts with a letter and
-// runs 3-64 word characters/hyphens (`SHORTCUT_ID_PATTERN` on the backend).
-const PROMPT_SHORTCUT_SENTINEL =
-  /^__ALGOLIA_[A-Z][A-Z_]*_[A-Za-z][\w-]{2,63}__$/;
+// server also decides what the transcript shows for it.
+const PROMPT_SHORTCUT_SENTINEL = new RegExp(
+  `^__ALGOLIA_[A-Z][A-Z_]*_${PROMPT_SHORTCUT_ID_SOURCE}__$`
+);
+const PROMPT_SHORTCUT_ID = new RegExp(`^${PROMPT_SHORTCUT_ID_SOURCE}$`);
 
 // Centralizes the "open the chat from an entry point" behavior shared by the
 // SearchBox AI button, the Autocomplete AI button, prompt suggestions, and any
@@ -80,7 +84,7 @@ export function openChat(
   if (shortcut) {
     const { id } = shortcut;
     warning(
-      typeof id === 'string' && /^[A-Za-z][\w-]{2,63}$/.test(id),
+      typeof id === 'string' && PROMPT_SHORTCUT_ID.test(id),
       `The \`shortcut.id\` given to \`openChat\` is not a valid prompt shortcut id: ${
         typeof id === 'string' ? JSON.stringify(id) : typeof id
       }. It must start with a letter, followed by 2 to 63 letters, digits, underscores or hyphens.`
