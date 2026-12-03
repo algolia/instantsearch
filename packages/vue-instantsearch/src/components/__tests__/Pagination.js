@@ -146,4 +146,50 @@ describe('Pagination', () => {
       '<div class="ais-Pagination">\n  <p>0/3 true false</p>\n</div>'
     );
   });
+
+  it('renders the default links for empty item slots', () => {
+    __setState(createState());
+
+    const wrapper = mount({
+      components: { Pagination },
+      template: `
+        <Pagination>
+          <template v-slot:first></template>
+          <template v-slot:previous></template>
+          <template v-slot:item><span v-if="false" /></template>
+          <template v-slot:next></template>
+          <template v-slot:last></template>
+        </Pagination>
+      `,
+    });
+
+    expect(
+      [...wrapper.element.querySelectorAll('.ais-Pagination-link')].map(
+        (link) => [link.tagName, link.textContent.trim()]
+      )
+    ).toEqual([
+      ['SPAN', '‹‹'],
+      ['SPAN', '‹'],
+      ['A', '1'],
+      ['A', '2'],
+      ['A', '3'],
+      ['A', '›'],
+      ['A', '››'],
+    ]);
+  });
+
+  it('renders the default markup for an empty default slot', () => {
+    __setState(createState());
+
+    const wrapper = mount({
+      components: { Pagination },
+      template: `
+        <Pagination>
+          <template v-slot></template>
+        </Pagination>
+      `,
+    });
+
+    expect(wrapper.findAll('.ais-Pagination-link')).toHaveLength(7);
+  });
 });

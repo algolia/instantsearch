@@ -5,7 +5,12 @@ import { createPaginationComponent } from 'instantsearch-ui-components';
 import { createPanelConsumerMixin } from '../mixins/panel';
 import { createSuitMixin } from '../mixins/suit';
 import { createWidgetMixin } from '../mixins/widget';
-import { Fragment, getScopedSlot, renderReactCompat } from '../util/vue-compat';
+import {
+  Fragment,
+  getScopedSlot,
+  renderReactCompat,
+  renderScopedSlot,
+} from '../util/vue-compat';
 
 const slotNames = {
   firstPage: 'first',
@@ -88,20 +93,22 @@ export default {
       this.state.nbPages <= 1 && this.suit('', 'noRefinement'),
     ];
 
-    const defaultSlot = getScopedSlot(this, 'default');
-    if (defaultSlot) {
-      return h('div', { className: rootClassName }, [
-        defaultSlot({
-          refine: this.refine,
-          createURL: this.state.createURL,
-          currentRefinement: this.state.currentRefinement,
-          nbHits: this.state.nbHits,
-          nbPages: this.state.nbPages,
-          pages: this.state.pages,
-          isFirstPage: this.state.isFirstPage,
-          isLastPage: this.state.isLastPage,
-        }),
-      ]);
+    // An empty slot renders the default content, like `<slot>` does.
+    const defaultSlotContent = renderScopedSlot(
+      getScopedSlot(this, 'default'),
+      {
+        refine: this.refine,
+        createURL: this.state.createURL,
+        currentRefinement: this.state.currentRefinement,
+        nbHits: this.state.nbHits,
+        nbPages: this.state.nbPages,
+        pages: this.state.pages,
+        isFirstPage: this.state.isFirstPage,
+        isLastPage: this.state.isLastPage,
+      }
+    );
+    if (defaultSlotContent !== undefined) {
+      return h('div', { className: rootClassName }, [defaultSlotContent]);
     }
 
     const Pagination = createPaginationComponent({
@@ -160,7 +167,10 @@ export default {
               slotProps.page = page;
             }
 
-            return h('li', { key, className }, [slot(slotProps)]);
+            const content = renderScopedSlot(slot, slotProps);
+            return h('li', { key, className }, [
+              content === undefined ? children : content,
+            ]);
           }
         : undefined,
     });

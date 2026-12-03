@@ -254,6 +254,25 @@ export function getDefaultSlot(component) {
 export function getScopedSlot(component, name) {
   return (component.$scopedSlots || {})[name];
 }
+/**
+ * Renders a scoped slot, or returns `undefined` when it has no content (or the
+ * component has no such slot), so the caller can render its default content
+ * like `<slot>` does. Vue 2.6 already normalizes an empty slot to `undefined`.
+ */
+export function renderScopedSlot(slot, props) {
+  if (!slot) {
+    return undefined;
+  }
+  const nodes = slot(props);
+  if (
+    nodes === undefined ||
+    nodes === null ||
+    (Array.isArray(nodes) && nodes.every((node) => node && node.isComment))
+  ) {
+    return undefined;
+  }
+  return nodes;
+}
 
 // Vue3-only APIs
 export const computed = undefined;
