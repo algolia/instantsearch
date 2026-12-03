@@ -145,3 +145,41 @@ it('refines with the typed values on submit', async () => {
   expect(refine).toHaveBeenCalledTimes(1);
   expect(refine).toHaveBeenLastCalledWith({ min: '10', max: '20' });
 });
+
+it('renders the default content for empty slots', () => {
+  __setState({ ...defaultState });
+
+  const wrapper = mount({
+    components: { RangeInput },
+    data() {
+      return { props: defaultProps };
+    },
+    template: `
+      <RangeInput v-bind="props">
+        <template v-slot:separator></template>
+        <template v-slot:submitLabel><span v-if="false">SUBMIT</span></template>
+      </RangeInput>
+    `,
+  });
+
+  expect(wrapper.find('.ais-RangeInput-separator').text()).toBe('to');
+  expect(wrapper.find('.ais-RangeInput-submit').text()).toBe('Go');
+});
+
+it('renders the default content for an empty default slot', () => {
+  __setState({ ...defaultState });
+
+  const wrapper = mount({
+    components: { RangeInput },
+    data() {
+      return { props: defaultProps };
+    },
+    template: `
+      <RangeInput v-bind="props">
+        <template v-slot></template>
+      </RangeInput>
+    `,
+  });
+
+  expect(wrapper.find('.ais-RangeInput-form').exists()).toBe(true);
+});

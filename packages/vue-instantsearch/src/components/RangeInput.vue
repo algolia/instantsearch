@@ -5,7 +5,12 @@ import { createRangeInputComponent } from 'instantsearch-ui-components';
 import { createPanelConsumerMixin } from '../mixins/panel';
 import { createSuitMixin } from '../mixins/suit';
 import { createWidgetMixin } from '../mixins/widget';
-import { Fragment, getScopedSlot, renderReactCompat } from '../util/vue-compat';
+import {
+  Fragment,
+  getScopedSlot,
+  renderReactCompat,
+  renderScopedSlot,
+} from '../util/vue-compat';
 
 function toInputValue(value) {
   return value === undefined || value === null ? '' : String(value);
@@ -93,8 +98,18 @@ export default {
       return null;
     }
 
-    const defaultSlot = getScopedSlot(this, 'default');
-    if (defaultSlot) {
+    // An empty slot renders the default content, like `<slot>` does.
+    const defaultSlotContent = renderScopedSlot(
+      getScopedSlot(this, 'default'),
+      {
+        currentRefinement: this.values,
+        refine: this.refine,
+        canRefine: this.state.canRefine,
+        range: this.state.range,
+        sendEvent: this.state.sendEvent,
+      }
+    );
+    if (defaultSlotContent !== undefined) {
       return h(
         'div',
         {
@@ -103,17 +118,12 @@ export default {
             !this.state.canRefine && this.suit('', 'noRefinement'),
           ],
         },
-        [
-          defaultSlot({
-            currentRefinement: this.values,
-            refine: this.refine,
-            canRefine: this.state.canRefine,
-            range: this.state.range,
-            sendEvent: this.state.sendEvent,
-          }),
-        ]
+        [defaultSlotContent]
       );
     }
+
+    const separator = renderScopedSlot(getScopedSlot(this, 'separator'));
+    const submitLabel = renderScopedSlot(getScopedSlot(this, 'submitLabel'));
 
     const RangeInput = createRangeInputComponent({
       createElement: h,
@@ -152,8 +162,8 @@ export default {
       },
       minLabelComponent: getScopedSlot(this, 'minLabel'),
       maxLabelComponent: getScopedSlot(this, 'maxLabel'),
-      separatorTextComponent: getScopedSlot(this, 'separator'),
-      submitTextComponent: getScopedSlot(this, 'submitLabel'),
+      separatorTextComponent: separator && (() => separator),
+      submitTextComponent: submitLabel && (() => submitLabel),
     });
   }),
 };
