@@ -8,6 +8,7 @@ import {
   DefaultChatTransport,
   lastAssistantMessageIsCompleteWithToolCalls,
 } from '../../lib/ai-lite';
+import { tryParseErrorMessage } from '../../lib/ai-lite/utils';
 import {
   applyAgentFilters,
   Chat,
@@ -196,18 +197,28 @@ export type ChatTransport =
        * Whether to enable feedback (thumbs up/down) on assistant messages.
        */
       feedback?: boolean;
+      /**
+       * Name of the index the agent searches. When set, the InstantSearch
+       * `userToken` is sent with each request as a search parameter for this
+       * index, so Personalization can apply to the agent's searches.
+       *
+       * Must be one of the indices configured on the agent.
+       */
+      agentIndexName?: string;
     }
   | {
       agentId: string;
       transport?: ConstructorParameters<typeof DefaultChatTransport>[0];
       feedback?: boolean;
       requestOptions?: never;
+      agentIndexName?: never;
     }
   | {
       agentId?: undefined;
       transport?: ConstructorParameters<typeof DefaultChatTransport>[0];
       feedback?: never;
       requestOptions?: never;
+      agentIndexName?: never;
     };
 
 export type ChatCustomInstance<TUiMessage extends UIMessage> = {
@@ -222,6 +233,7 @@ export type ChatCustomInstance<TUiMessage extends UIMessage> = {
   transport?: ConstructorParameters<typeof DefaultChatTransport>[0];
   feedback?: never;
   requestOptions?: never;
+  agentIndexName?: never;
   /**
    * Whether to persist open state in sessionStorage. Message persistence is
    * configured when constructing the Chat instance.
@@ -703,6 +715,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           return api.toString();
         };
         const baseApi = createApi();
+        const { agentIndexName } = options;
         transport = new DefaultChatTransport({
           api: baseApi,
           headers: {
@@ -724,6 +737,9 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
             trigger,
             messageId,
           }) => {
+            // Read per send: the Insights middleware can switch the token
+            // mid-conversation (e.g. once the shopper signs in).
+            const userToken = instantSearchInstance.mainHelper?.state.userToken;
             return {
               // Bypass cache when regenerating to ensure fresh responses
               api: trigger === 'regenerate-message' ? createApi(true) : baseApi,
@@ -731,9 +747,36 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
                 id,
                 messageId,
                 messages: prepareOutgoingMessages(messages),
+                ...(agentIndexName && userToken
+                  ? {
+                      algolia: {
+                        searchParameters: { [agentIndexName]: { userToken } },
+                      },
+                    }
+                  : {}),
               },
             };
           },
+          // Agent Studio rejects search parameters for an index the agent
+          // doesn't search with a 422 that doesn't say which option to fix.
+          fetch: agentIndexName
+            ? (input, init) =>
+                fetch(input, init).then((response) =>
+                  response.status === 422
+                    ? response
+                        .clone()
+                        .text()
+                        .then((text) => {
+                          if (text.indexOf('Indices not allowed') === -1) {
+                            return response;
+                          }
+                          throw new Error(
+                            `${tryParseErrorMessage(text) ?? text} Set \`agentIndexName\` to one of the agent's indices.`
+                          );
+                        })
+                    : response
+                )
+            : undefined,
         });
       }
       if (!transport) {
