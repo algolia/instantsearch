@@ -471,5 +471,47 @@ describe('searchBox', () => {
         container.querySelector('.ais-SearchBox-loadingIndicator')
       ).toBeEmptyDOMElement();
     });
+
+    test('renders empty elements for literal empty-string templates', async () => {
+      const container = document.createElement('div');
+      const searchClient = createSearchClient();
+
+      const search = instantsearch({ indexName: 'indexName', searchClient });
+
+      search.addWidgets([
+        searchBox({
+          container,
+          aiMode: true,
+          templates: {
+            submit: '',
+            reset: '',
+            loadingIndicator: '',
+            aiMode: '',
+          },
+        }),
+      ]);
+
+      search.start();
+      search.setUiState({ indexName: { query: 'query' } });
+
+      await wait(0);
+
+      const submit = container.querySelector<HTMLElement>(
+        '.ais-SearchBox-submit'
+      )!;
+      const reset = container.querySelector<HTMLElement>(
+        '.ais-SearchBox-reset'
+      )!;
+      expect(submit.hidden).toBe(false);
+      expect(submit).toBeEmptyDOMElement();
+      expect(reset.hidden).toBe(false);
+      expect(reset).toBeEmptyDOMElement();
+      expect(
+        container.querySelector('.ais-SearchBox-loadingIndicator')
+      ).toBeEmptyDOMElement();
+      expect(
+        container.querySelector('.ais-AiModeButton')
+      ).toBeEmptyDOMElement();
+    });
   });
 });

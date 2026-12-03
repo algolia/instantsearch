@@ -216,7 +216,8 @@ export function getSearchBoxTemplateProps(
   } = {}
 ) {
   function createIconComponent(templateKey: keyof SearchBoxTemplates) {
-    if (!(templates as SearchBoxTemplates)[templateKey]) {
+    // An empty string is a template too: it renders an empty element
+    if ((templates as SearchBoxTemplates)[templateKey] === undefined) {
       return undefined;
     }
 
@@ -292,18 +293,19 @@ const renderer = ({
   });
   const hasAiModeButton =
     aiMode && !rendersNull(templates, 'aiMode', cssClasses);
-  const aiModeComponent = templates.aiMode
-    ? function AiModeTemplate() {
-        return (
-          <TemplateComponent
-            templateKey="aiMode"
-            rootTagName="fragment"
-            templates={templates}
-            data={{ cssClasses }}
-          />
-        );
-      }
-    : undefined;
+  const aiModeComponent =
+    templates.aiMode !== undefined
+      ? function AiModeTemplate() {
+          return (
+            <TemplateComponent
+              templateKey="aiMode"
+              rootTagName="fragment"
+              templates={templates}
+              data={{ cssClasses }}
+            />
+          );
+        }
+      : undefined;
 
   const onInput = (event: Event) => {
     if (ignoreCompositionEvents && (event as KeyboardEvent).isComposing) {
