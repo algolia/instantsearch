@@ -946,6 +946,42 @@ See documentation: https://www.algolia.com/doc/api-reference/widgets/numeric-men
       });
     });
 
+    test.each([
+      ['only min', { '>=': 0 }, '0:'],
+      ['only max', { '<=': 0 }, ':0'],
+      ['range from 0', { '>=': 0, '<=': 20 }, '0:20'],
+      ['range to 0', { '>=': -20, '<=': 0 }, '-20:0'],
+    ] as const)(
+      'returns the `uiState` with a refinement on 0 (%s)',
+      (_, refinements, expected) => {
+        const [widget, helper] = getInitializedWidget();
+
+        (Object.keys(refinements) as Array<keyof typeof refinements>).forEach(
+          (operator) => {
+            helper.addNumericRefinement(
+              'numerics',
+              operator,
+              refinements[operator]
+            );
+          }
+        );
+
+        const actual = widget.getWidgetUiState(
+          {},
+          {
+            searchParameters: helper.state,
+            helper,
+          }
+        );
+
+        expect(actual).toEqual({
+          numericMenu: {
+            numerics: expected,
+          },
+        });
+      }
+    );
+
     test('returns the `uiState` without namespace overridden', () => {
       const [widget, helper] = getInitializedWidget();
 

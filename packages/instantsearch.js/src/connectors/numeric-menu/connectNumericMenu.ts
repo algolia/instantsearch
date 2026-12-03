@@ -232,8 +232,8 @@ const connectNumericMenu: NumericMenuConnector = function connectNumericMenu(
           };
         }
 
-        const min = (values['>='] && values['>='][0]) || '';
-        const max = (values['<='] && values['<='][0]) || '';
+        const min = values['>=']?.[0] ?? '';
+        const max = values['<=']?.[0] ?? '';
 
         return removeEmptyRefinementsFromUiState(
           {
