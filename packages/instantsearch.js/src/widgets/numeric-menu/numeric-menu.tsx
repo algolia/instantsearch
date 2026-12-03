@@ -3,14 +3,16 @@
 import { connectNumericMenu } from 'instantsearch-core';
 import { createDocumentationMessageGenerator } from 'instantsearch-core/internal';
 import { suitComponent as component } from 'instantsearch-core/internal';
-import { cx } from 'instantsearch-ui-components';
-import { h, render } from 'preact';
+import { createNumericMenuComponent, cx } from 'instantsearch-ui-components';
+import { Fragment, h, render } from 'preact';
 
-import RefinementList from '../../components/RefinementList/RefinementList';
+import TemplateComponent from '../../components/Template/Template';
 import { prepareTemplateProps } from '../../lib/templating';
-import { getContainerNode } from '../../lib/utils';
-
-import defaultTemplates from './defaultTemplates';
+import {
+  focusInputByValue,
+  getContainerNode,
+  shouldRefineFromItemClick,
+} from '../../lib/utils';
 
 import type { PreparedTemplateProps } from '../../lib/templating';
 import type { ComponentCSSClasses, Template } from '../../types';
@@ -20,47 +22,105 @@ import type {
   NumericMenuWidgetDescription,
 } from 'instantsearch-core';
 import type { Renderer, WidgetFactory } from 'instantsearch-core';
+import type { NumericMenuItemComponentProps } from 'instantsearch-ui-components';
 
 const withUsage = createDocumentationMessageGenerator({ name: 'numeric-menu' });
 const suit = component('NumericMenu');
 
-const renderer =
-  ({
-    containerNode,
-    attribute,
-    cssClasses,
-    renderState,
-    templates,
-  }: {
-    containerNode: HTMLElement;
-    attribute: string;
-    cssClasses: NumericMenuComponentCSSClasses;
-    renderState: {
-      templateProps?: PreparedTemplateProps<NumericMenuTemplates>;
-    };
-    templates: NumericMenuTemplates;
-  }): Renderer<NumericMenuRenderState, Partial<NumericMenuWidgetParams>> =>
-  ({ createURL, refine, items }, isFirstRendering: boolean) => {
+const NumericMenuUiComponent = createNumericMenuComponent({
+  createElement: h,
+  Fragment,
+});
+
+const renderer = ({
+  containerNode,
+  attribute,
+  cssClasses,
+  userCssClasses,
+  renderState,
+  templates,
+}: {
+  containerNode: HTMLElement;
+  attribute: string;
+  cssClasses: NumericMenuComponentCSSClasses;
+  userCssClasses: NumericMenuCSSClasses;
+  renderState: {
+    templateProps?: PreparedTemplateProps<NumericMenuTemplates>;
+  };
+  templates: NumericMenuTemplates;
+}): Renderer<NumericMenuRenderState, Partial<NumericMenuWidgetParams>> => {
+  let lastRefinedValue: string | undefined = undefined;
+
+  // Latest render values, read by the item component so that it keeps the
+  // same identity across renders (a new one would remount every item).
+  let current: Pick<NumericMenuRenderState, 'refine' | 'createURL'>;
+
+  const itemComponent = ({
+    item,
+    className,
+    children,
+  }: NumericMenuItemComponentProps) => (
+    <li
+      className={className}
+      onClick={(originalEvent) => {
+        if (shouldRefineFromItemClick(originalEvent, item.isRefined)) {
+          lastRefinedValue = item.value;
+          current.refine(item.value);
+        }
+      }}
+    >
+      {templates.item !== undefined ? (
+        <TemplateComponent
+          // Remount when the item changes, so that uncontrolled inputs in
+          // custom templates (e.g. `defaultChecked`) reflect it.
+          key={String(item.isRefined)}
+          {...renderState.templateProps!}
+          templateKey="item"
+          rootTagName="fragment"
+          data={{
+            ...item,
+            attribute,
+            url: current.createURL(item.value),
+            cssClasses,
+          }}
+        />
+      ) : (
+        children
+      )}
+    </li>
+  );
+
+  return (
+    { createURL, refine, items, canRefine },
+    isFirstRendering: boolean
+  ) => {
     if (isFirstRendering) {
-      renderState.templateProps = prepareTemplateProps({
-        defaultTemplates,
+      renderState.templateProps = prepareTemplateProps<NumericMenuTemplates>({
+        defaultTemplates: {},
         templates,
       });
       return;
     }
 
+    current = { refine, createURL };
+
     render(
-      <RefinementList
-        createURL={createURL}
-        cssClasses={cssClasses}
-        facetValues={items}
-        templateProps={renderState.templateProps!}
-        toggleRefinement={refine}
+      <NumericMenuUiComponent
+        items={items}
+        canRefine={canRefine}
         attribute={attribute}
+        itemComponent={itemComponent}
+        classNames={userCssClasses}
       />,
       containerNode
     );
+
+    if (lastRefinedValue !== undefined) {
+      focusInputByValue(containerNode, lastRefinedValue);
+      lastRefinedValue = undefined;
+    }
   };
+};
 
 export type NumericMenuCSSClasses = Partial<{
   /**
@@ -212,6 +272,7 @@ const numericMenu: NumericMenuWidget = function numericMenu(widgetParams) {
     containerNode,
     attribute,
     cssClasses,
+    userCssClasses,
     renderState: {},
     templates,
   });
