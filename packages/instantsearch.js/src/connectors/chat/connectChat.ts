@@ -1148,7 +1148,12 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       // 422 `message`, before it saves the turn. The hidden message then has
       // no display text coming, so it goes, leaving the error.
       const removeDeclinedPromptShortcut = (error: Error) => {
-        if (error.message !== 'prompt_shortcut_unavailable') return;
+        if (
+          error.message !== 'prompt_shortcut_unavailable' ||
+          _chatInstance !== chat
+        ) {
+          return;
+        }
         const messages = _chatInstance.messages;
         const last = messages[messages.length - 1];
         const sentinel = (

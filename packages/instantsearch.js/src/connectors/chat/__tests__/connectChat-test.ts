@@ -3704,6 +3704,45 @@ data: [DONE]`,
       sessionStorage.clear();
     });
 
+    it('leaves the replacement chat alone when a disposed chat gets a shortcut decline', async () => {
+      let decline: (response: Response) => void = () => {};
+      const fetchMock = jest
+        .fn()
+        .mockReturnValueOnce(
+          new Promise<Response>((resolve) => {
+            decline = resolve;
+          })
+        )
+        .mockReturnValueOnce(new Promise<Response>(() => {}));
+      const { widget, helper, getRenderState } = getInitializedWidget({
+        agentId: undefined,
+        transport: { fetch: fetchMock },
+        persistence: false,
+      });
+
+      openChat(getRenderState(), { shortcut: { id: 'size_guide' } });
+      await wait(0);
+
+      widget.dispose();
+      widget.init(createInitOptions({ helper }));
+      openChat(getRenderState(), { shortcut: { id: 'gift_ideas' } });
+      await wait(0);
+
+      decline(
+        new Response(
+          JSON.stringify({ message: 'prompt_shortcut_unavailable' }),
+          { status: 422 }
+        )
+      );
+      await wait(0);
+
+      expect(widget.chatInstance.messages).toEqual([
+        expect.objectContaining({
+          parts: [{ type: 'text', text: '__SHORTCUT_gift_ideas__' }],
+        }),
+      ]);
+    });
+
     it('keeps a hidden shortcut message when the request fails for another reason', async () => {
       const fetchMock = jest.fn().mockResolvedValue(
         new Response(JSON.stringify({ message: 'Server error' }), {
