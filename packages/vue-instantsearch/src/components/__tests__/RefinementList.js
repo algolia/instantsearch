@@ -241,3 +241,65 @@ it('searches for items from the search box', async () => {
   expect(searchForItems).toHaveBeenCalledWith('app');
   expect(input.element.value).toBe('app');
 });
+
+it('renders the default content for empty slots', () => {
+  __setState({ ...defaultState });
+
+  const wrapper = mount({
+    components: { RefinementList },
+    data() {
+      return { props: { ...defaultProps, showMore: true } };
+    },
+    template: `
+      <RefinementList v-bind="props">
+        <template v-slot:item></template>
+        <template v-slot:showMoreLabel><span v-if="false" /></template>
+      </RefinementList>
+    `,
+  });
+
+  expect(
+    [...wrapper.element.querySelectorAll('.ais-RefinementList-labelText')].map(
+      (element) => element.textContent
+    )
+  ).toEqual(['Apple', 'Samsung']);
+  expect(wrapper.find('.ais-RefinementList-showMore').text()).toBe('Show more');
+});
+
+it('renders the default "no results" text for an empty slot', () => {
+  __setState({ ...defaultState, items: [], isFromSearch: true });
+
+  const wrapper = mount({
+    components: { RefinementList },
+    data() {
+      return { props: { ...defaultProps, searchable: true } };
+    },
+    template: `
+      <RefinementList v-bind="props">
+        <template v-slot:noResults></template>
+      </RefinementList>
+    `,
+  });
+
+  expect(wrapper.find('.ais-RefinementList-noResults').text()).toBe(
+    'No results.'
+  );
+});
+
+it('renders the default markup for an empty default slot', () => {
+  __setState({ ...defaultState });
+
+  const wrapper = mount({
+    components: { RefinementList },
+    data() {
+      return { props: defaultProps };
+    },
+    template: `
+      <RefinementList v-bind="props">
+        <template v-slot></template>
+      </RefinementList>
+    `,
+  });
+
+  expect(wrapper.findAll('.ais-RefinementList-item')).toHaveLength(2);
+});
