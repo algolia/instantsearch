@@ -1,3 +1,5 @@
+import { warning } from '../utils';
+
 import type { ChatRenderState } from '../../connectors/chat/connectChat';
 
 /**
@@ -17,9 +19,21 @@ export type ChatReferer =
 export type OpenChatOptions = {
   /**
    * Text to submit to the chat as a user message. Empty or whitespace-only
-   * values open the chat without sending anything.
+   * values open the chat without sending anything. Ignored when `shortcut`
+   * is set.
    */
   message?: string;
+  /**
+   * Prompt shortcut to send instead of a message. The agent runs the prompt
+   * saved under this `id`, and the chat shows the display text the agent
+   * returns for it, if any, as the user message. Values for the shortcut's
+   * placeholders go in `turnContext`.
+   *
+   * The `id` starts with a letter, followed by 2 to 63 letters, digits,
+   * underscores or hyphens. The agent does not run a prompt for any other
+   * value or for an id it does not know.
+   */
+  shortcut?: { id: string };
   /**
    * Source that triggered the chat. When provided, the value is sent as the
    * `x-algolia-referer` header on the resulting chat completion request so
@@ -37,13 +51,17 @@ export type OpenChatOptions = {
   turnContext?: Record<string, string>;
 };
 
+// Mirrors the backend's `SHORTCUT_ID_PATTERN`: a letter, then 2-63 word
+// characters or hyphens.
+const PROMPT_SHORTCUT_ID_SOURCE = '[A-Za-z][\\w-]{2,63}';
+
 // A prompt-shortcut sentinel (`__ALGOLIA_<KIND>_<id>__`, e.g. the `compare`
 // widget's configured comparison) stands for a prompt the server holds; the
-// server also decides what the transcript shows for it. Mirrors the backend's
-// matching: SCREAMING_SNAKE kind, then an id that starts with a letter and
-// runs 3-64 word characters/hyphens (`SHORTCUT_ID_PATTERN` on the backend).
-const PROMPT_SHORTCUT_SENTINEL =
-  /^__ALGOLIA_[A-Z][A-Z_]*_[A-Za-z][\w-]{2,63}__$/;
+// server also decides what the transcript shows for it.
+const PROMPT_SHORTCUT_SENTINEL = new RegExp(
+  `^__ALGOLIA_[A-Z][A-Z_]*_${PROMPT_SHORTCUT_ID_SOURCE}__$`
+);
+const PROMPT_SHORTCUT_ID = new RegExp(`^${PROMPT_SHORTCUT_ID_SOURCE}$`);
 
 // Centralizes the "open the chat from an entry point" behavior shared by the
 // SearchBox AI button, the Autocomplete AI button, prompt suggestions, and any
@@ -55,13 +73,30 @@ const PROMPT_SHORTCUT_SENTINEL =
 // clear their input.
 export function openChat(
   chatRenderState: Partial<ChatRenderState> | undefined,
-  { message, referer, turnContext }: OpenChatOptions = {}
+  { message, referer, turnContext, shortcut }: OpenChatOptions = {}
 ): boolean {
   if (!chatRenderState) {
     return false;
   }
 
-  const trimmed = message?.trim() ?? '';
+  let trimmed = message?.trim() ?? '';
+  let isPromptShortcut = PROMPT_SHORTCUT_SENTINEL.test(trimmed);
+  if (shortcut) {
+    const { id } = shortcut;
+    warning(
+      typeof id === 'string' && PROMPT_SHORTCUT_ID.test(id),
+      `The \`shortcut.id\` given to \`openChat\` is not a valid prompt shortcut id: ${
+        typeof id === 'string' ? JSON.stringify(id) : typeof id
+      }. It must start with a letter, followed by 2 to 63 letters, digits, underscores or hyphens.`
+    );
+    warning(
+      !trimmed,
+      '`openChat` received both `shortcut` and `message`. The shortcut is sent and `message` is ignored.'
+    );
+    trimmed = `__SHORTCUT_${id}__`;
+    isPromptShortcut = true;
+  }
+
   if (!trimmed) {
     if (chatRenderState.focusInput) {
       chatRenderState.focusInput();
@@ -82,9 +117,7 @@ export function openChat(
   // in `connectChat`) — or for good, when the shortcut is silent.
   const metadata = {
     ...(turnContext ? { turnContext } : {}),
-    ...(PROMPT_SHORTCUT_SENTINEL.test(trimmed)
-      ? { promptShortcut: { sentinel: trimmed } }
-      : {}),
+    ...(isPromptShortcut ? { promptShortcut: { sentinel: trimmed } } : {}),
   };
 
   chatRenderState.sendMessage(
