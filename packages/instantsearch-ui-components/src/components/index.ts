@@ -44,6 +44,7 @@ export * from './RelatedProducts';
 export * from './Selector';
 export type { ShowMoreButtonTranslations } from './ShowMoreButton';
 export * from './SortBy';
+export * from './Stats';
 export * from './ToggleRefinement';
 export * from './TrendingItems';
 export * from './TrendingFacets';
