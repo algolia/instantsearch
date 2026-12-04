@@ -3675,6 +3675,35 @@ data: [DONE]`,
       expect(onError).toHaveBeenCalledTimes(1);
     });
 
+    it('does not restore a declined shortcut message after a reload', async () => {
+      sessionStorage.clear();
+      const fetchMock = jest
+        .fn()
+        .mockResolvedValue(
+          new Response(
+            JSON.stringify({ message: 'prompt_shortcut_unavailable' }),
+            { status: 422 }
+          )
+        );
+      const { widget, getRenderState } = getInitializedWidget({
+        agentId: undefined,
+        transport: { fetch: fetchMock },
+      });
+
+      openChat(getRenderState(), { shortcut: { id: 'size_guide' } });
+      await wait(0);
+
+      expect(widget.chatInstance.messages).toEqual([]);
+
+      const { widget: reloaded } = getInitializedWidget({
+        agentId: undefined,
+        transport: { fetch: fetchMock },
+      });
+
+      expect(reloaded.chatInstance.messages).toEqual([]);
+      sessionStorage.clear();
+    });
+
     it('keeps a hidden shortcut message when the request fails for another reason', async () => {
       const fetchMock = jest.fn().mockResolvedValue(
         new Response(JSON.stringify({ message: 'Server error' }), {

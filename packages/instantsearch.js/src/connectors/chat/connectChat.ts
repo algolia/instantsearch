@@ -1149,19 +1149,21 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       // no display text coming, so it goes, leaving the error.
       const removeDeclinedPromptShortcut = (error: Error) => {
         if (error.message !== 'prompt_shortcut_unavailable') return;
-        setMessages((messages) => {
-          const last = messages[messages.length - 1];
-          const sentinel = (
-            last?.metadata as { promptShortcut?: { sentinel?: unknown } }
-          )?.promptShortcut?.sentinel;
-          const isHidden =
-            last?.role === 'user' &&
-            typeof sentinel === 'string' &&
-            last.parts.every(
-              (part) => part.type === 'text' && part.text.trim() === sentinel
-            );
-          return isHidden ? messages.slice(0, -1) : messages;
-        });
+        const messages = _chatInstance.messages;
+        const last = messages[messages.length - 1];
+        const sentinel = (
+          last?.metadata as { promptShortcut?: { sentinel?: unknown } }
+        )?.promptShortcut?.sentinel;
+        const isHidden =
+          last?.role === 'user' &&
+          typeof sentinel === 'string' &&
+          last.parts.every(
+            (part) => part.type === 'text' && part.text.trim() === sentinel
+          );
+        if (!isHidden) return;
+        setMessages(messages.slice(0, -1));
+        // Messages persist only in the `ready` status, and this runs in `error`.
+        chat._state['~persistMessages']();
       };
 
       // Agent Studio runs its tools server-side without flagging the calls
