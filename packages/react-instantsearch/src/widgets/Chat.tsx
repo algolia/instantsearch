@@ -176,6 +176,8 @@ type UserMessagesProps<TUiMessage extends UIMessage = UIMessage> = Omit<
   | 'contentRef'
   | 'onClose'
   | 'onReload'
+  | 'queuedMessages'
+  | 'onRemoveQueuedMessage'
   | 'messageComponent'
   | 'leadingComponent'
   | 'footerComponent'
@@ -401,6 +403,8 @@ function ChatInner<
     suggestions,
     sendChatMessageFeedback: onFeedback,
     feedbackState,
+    queuedMessages,
+    removeQueuedMessage,
     '~consumeInputFocus': consumeInputFocus,
     '~isOpenStatePersistenceEnabled': isOpenStatePersistenceEnabled,
   } = chatState as typeof chatState & {
@@ -531,6 +535,9 @@ function ChatInner<
         // top-level props still apply for keys the caller leaves unset. Spread
         // explicitly so the merge does not depend on key order in the literal.
         ...restMessagesProps,
+        // The chat owns its queue, so these come after the caller's props.
+        queuedMessages,
+        onRemoveQueuedMessage: removeQueuedMessage,
         assistantMessageProps: {
           leadingComponent: assistantMessageLeadingComponent,
           footerComponent: assistantMessageFooterComponent,

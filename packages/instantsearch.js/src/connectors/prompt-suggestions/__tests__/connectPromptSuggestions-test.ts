@@ -1653,7 +1653,7 @@ describe('connectPromptSuggestions', () => {
       expect(sendMessage).toHaveBeenCalled();
     });
 
-    it('sendToChat returns false when the chat is busy and nothing is sent', async () => {
+    it('sendToChat hands the prompt to a busy chat and returns true', async () => {
       const sendMessage = jest.fn();
       const setOpen = jest.fn();
       const search = createInstantSearch();
@@ -1676,11 +1676,10 @@ describe('connectPromptSuggestions', () => {
         })
       );
       const initCall = renderFn.mock.calls[0][0];
-      // The chat is mid-stream: openChat opens it but doesn't dispatch, so the
-      // handler must report that nothing was sent.
-      expect(initCall.sendToChat('hello')).toBe(false);
+      // The chat is mid-stream: it takes the prompt and queues it.
+      expect(initCall.sendToChat('hello')).toBe(true);
       expect(setOpen).toHaveBeenCalledWith(true);
-      expect(sendMessage).not.toHaveBeenCalled();
+      expect(sendMessage).toHaveBeenCalledTimes(1);
     });
 
     it('sendToChat returns false when no chat widget is in render state', async () => {

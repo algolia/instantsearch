@@ -174,15 +174,18 @@ describe('openChat', () => {
   });
 
   test.each(['submitted', 'streaming'] as const)(
-    'opens but does not send while the chat is %s',
+    'opens, hands the message to the chat, and returns true while the chat is %s',
     (status) => {
       const chat = createChatRenderState({ status });
 
       const sent = openChat(chat, { message: 'macbook' });
 
-      expect(sent).toBe(false);
+      expect(sent).toBe(true);
       expect(chat.setOpen).toHaveBeenCalledWith(true);
-      expect(chat.sendMessage).not.toHaveBeenCalled();
+      expect(chat.sendMessage).toHaveBeenCalledWith(
+        { text: 'macbook' },
+        undefined
+      );
     }
   );
 

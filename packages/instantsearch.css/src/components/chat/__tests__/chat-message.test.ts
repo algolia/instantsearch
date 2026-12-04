@@ -107,4 +107,98 @@ describe('Chat message styles', () => {
       getComputedStyle(message.querySelector('table.tool-table')!).display
     ).not.toBe('block');
   });
+
+  describe('queued message', () => {
+    const queuedRule = () =>
+      compileChatStylesheet('_chat-message.scss')
+        .split('}')
+        .find((rule) =>
+          rule.includes('.ais-ChatMessage--queued .ais-ChatMessage-message')
+        )!;
+
+    // The default theme's variables, light then dark.
+    const themes = (() => {
+      const variables = readFileSync(
+        resolve(CHAT_DIR, '../../shared/_variables.scss'),
+        'utf8'
+      );
+      const read = (name: string) =>
+        Array.from(
+          variables.matchAll(new RegExp(`--ais-${name}-rgb: ([\\d, ]+);`, 'g'))
+        ).map((match) => match[1].split(',').map(Number));
+      const muted = read('muted-color');
+      const background = read('background-color');
+
+      return [
+        { name: 'light', muted: muted[0], background: background[0] },
+        { name: 'dark', muted: muted[1], background: background[1] },
+      ];
+    })();
+
+    const luminance = (rgb: number[]) => {
+      const [r, g, b] = rgb.map((channel) => {
+        const value = channel / 255;
+        return value <= 0.04045
+          ? value / 12.92
+          : Math.pow((value + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a: number[], b: number[]) => {
+      const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+      return (high + 0.05) / (low + 0.05);
+    };
+
+    test.each(themes)(
+      'keeps the greyed text readable in the $name theme',
+      ({ muted, background }) => {
+        // The text takes the muted color at full strength. Fading the bubble
+        // would lower the contrast computed below.
+        expect(queuedRule()).toMatch(
+          /color: rgba\(var\(--ais-muted-color-rgb\), var\(--ais-muted-color-alpha\)\)/
+        );
+        expect(queuedRule()).not.toContain('opacity');
+
+        // The neutral bubble is the muted color at 10% over the background.
+        const bubble = background.map(
+          (channel, index) => channel + (muted[index] - channel) * 0.1
+        );
+
+        expect(contrast(muted, bubble)).toBeGreaterThanOrEqual(4.5);
+      }
+    );
+
+    test('hides the queued state text visually, not from screen readers', () => {
+      const style = document.createElement('style');
+      style.textContent = compileChatStylesheet('_chat-message.scss');
+      document.head.appendChild(style);
+
+      const message = document.createElement('article');
+      message.className = 'ais-ChatMessage ais-ChatMessage--queued';
+      message.innerHTML = '<div class="ais-ChatMessage-leading">Queued</div>';
+      document.body.appendChild(message);
+
+      const computed = getComputedStyle(message.firstElementChild!);
+      expect(computed.position).toBe('absolute');
+      expect(computed.width).toBe('1px');
+      expect(computed.height).toBe('1px');
+      expect(computed.overflow).toBe('hidden');
+      expect(computed.display).not.toBe('none');
+      expect(computed.visibility).not.toBe('hidden');
+    });
+
+    test('gives the remove button a target of at least 24 by 24 pixels', () => {
+      const style = document.createElement('style');
+      style.textContent = compileChatStylesheet('_chat-message.scss');
+      document.head.appendChild(style);
+
+      const button = document.createElement('button');
+      button.className = 'ais-ChatMessage-removeQueued';
+      document.body.appendChild(button);
+
+      const computed = getComputedStyle(button);
+      expect(computed.minWidth).toBe('24px');
+      expect(computed.minHeight).toBe('24px');
+    });
+  });
 });

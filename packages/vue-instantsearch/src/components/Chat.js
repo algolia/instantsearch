@@ -560,6 +560,9 @@ export default {
         // dedicated props still apply for keys the caller leaves unset.
         restMessagesProps,
         {
+          // The chat owns its queue, so these come after the caller's props.
+          queuedMessages: state.queuedMessages,
+          onRemoveQueuedMessage: state.removeQueuedMessage,
           assistantMessageProps: Object.assign(
             {
               leadingComponent: this.assistantMessageLeadingComponent,

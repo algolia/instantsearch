@@ -234,7 +234,10 @@ export function createChatPromptComponent({ createElement }: Renderer) {
 
     const hasValue =
       typeof value === 'string' ? value.trim() !== '' : Boolean(value);
-    const canStop = status === 'submitted' || status === 'streaming';
+    const isBusy = status === 'submitted' || status === 'streaming';
+    // While a reply runs, the button stops it only when nothing is typed. With
+    // typed text it sends, like Enter.
+    const canStop = isBusy && !hasValue;
     const buttonDisabled = (!hasValue && !canStop) || disabled;
 
     const submitIcon = canStop ? (
@@ -304,10 +307,8 @@ export function createChatPromptComponent({ createElement }: Renderer) {
                   return;
                 }
                 event.preventDefault();
-                if (canStop) {
-                  onStop?.();
-                  return;
-                }
+                // Enter never stops a reply: with an empty input it does
+                // nothing, also while a reply runs.
                 if (!hasValue) {
                   return;
                 }
