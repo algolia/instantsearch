@@ -1,6 +1,6 @@
 {
   "name": "algoliasearch-helper",
-  "version": "4.0.0-beta.0",
+  "version": "4.0.0-beta.1",
   "description": "Helper for implementing advanced search features with algolia",
   "main": "index.js",
   "types": "index.d.ts",

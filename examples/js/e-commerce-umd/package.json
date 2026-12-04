@@ -1,6 +1,6 @@
 {
   "name": "example-instantsearch-ecommerce-umd",
-  "version": "2.0.0-beta.0",
+  "version": "2.0.0-beta.1",
   "private": true,
   "scripts": {
     "dev": "vite",
@@ -11,8 +11,8 @@
   },
   "dependencies": {
     "algoliasearch": "5.1.1",
-    "instantsearch.css": "9.0.0-beta.0",
-    "instantsearch.js": "5.0.0-beta.0"
+    "instantsearch.css": "9.0.0-beta.1",
+    "instantsearch.js": "5.0.0-beta.1"
   },
   "devDependencies": {
     "vite": "5.0.7",
