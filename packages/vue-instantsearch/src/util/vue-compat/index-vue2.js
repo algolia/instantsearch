@@ -131,6 +131,12 @@ export function augmentReactCreateElement(createElement) {
         // React renders `aria-expanded={false}` as "false"; Vue 2 drops falsy
         // boolean attrs, so stringify to preserve the accessibility contract.
         data.attrs[name] = String(value);
+      } else if (typeof value === 'boolean' && typeof tag === 'string') {
+        // Vue 2 only recognizes lowercase boolean attributes, so React's
+        // `noValidate` / `autoFocus` would render as `novalidate="true"`.
+        // Only native elements: a component's camelCase prop (e.g. the
+        // Carousel's `showNavigation`) must keep its name to match.
+        data.attrs[name.toLowerCase()] = value;
       } else {
         data.attrs[name] = value;
       }
