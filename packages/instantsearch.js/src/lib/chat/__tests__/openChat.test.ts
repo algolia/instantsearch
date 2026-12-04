@@ -289,15 +289,23 @@ describe('openChat', () => {
     });
 
     test.each(['submitted', 'streaming'] as const)(
-      'opens but does not send while the chat is %s',
+      'opens, hands the shortcut to the chat, and returns true while the chat is %s',
       (status) => {
         const chat = createChatRenderState({ status });
 
         const sent = openChat(chat, { shortcut: { id: 'size_guide' } });
 
-        expect(sent).toBe(false);
+        expect(sent).toBe(true);
         expect(chat.setOpen).toHaveBeenCalledWith(true);
-        expect(chat.sendMessage).not.toHaveBeenCalled();
+        expect(chat.sendMessage).toHaveBeenCalledWith(
+          {
+            text: '__SHORTCUT_size_guide__',
+            metadata: {
+              promptShortcut: { sentinel: '__SHORTCUT_size_guide__' },
+            },
+          },
+          undefined
+        );
       }
     );
 
