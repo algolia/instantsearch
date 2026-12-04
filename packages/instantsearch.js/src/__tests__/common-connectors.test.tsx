@@ -23,6 +23,7 @@ import {
   connectChat,
   connectFilterSuggestions,
   connectCompare,
+  connectTask,
 } from '../connectors';
 import instantsearch from '../index.es';
 import { noop } from '../lib/utils';
@@ -806,6 +807,47 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
       })
       .start();
   },
+  createTaskConnectorTests({ instantSearchOptions, widgetParams }) {
+    const { submitInput = {}, ...connectorParams } = widgetParams;
+    const container = document.body.appendChild(document.createElement('div'));
+
+    const customTask = connectTask((renderOptions) => {
+      const { output, isLoading, error, submit, abort } = renderOptions;
+      container.innerHTML = `
+        <output data-testid="Task-output">${
+          output === undefined ? '' : JSON.stringify(output)
+        }</output>
+        <span data-testid="Task-isLoading">${isLoading}</span>
+        <span data-testid="Task-error">${
+          error
+            ? JSON.stringify({
+                name: error.name,
+                message: error.message,
+                status: 'status' in error ? error.status : undefined,
+                body: 'body' in error ? error.body : undefined,
+              })
+            : ''
+        }</span>
+        <button data-testid="Task-submit">submit</button>
+        <button data-testid="Task-abort">abort</button>
+      `;
+
+      container
+        .querySelector('[data-testid="Task-submit"]')!
+        .addEventListener('click', () => {
+          submit(submitInput);
+        });
+      container
+        .querySelector('[data-testid="Task-abort"]')!
+        .addEventListener('click', () => {
+          abort();
+        });
+    });
+
+    instantsearch(instantSearchOptions)
+      .addWidgets([customTask(connectorParams)])
+      .start();
+  },
 };
 
 function addWidgetToggleUi(search: InstantSearch, widget: Widget) {
@@ -841,6 +883,7 @@ const testOptions: TestOptionsMap<TestSuites> = {
   createChatConnectorTests: undefined,
   createFilterSuggestionsConnectorTests: undefined,
   createCompareConnectorTests: undefined,
+  createTaskConnectorTests: undefined,
 };
 
 describe('Common connector tests (InstantSearch.js)', () => {
