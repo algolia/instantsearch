@@ -123,6 +123,10 @@ export type ChatMessagesTranslations = {
    * the text shown for the message, so the label can name it.
    */
   removeQueuedMessageLabel?: string | ((context: { text: string }) => string);
+  /**
+   * Error text shown when the agent declines a prompt shortcut
+   */
+  promptShortcutUnavailableText?: string;
 };
 
 export type ChatMessagesClassNames = {
@@ -986,6 +990,8 @@ export function createChatMessagesComponent({
       queuedPromptShortcutText: 'Message queued',
       queuedMessageStatusText: 'Queued',
       removeQueuedMessageLabel: ({ text }) => `Remove queued message: ${text}`,
+      promptShortcutUnavailableText:
+        'Sorry, this action is not available right now.',
       ...userTranslations,
     };
 
@@ -1220,7 +1226,12 @@ export function createChatMessagesComponent({
                         errorMessage: ({ errorMessage: rawMessage }) =>
                           rawMessage ?? '',
                       }
-                    : undefined
+                    : error?.message === 'prompt_shortcut_unavailable'
+                      ? {
+                          errorMessage:
+                            translations.promptShortcutUnavailableText,
+                        }
+                      : undefined
                 }
                 context={context}
               />

@@ -802,6 +802,8 @@ const createRenderer = <THit extends RecordWithObjectID = RecordWithObjectID>({
         queuedMessageStatusText: templates.messages?.queuedMessageStatusText,
         removeQueuedMessageLabel:
           templates.messages?.removeQueuedMessageLabelText,
+        promptShortcutUnavailableText:
+          templates.messages?.promptShortcutUnavailableText,
       });
 
     assistantMessageTemplateRef.current = prepareTemplateProps({
@@ -1127,6 +1129,10 @@ export type ChatTemplates<THit extends NonNullable<object> = BaseHit> =
       removeQueuedMessageLabelText?:
         | string
         | ((context: { text: string }) => string);
+      /**
+       * Error text shown when the agent declines a prompt shortcut
+       */
+      promptShortcutUnavailableText?: string;
     }>;
 
     /**
