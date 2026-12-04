@@ -41,6 +41,7 @@ export * from './RangeInput';
 export * from './RatingMenu';
 export * from './RefinementList';
 export * from './RelatedProducts';
+export * from './SearchBox';
 export * from './Selector';
 export type { ShowMoreButtonTranslations } from './ShowMoreButton';
 export * from './SortBy';
