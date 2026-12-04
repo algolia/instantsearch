@@ -1,13 +1,20 @@
 <script>
 import { connectRefinementList } from 'instantsearch-core';
-import { createRefinementListComponent } from 'instantsearch-ui-components';
+import {
+  createRefinementListComponent,
+  createSearchBoxComponent,
+} from 'instantsearch-ui-components';
 
 import { createPanelConsumerMixin } from '../mixins/panel';
 import { createSuitMixin } from '../mixins/suit';
 import { createWidgetMixin } from '../mixins/widget';
-import { Fragment, getScopedSlot, renderReactCompat } from '../util/vue-compat';
-
-import SearchInput from './SearchInput.vue';
+import { getSearchBoxClassNames } from '../util/searchBoxClassNames';
+import {
+  Fragment,
+  getScopedSlot,
+  renderReactCompat,
+  renderScopedSlot,
+} from '../util/vue-compat';
 
 const noop = () => {};
 
@@ -77,6 +84,9 @@ export default {
       default: undefined,
     },
   },
+  created() {
+    this.searchInputRef = { current: null };
+  },
   data() {
     return {
       searchForFacetValuesQuery: '',
@@ -129,8 +139,24 @@ export default {
       return null;
     }
 
-    const defaultSlot = getScopedSlot(this, 'default');
-    if (defaultSlot) {
+    // An empty slot renders the default content, like `<slot>` does.
+    const defaultSlotContent = renderScopedSlot(
+      getScopedSlot(this, 'default'),
+      {
+        items: this.items,
+        refine: this.refine,
+        searchForItems: this.state.searchForItems,
+        searchForItemsQuery: this.searchForFacetValuesQuery,
+        toggleShowMore: this.toggleShowMore,
+        canToggleShowMore: this.state.canToggleShowMore,
+        isShowingMore: this.state.isShowingMore,
+        createURL: this.state.createURL,
+        isFromSearch: this.state.isFromSearch,
+        canRefine: this.state.canRefine,
+        sendEvent: this.state.sendEvent,
+      }
+    );
+    if (defaultSlotContent !== undefined) {
       return h(
         'div',
         {
@@ -139,32 +165,30 @@ export default {
             this.items.length === 0 && this.suit('', 'noRefinement'),
           ],
         },
-        [
-          defaultSlot({
-            items: this.items,
-            refine: this.refine,
-            searchForItems: this.state.searchForItems,
-            searchForItemsQuery: this.searchForFacetValuesQuery,
-            toggleShowMore: this.toggleShowMore,
-            canToggleShowMore: this.state.canToggleShowMore,
-            isShowingMore: this.state.isShowingMore,
-            createURL: this.state.createURL,
-            isFromSearch: this.state.isFromSearch,
-            canRefine: this.state.canRefine,
-            sendEvent: this.state.sendEvent,
-          }),
-        ]
+        [defaultSlotContent]
       );
     }
 
     const itemSlot = getScopedSlot(this, 'item');
-    const noResultsSlot = getScopedSlot(this, 'noResults');
-    const showMoreLabelSlot = getScopedSlot(this, 'showMoreLabel');
+    const noResults = renderScopedSlot(getScopedSlot(this, 'noResults'), {
+      query: this.searchForFacetValues,
+    });
+    const showMoreLabel = renderScopedSlot(
+      getScopedSlot(this, 'showMoreLabel'),
+      { isShowingMore: this.state.isShowingMore }
+    );
 
     const RefinementList = createRefinementListComponent({
       createElement: h,
       Fragment,
     });
+    const SearchBox = createSearchBoxComponent({
+      createElement: h,
+      Fragment,
+    });
+    const onSearchInput = (event) => {
+      this.searchForFacetValues = event.target.value;
+    };
 
     return h(RefinementList, {
       items: this.items,
@@ -172,46 +196,42 @@ export default {
       isFromSearch: this.state.isFromSearch,
       searchBoxComponent: this.searchable
         ? () =>
-            h(
-              'div',
-              { className: 'ais-SearchBox' },
-              h(SearchInput, {
-                modelValue: this.searchForFacetValues,
-                onInput: (value) => {
-                  this.searchForFacetValues = value;
-                },
-                showLoadingIndicator: true,
-                placeholder: this.searchablePlaceholder,
-                submitTitle: 'Submit the search query',
-                resetTitle: 'Clear the search query',
-                inputAriaLabel: 'Search for filters',
-                classNames: this.classNames,
-              })
-            )
+            h(SearchBox, {
+              value: this.searchForFacetValues,
+              placeholder: this.searchablePlaceholder,
+              inputRef: this.searchInputRef,
+              inputProps: {
+                onInput: onSearchInput,
+                onCompositionEnd: onSearchInput,
+              },
+              onReset: () => {
+                this.searchForFacetValues = '';
+              },
+              classNames: getSearchBoxClassNames(this.classNames),
+              translations: { inputAriaLabel: 'Search for filters' },
+            })
         : undefined,
       showNoResults: Boolean(
         this.searchable && this.state.isFromSearch && this.items.length === 0
       ),
-      noResultsComponent:
-        noResultsSlot &&
-        (() => noResultsSlot({ query: this.searchForFacetValues })),
+      noResultsComponent: noResults && (() => noResults),
       itemComponent:
         itemSlot &&
-        (({ item, className }) =>
-          h(
-            'li',
-            { className, key: item.value },
-            itemSlot({
-              item,
-              refine: this.refine,
-              createURL: this.state.createURL,
-            })
-          )),
+        (({ item, className, children }) => {
+          const content = renderScopedSlot(itemSlot, {
+            item,
+            refine: this.refine,
+            createURL: this.state.createURL,
+          });
+          return h('li', { className, key: item.value }, [
+            content === undefined ? children : content,
+          ]);
+        }),
       showMore: this.showMore,
       canToggleShowMore: this.state.canToggleShowMore,
       isShowingMore: this.state.isShowingMore,
       onToggleShowMore: this.toggleShowMore,
-      showMoreTextComponent: showMoreLabelSlot,
+      showMoreTextComponent: showMoreLabel && (() => showMoreLabel),
       translations: { showMoreButtonLabel: this.showMoreButtonLabel },
       classNames: this.classNames && {
         root: this.classNames['ais-RefinementList'],
