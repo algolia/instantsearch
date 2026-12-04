@@ -104,6 +104,23 @@ test('keep local query when out of sync and input is focused', async () => {
   expect(state.refine).toHaveBeenLastCalledWith('hello');
 });
 
+test('clears a controlled `value` while the input is focused', async () => {
+  const state = { ...defaultState, refine: jest.fn() };
+  __setState(state);
+
+  const wrapper = mount(SearchBox, {
+    attachTo: document.body,
+    propsData: { value: 'hello' },
+  });
+  const input = wrapper.find('.ais-SearchBox-input');
+  input.element.focus();
+
+  await wrapper.setProps({ value: '' });
+
+  expect(input.element.value).toBe('');
+  expect(wrapper.find('.ais-SearchBox-reset')).vueToBeHidden();
+});
+
 test('overriding slots', () => {
   __setState(defaultState);
   __overrideInstantSearchInstance({ status: 'stalled' });
@@ -141,7 +158,6 @@ test('overriding slots', () => {
     .toMatchInlineSnapshot(`
     <button aria-label="Submit the search query"
             class="ais-SearchBox-submit"
-            hidden="hidden"
             title="Submit the search query"
             type="submit"
     >
@@ -171,4 +187,39 @@ test('overriding slots', () => {
       </span>
     </span>
   `);
+});
+
+test('renders the default icons for empty icon slots', () => {
+  __setState(defaultState);
+  __overrideInstantSearchInstance({ status: 'stalled' });
+  const wrapper = mount({
+    components: { SearchBox },
+    template: `
+      <SearchBox>
+        <template v-slot:submit-icon></template>
+        <template v-slot:reset-icon><span v-if="false" /></template>
+        <template v-slot:loading-indicator></template>
+      </SearchBox>
+    `,
+  });
+
+  expect(wrapper.find('.ais-SearchBox-submit svg').exists()).toBe(true);
+  expect(wrapper.find('.ais-SearchBox-reset svg').exists()).toBe(true);
+  expect(wrapper.find('.ais-SearchBox-loadingIndicator svg').exists()).toBe(
+    true
+  );
+});
+
+test('renders the default markup for an empty default slot', () => {
+  __setState(defaultState);
+  const wrapper = mount({
+    components: { SearchBox },
+    template: `
+      <SearchBox>
+        <template v-slot></template>
+      </SearchBox>
+    `,
+  });
+
+  expect(wrapper.find('.ais-SearchBox-input').exists()).toBe(true);
 });
