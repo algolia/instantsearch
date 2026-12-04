@@ -1,51 +1,53 @@
 /** @jsx h */
 
-import { cx } from 'instantsearch-ui-components';
-import { h, render } from 'preact';
+import { connectSearchBox } from 'instantsearch-core';
+import { isChatBusy, openChat } from 'instantsearch-core/internal';
+import { createDocumentationMessageGenerator } from 'instantsearch-core/internal';
+import { suitComponent as component } from 'instantsearch-core/internal';
+import { createSearchBoxComponent, cx } from 'instantsearch-ui-components';
+import { createRef, Fragment, h, render } from 'preact';
 
-import SearchBox from '../../components/SearchBox/SearchBox';
-import connectSearchBox from '../../connectors/search-box/connectSearchBox';
-import { isChatBusy, openChat } from '../../lib/chat';
-import { component } from '../../lib/suit';
-import {
-  getContainerNode,
-  createDocumentationMessageGenerator,
-} from '../../lib/utils';
+import TemplateComponent from '../../components/Template/Template';
+import { renderTemplate } from '../../lib/templating';
+import { getContainerNode } from '../../lib/utils';
 
-import defaultTemplates from './defaultTemplates';
-
-import type {
-  SearchBoxComponentCSSClasses,
-  SearchBoxComponentTemplates,
-} from '../../components/SearchBox/SearchBox';
-import type { ChatRenderState } from '../../connectors/chat/connectChat';
+import type { ComponentCSSClasses, Template, Templates } from '../../types';
 import type {
   SearchBoxConnectorParams,
   SearchBoxRenderState,
   SearchBoxWidgetDescription,
-} from '../../connectors/search-box/connectSearchBox';
-import type { WidgetFactory, Template, RendererOptions } from '../../types';
+} from 'instantsearch-core';
+import type { WidgetFactory, RendererOptions } from 'instantsearch-core';
+import type { ChatRenderState } from 'instantsearch-core';
+import type { SearchBoxProps as SearchBoxUiComponentProps } from 'instantsearch-ui-components';
 
 const withUsage = createDocumentationMessageGenerator({ name: 'search-box' });
 const suit = component('SearchBox');
 const aiModeSuit = component('AiModeButton');
 
+const SearchBoxUiComponent = createSearchBoxComponent({
+  createElement: h,
+  Fragment,
+});
+
+export type SearchBoxComponentCSSClasses =
+  ComponentCSSClasses<SearchBoxCSSClasses>;
+
 export type SearchBoxTemplates = Partial<{
   /**
-   * Template used for displaying the submit button. Can accept a function or a Hogan string.
+   * Template used for displaying the submit button.
    */
   submit: Template<{ cssClasses: SearchBoxComponentCSSClasses }>;
   /**
-   * Template used for displaying the reset button. Can accept a function or a Hogan string.
+   * Template used for displaying the reset button.
    */
   reset: Template<{ cssClasses: SearchBoxComponentCSSClasses }>;
   /**
-   * Template used for displaying the loading indicator. Can accept a function or a Hogan string.
+   * Template used for displaying the loading indicator.
    */
   loadingIndicator: Template<{ cssClasses: SearchBoxComponentCSSClasses }>;
   /**
    * Template used for displaying the AI mode button content (icon and label).
-   * Can accept a function or a Hogan string.
    */
   aiMode: Template<{ cssClasses: SearchBoxComponentCSSClasses }>;
 }>;
@@ -171,42 +173,171 @@ export type SearchBoxWidgetParams = {
   aiMode?: boolean;
 };
 
-const renderer =
-  ({
-    containerNode,
-    cssClasses,
-    placeholder,
-    templates,
-    autofocus,
-    searchAsYouType,
-    ignoreCompositionEvents,
-    showReset,
-    showSubmit,
-    showLoadingIndicator,
-    submitTitle,
-    resetTitle,
-    aiMode,
+type SearchBoxIconTemplates = Pick<
+  SearchBoxTemplates,
+  'submit' | 'reset' | 'loadingIndicator'
+>;
+
+/**
+ * Returns whether a template renders `null`, which removes its element (like
+ * the `Template` component does when its content is `null`).
+ */
+function rendersNull(
+  templates: SearchBoxTemplates,
+  templateKey: keyof SearchBoxTemplates,
+  cssClasses: Partial<SearchBoxComponentCSSClasses>
+) {
+  return (
+    templates[templateKey] !== undefined &&
+    renderTemplate({
+      templates: templates as Templates,
+      templateKey,
+      data: { cssClasses },
+    }) === null
+  );
+}
+
+/**
+ * Maps the search box templates onto the shared component's props. A missing
+ * template keeps the shared default icon, and a template rendering `null`
+ * hides its element.
+ */
+export function getSearchBoxTemplateProps(
+  templates: SearchBoxIconTemplates,
+  cssClasses: Partial<SearchBoxComponentCSSClasses>,
+  {
+    showSubmit = true,
+    showReset = true,
+    showLoadingIndicator = true,
   }: {
-    containerNode: HTMLElement;
-    cssClasses: SearchBoxComponentCSSClasses;
-    placeholder: string;
-    templates: SearchBoxComponentTemplates;
-    autofocus: boolean;
-    searchAsYouType: boolean;
-    ignoreCompositionEvents: boolean;
-    showReset: boolean;
-    showSubmit: boolean;
-    showLoadingIndicator: boolean;
-    submitTitle: string;
-    resetTitle: string;
-    aiMode?: boolean;
-  }) =>
-  ({
-    refine,
-    query,
-    isSearchStalled,
-    instantSearchInstance,
-  }: SearchBoxRenderState & RendererOptions<SearchBoxConnectorParams>) => {
+    showSubmit?: boolean;
+    showReset?: boolean;
+    showLoadingIndicator?: boolean;
+  } = {}
+) {
+  function createIconComponent(templateKey: keyof SearchBoxTemplates) {
+    // An empty string is a template too: it renders an empty element
+    if ((templates as SearchBoxTemplates)[templateKey] === undefined) {
+      return undefined;
+    }
+
+    return function IconTemplate() {
+      return (
+        <TemplateComponent
+          templateKey={templateKey}
+          rootTagName="fragment"
+          templates={templates}
+          data={{ cssClasses }}
+        />
+      );
+    };
+  }
+
+  return {
+    submitIconComponent: createIconComponent('submit'),
+    resetIconComponent: createIconComponent('reset'),
+    loadingIconComponent: createIconComponent('loadingIndicator'),
+    showSubmit: showSubmit && !rendersNull(templates, 'submit', cssClasses),
+    showReset: showReset && !rendersNull(templates, 'reset', cssClasses),
+    showLoadingIndicator:
+      showLoadingIndicator &&
+      !rendersNull(templates, 'loadingIndicator', cssClasses),
+  };
+}
+
+const renderer = ({
+  containerNode,
+  cssClasses,
+  userCssClasses,
+  placeholder,
+  templates,
+  autofocus,
+  searchAsYouType,
+  ignoreCompositionEvents,
+  showReset,
+  showSubmit,
+  showLoadingIndicator,
+  submitTitle,
+  resetTitle,
+  aiMode,
+}: {
+  containerNode: HTMLElement;
+  cssClasses: SearchBoxComponentCSSClasses;
+  userCssClasses: SearchBoxCSSClasses;
+  placeholder: string;
+  templates: SearchBoxTemplates;
+  autofocus: boolean;
+  searchAsYouType: boolean;
+  ignoreCompositionEvents: boolean;
+  showReset: boolean;
+  showSubmit: boolean;
+  showLoadingIndicator: boolean;
+  submitTitle: string;
+  resetTitle: string;
+  aiMode?: boolean;
+}) => {
+  const inputRef = createRef<HTMLInputElement>();
+  // The value typed in the input. It's synced with the connector's query on
+  // render, except while the input is focused so that a render doesn't
+  // replace what the user is typing.
+  // @see https://github.com/algolia/instantsearch/issues/4141
+  let inputValue: string | undefined = undefined;
+  let isFocused = false;
+  let renderOptions: SearchBoxRenderState &
+    RendererOptions<SearchBoxConnectorParams>;
+
+  const templateProps = getSearchBoxTemplateProps(templates, cssClasses, {
+    showSubmit,
+    showReset,
+    showLoadingIndicator,
+  });
+  const hasAiModeButton =
+    aiMode && !rendersNull(templates, 'aiMode', cssClasses);
+  const aiModeComponent =
+    templates.aiMode !== undefined
+      ? function AiModeTemplate() {
+          return (
+            <TemplateComponent
+              templateKey="aiMode"
+              rootTagName="fragment"
+              templates={templates}
+              data={{ cssClasses }}
+            />
+          );
+        }
+      : undefined;
+
+  const onInput = (event: Event) => {
+    if (ignoreCompositionEvents && (event as KeyboardEvent).isComposing) {
+      return;
+    }
+
+    inputValue = (event.target as HTMLInputElement).value;
+
+    if (searchAsYouType) {
+      renderOptions.refine(inputValue);
+    }
+
+    renderSearchBox();
+  };
+
+  const inputProps = {
+    onInput,
+    // Preact only binds lowercase composition events.
+    // @see https://github.com/preactjs/preact/issues/1978
+    oncompositionend: onInput,
+    onFocus: () => {
+      isFocused = true;
+    },
+    onBlur: () => {
+      isFocused = false;
+    },
+  } as unknown as SearchBoxUiComponentProps['inputProps'];
+
+  function renderSearchBox() {
+    const { refine, instantSearchInstance } = renderOptions;
+    const value = inputValue || '';
+
     const getChatRenderState = () => {
       const indexId = instantSearchInstance.mainIndex.getIndexId();
       return instantSearchInstance.renderState[indexId]?.chat as
@@ -214,45 +345,66 @@ const renderer =
         | undefined;
     };
 
-    const onAiModeClick = aiMode
-      ? (currentQuery: string) => {
-          if (
-            openChat(getChatRenderState(), {
-              message: currentQuery,
-              referer: 'ai-mode',
-            })
-          ) {
-            refine('');
-          }
-        }
-      : undefined;
-
-    const aiModeButtonDisabled = aiMode
-      ? isChatBusy(getChatRenderState())
-      : undefined;
-
     render(
-      <SearchBox
-        query={query}
+      <SearchBoxUiComponent
+        value={value}
         placeholder={placeholder}
-        autofocus={autofocus}
-        refine={refine}
-        searchAsYouType={searchAsYouType}
-        ignoreCompositionEvents={ignoreCompositionEvents}
-        templates={templates}
-        showSubmit={showSubmit}
-        showReset={showReset}
-        showLoadingIndicator={showLoadingIndicator}
-        submitTitle={submitTitle}
-        resetTitle={resetTitle}
-        isSearchStalled={isSearchStalled}
-        cssClasses={cssClasses}
-        onAiModeClick={onAiModeClick}
-        aiModeButtonDisabled={aiModeButtonDisabled}
+        autoFocus={autofocus}
+        isSearchStalled={instantSearchInstance.status === 'stalled'}
+        inputRef={inputRef}
+        inputProps={inputProps}
+        onSubmit={() => {
+          if (!searchAsYouType) {
+            refine(value);
+          }
+        }}
+        onReset={() => {
+          inputValue = '';
+          refine('');
+          renderSearchBox();
+        }}
+        onAiModeClick={
+          hasAiModeButton
+            ? () => {
+                if (
+                  openChat(getChatRenderState(), {
+                    message: value,
+                    referer: 'ai-mode',
+                  })
+                ) {
+                  inputValue = '';
+                  refine('');
+                }
+              }
+            : undefined
+        }
+        aiModeButtonDisabled={
+          hasAiModeButton ? isChatBusy(getChatRenderState()) : undefined
+        }
+        {...templateProps}
+        aiModeComponent={aiModeComponent}
+        classNames={userCssClasses}
+        translations={{
+          submitButtonTitle: submitTitle,
+          resetButtonTitle: resetTitle,
+        }}
       />,
       containerNode
     );
+  }
+
+  return (
+    options: SearchBoxRenderState & RendererOptions<SearchBoxConnectorParams>
+  ) => {
+    renderOptions = options;
+
+    if (inputValue === undefined || !isFocused) {
+      inputValue = options.query;
+    }
+
+    renderSearchBox();
   };
+};
 
 /**
  * The searchbox widget is used to let the user set a text based query.
@@ -323,16 +475,12 @@ const searchBox: SearchBoxWidget = function searchBox(widgetParams) {
       userCssClasses.aiModeLabel
     ),
   };
-  const templates = {
-    ...defaultTemplates,
-    ...userTemplates,
-  };
-
   const specializedRenderer = renderer({
     containerNode,
     cssClasses,
+    userCssClasses,
     placeholder,
-    templates,
+    templates: userTemplates,
     autofocus,
     searchAsYouType,
     ignoreCompositionEvents,

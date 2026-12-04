@@ -5,12 +5,12 @@
 import { createSearchClient } from '@instantsearch/mocks';
 import { wait } from '@instantsearch/testutils/wait';
 import { fireEvent, screen } from '@testing-library/dom';
+import { createInsightsMiddleware } from 'instantsearch-core';
+import { Chat } from 'instantsearch-core/internal';
+import { openChat } from 'instantsearch-core/internal';
+import { warning } from 'instantsearch-core/internal';
 
-import instantsearch from '../../../index.es';
-import { Chat } from '../../../lib/chat';
-import { openChat } from '../../../lib/chat/openChat';
-import { warning } from '../../../lib/utils';
-import { createInsightsMiddleware } from '../../../middlewares';
+import { instantsearch } from '../../../index.es';
 import { chatInlineLayout } from '../../../templates';
 import chatTrigger from '../../chat-trigger/chat-trigger';
 import chat from '../chat';
@@ -352,7 +352,7 @@ describe('chat', () => {
           container,
           agentId: 'test-agent-id',
           disableTriggerValidation: true,
-          templates: { item: (hit) => `<div>${hit.name}</div>` },
+          templates: { item: (hit, { html }) => html`<div>${hit.name}</div>` },
           messages: [
             {
               id: 'assistant-message-id',
@@ -398,7 +398,7 @@ describe('chat', () => {
           container,
           agentId: 'test-agent-id',
           disableTriggerValidation: true,
-          templates: { item: (hit) => `<div>${hit.name}</div>` },
+          templates: { item: (hit, { html }) => html`<div>${hit.name}</div>` },
           messages: [
             {
               id: 'assistant-message-id',
@@ -468,7 +468,7 @@ describe('chat', () => {
           container,
           agentId: 'test-agent-id',
           disableTriggerValidation: true,
-          templates: { item: (hit) => `<div>${hit.name}</div>` },
+          templates: { item: (hit, { html }) => html`<div>${hit.name}</div>` },
           messages: [
             {
               id: 'assistant-message-id',
@@ -931,7 +931,7 @@ describe('chat', () => {
           container,
           agentId: 'test-agent-id',
           templates: {
-            item: (hit) => `<div>${hit.name}</div>`,
+            item: (hit, { html }) => html`<div>${hit.name}</div>`,
             layout: chatInlineLayout(),
           },
         }),

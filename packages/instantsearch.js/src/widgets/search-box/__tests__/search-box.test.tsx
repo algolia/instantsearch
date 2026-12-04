@@ -6,7 +6,7 @@ import { createSearchClient } from '@instantsearch/mocks';
 import { wait } from '@instantsearch/testutils/wait';
 import { h } from 'preact';
 
-import instantsearch from '../../../index.es';
+import { instantsearch } from '../../../index.es';
 import searchBox from '../search-box';
 
 beforeEach(() => {
@@ -117,14 +117,7 @@ describe('searchBox', () => {
 
       search.addWidgets([searchBox({ container })]);
 
-      // @MAJOR Once Hogan.js and string-based templates are removed,
-      // `search.start()` can be moved to the test body and the following
-      // assertion can go away.
-      expect(async () => {
-        search.start();
-
-        await wait(0);
-      }).not.toWarnDev();
+      search.start();
 
       await wait(0);
 
@@ -414,6 +407,111 @@ describe('searchBox', () => {
           </div>
         </div>
       `);
+    });
+
+    test('hides the elements whose template renders `null`', async () => {
+      const container = document.createElement('div');
+      const searchClient = createSearchClient();
+
+      const search = instantsearch({ indexName: 'indexName', searchClient });
+
+      search.addWidgets([
+        searchBox({
+          container,
+          aiMode: true,
+          templates: {
+            submit: () => null,
+            reset: () => null,
+            loadingIndicator: () => null,
+            aiMode: () => null,
+          },
+        }),
+      ]);
+
+      search.start();
+      search.setUiState({ indexName: { query: 'query' } });
+
+      await wait(0);
+
+      expect(
+        container.querySelector<HTMLElement>('.ais-SearchBox-submit')!.hidden
+      ).toBe(true);
+      expect(
+        container.querySelector<HTMLElement>('.ais-SearchBox-reset')!.hidden
+      ).toBe(true);
+      expect(
+        container.querySelector('.ais-SearchBox-loadingIndicator')
+      ).toBeNull();
+      expect(container.querySelector('.ais-AiModeButton')).toBeNull();
+    });
+
+    test('keeps the elements whose template renders an empty string', async () => {
+      const container = document.createElement('div');
+      const searchClient = createSearchClient();
+
+      const search = instantsearch({ indexName: 'indexName', searchClient });
+
+      search.addWidgets([
+        searchBox({
+          container,
+          templates: { submit: () => '', loadingIndicator: () => '' },
+        }),
+      ]);
+
+      search.start();
+
+      await wait(0);
+
+      const submit = container.querySelector<HTMLElement>(
+        '.ais-SearchBox-submit'
+      )!;
+      expect(submit.hidden).toBe(false);
+      expect(submit).toBeEmptyDOMElement();
+      expect(
+        container.querySelector('.ais-SearchBox-loadingIndicator')
+      ).toBeEmptyDOMElement();
+    });
+
+    test('renders empty elements for literal empty-string templates', async () => {
+      const container = document.createElement('div');
+      const searchClient = createSearchClient();
+
+      const search = instantsearch({ indexName: 'indexName', searchClient });
+
+      search.addWidgets([
+        searchBox({
+          container,
+          aiMode: true,
+          templates: {
+            submit: '',
+            reset: '',
+            loadingIndicator: '',
+            aiMode: '',
+          },
+        }),
+      ]);
+
+      search.start();
+      search.setUiState({ indexName: { query: 'query' } });
+
+      await wait(0);
+
+      const submit = container.querySelector<HTMLElement>(
+        '.ais-SearchBox-submit'
+      )!;
+      const reset = container.querySelector<HTMLElement>(
+        '.ais-SearchBox-reset'
+      )!;
+      expect(submit.hidden).toBe(false);
+      expect(submit).toBeEmptyDOMElement();
+      expect(reset.hidden).toBe(false);
+      expect(reset).toBeEmptyDOMElement();
+      expect(
+        container.querySelector('.ais-SearchBox-loadingIndicator')
+      ).toBeEmptyDOMElement();
+      expect(
+        container.querySelector('.ais-AiModeButton')
+      ).toBeEmptyDOMElement();
     });
   });
 });
