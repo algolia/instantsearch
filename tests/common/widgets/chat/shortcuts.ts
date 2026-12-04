@@ -107,5 +107,92 @@ export function createShortcutsTests(
         document.querySelector('.ais-ChatMessageError')
       ).not.toBeInTheDocument();
     });
+
+    test('removes a shortcut the agent declines and shows why', async () => {
+      const searchClient = createSearchClient();
+      const fetchMock = jest
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({ message: 'prompt_shortcut_unavailable' }),
+            { status: 422 }
+          )
+        )
+        .mockResolvedValueOnce(
+          chunksToResponse([
+            { type: 'start', messageId: 'assistant-1' },
+            { type: 'text-start', id: 'text-1' },
+            { type: 'text-delta', id: 'text-1', delta: REPLY },
+            { type: 'text-end', id: 'text-1' },
+            { type: 'finish' },
+          ] as UIMessageChunk[])
+        );
+      const transport = { api: '/api', fetch: fetchMock };
+      let openChat: OpenChatFromTrigger = () => false;
+      const captureOpenChat = (current: OpenChatFromTrigger) => {
+        openChat = current;
+      };
+      const widgetParams = { transport, persistence: false, captureOpenChat };
+
+      await setup({
+        instantSearchOptions: { indexName: 'indexName', searchClient },
+        widgetParams: {
+          javascript: widgetParams,
+          react: widgetParams,
+          vue: widgetParams,
+        },
+      });
+
+      await act(async () => {
+        await wait(0);
+      });
+
+      // The JS and React widgets throw a chat error in development instead of
+      // rendering it.
+      const originalDev = (globalThis as { __DEV__?: boolean }).__DEV__;
+      (globalThis as { __DEV__?: boolean }).__DEV__ = false;
+      try {
+        await act(async () => {
+          openChat({ shortcut: { id: 'size_guide' } });
+          await wait(0);
+        });
+
+        await waitFor(() => {
+          expect(
+            document.querySelector('.ais-ChatMessageError')
+          ).toHaveTextContent('Sorry, this action is not available right now.');
+        });
+
+        expect(
+          document.querySelector('.ais-ChatMessages')!.textContent
+        ).not.toContain('__SHORTCUT_');
+
+        await act(async () => {
+          openChat({ message: 'Any rain jackets?' });
+          await wait(0);
+        });
+
+        await waitFor(() => {
+          expect(document.querySelector('.ais-ChatMessages')).toHaveTextContent(
+            REPLY
+          );
+        });
+
+        // The declined token is not sent again with the next turn.
+        const [, request] = fetchMock.mock.calls[1] as [
+          unknown,
+          { body: string },
+        ];
+        const sentMessages = JSON.parse(request.body).messages as UIMessage[];
+        expect(sentMessages).toEqual([
+          expect.objectContaining({
+            role: 'user',
+            parts: [{ type: 'text', text: 'Any rain jackets?' }],
+          }),
+        ]);
+      } finally {
+        (globalThis as { __DEV__?: boolean }).__DEV__ = originalDev;
+      }
+    });
   });
 }

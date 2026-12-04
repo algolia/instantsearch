@@ -1645,6 +1645,37 @@ describe('ChatMessages', () => {
     ).not.toBeInTheDocument();
   });
 
+  test('renders its own text when the agent declines a prompt shortcut', () => {
+    const props = {
+      messages: [],
+      indexUiState: {},
+      setIndexUiState: jest.fn(),
+      tools: {},
+      onReload: jest.fn(),
+      onClose: jest.fn(),
+      status: 'error' as const,
+      error: new Error('prompt_shortcut_unavailable'),
+    };
+
+    const { rerender } = render(<ChatMessages {...props} />);
+
+    expect(
+      screen.getByText('Sorry, this action is not available right now.')
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('prompt_shortcut_unavailable')
+    ).not.toBeInTheDocument();
+
+    rerender(
+      <ChatMessages
+        {...props}
+        translations={{ promptShortcutUnavailableText: 'Not available.' }}
+      />
+    );
+
+    expect(screen.getByText('Not available.')).toBeInTheDocument();
+  });
+
   test('renders the raw error message verbatim for guardrail violations', () => {
     const fallbackResponse =
       "I'm sorry I couldn't respond to that, please try again with another message.";
