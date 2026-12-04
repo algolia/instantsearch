@@ -23,6 +23,7 @@ import {
   AisInstantSearch,
   AisMenu,
   AisRefinementList,
+  AisTask,
   createWidgetMixin,
 } from '../instantsearch';
 import { renderCompat } from '../util/vue-compat';
@@ -463,8 +464,62 @@ const testSetups = {
 
     await nextTick();
   },
-  createTaskConnectorTests: () => {
-    throw new Error('Task is not supported in Vue InstantSearch yet');
+  async createTaskConnectorTests({ instantSearchOptions, widgetParams }) {
+    const { submitInput = {}, ...connectorParams } = widgetParams;
+
+    mountAppOrThrow(
+      {
+        render: renderCompat((h) =>
+          h(AisInstantSearch, { props: instantSearchOptions }, [
+            h(AisTask, {
+              props: connectorParams,
+              scopedSlots: {
+                default: ({ output, isLoading, error, submit, abort }) =>
+                  h('div', {}, [
+                    h('output', { attrs: { 'data-testid': 'Task-output' } }, [
+                      output === undefined ? '' : JSON.stringify(output),
+                    ]),
+                    h(
+                      'span',
+                      { attrs: { 'data-testid': 'Task-isLoading' } },
+                      String(isLoading)
+                    ),
+                    h('span', { attrs: { 'data-testid': 'Task-error' } }, [
+                      error
+                        ? JSON.stringify({
+                            name: error.name,
+                            message: error.message,
+                            status: error.status,
+                            body: error.body,
+                          })
+                        : '',
+                    ]),
+                    h(
+                      'button',
+                      {
+                        attrs: { 'data-testid': 'Task-submit' },
+                        on: { click: () => submit(submitInput) },
+                      },
+                      'submit'
+                    ),
+                    h(
+                      'button',
+                      {
+                        attrs: { 'data-testid': 'Task-abort' },
+                        on: { click: () => abort() },
+                      },
+                      'abort'
+                    ),
+                  ]),
+              },
+            }),
+          ])
+        ),
+      },
+      document.body.appendChild(document.createElement('div'))
+    );
+
+    await nextTick();
   },
 };
 
@@ -584,7 +639,12 @@ const testOptions = {
       await nextTick();
     },
   },
-  createTaskConnectorTests: { skippedTests: { options: true } },
+  createTaskConnectorTests: {
+    act: async (callback) => {
+      await callback();
+      await nextTick();
+    },
+  },
 };
 
 describe('Common connector tests (Vue InstantSearch)', () => {
