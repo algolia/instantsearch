@@ -104,6 +104,23 @@ test('keep local query when out of sync and input is focused', async () => {
   expect(state.refine).toHaveBeenLastCalledWith('hello');
 });
 
+test('clears a controlled `value` while the input is focused', async () => {
+  const state = { ...defaultState, refine: jest.fn() };
+  __setState(state);
+
+  const wrapper = mount(SearchBox, {
+    attachTo: document.body,
+    propsData: { value: 'hello' },
+  });
+  const input = wrapper.find('.ais-SearchBox-input');
+  input.element.focus();
+
+  await wrapper.setProps({ value: '' });
+
+  expect(input.element.value).toBe('');
+  expect(wrapper.find('.ais-SearchBox-reset')).vueToBeHidden();
+});
+
 test('overriding slots', () => {
   __setState(defaultState);
   __overrideInstantSearchInstance({ status: 'stalled' });

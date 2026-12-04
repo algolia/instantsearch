@@ -168,7 +168,7 @@ export default {
     });
 
     return h(SearchBox, {
-      value: this.currentRefinement,
+      value: this.currentRefinement || '',
       placeholder: this.placeholder,
       autoFocus: this.autofocus,
       isSearchStalled: this.isSearchStalled,
