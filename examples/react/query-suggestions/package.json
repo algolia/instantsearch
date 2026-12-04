@@ -1,6 +1,6 @@
 {
   "name": "example-react-instantsearch-query-suggestions",
-  "version": "6.149.0-beta.0",
+  "version": "6.149.0-beta.1",
   "private": true,
   "scripts": {
     "dev": "vite",
@@ -10,13 +10,13 @@
   },
   "dependencies": {
     "algoliasearch": "5.1.1",
-    "algoliasearch-helper": "4.0.0-beta.0",
-    "instantsearch-ui-components": "1.0.0-beta.0",
-    "instantsearch.css": "9.0.0-beta.0",
+    "algoliasearch-helper": "4.0.0-beta.1",
+    "instantsearch-ui-components": "1.0.0-beta.1",
+    "instantsearch.css": "9.0.0-beta.1",
     "react": "19.0.0",
     "react-dom": "19.0.0",
-    "react-instantsearch": "8.0.0-beta.0",
-    "react-instantsearch-core": "8.0.0-beta.0"
+    "react-instantsearch": "8.0.0-beta.1",
+    "react-instantsearch-core": "8.0.0-beta.1"
   },
   "devDependencies": {
     "@types/react": "19.0.3",
