@@ -63,9 +63,11 @@
  *      the package's Access page on npmjs.com, workflow filename `ci.yml` (that
  *      field takes a filename, never a path), environment `npm` — and npm saves
  *      it unverified, so publish within two days or the config expires.
- *   2. after publishing, every version is read back from the registry and must
- *      carry at least one attestation and the expected dist-tag. A missing
- *      attestation fails the run, so the damage at least is loud.
+ *   2. after publishing, every version is read back from the registry until it
+ *      appears there, under the expected dist-tag, with at least one
+ *      attestation. npm finishes a publish well after the request that carried
+ *      the tarball returns, so this waits instead of reading once, and reports a
+ *      package by which of those three things it is missing.
  *
  * Outside GitHub Actions there is no OIDC token to exchange, so a publish from a
  * laptop needs `--allow-unsigned` and is understood to be unsigned.
@@ -655,10 +657,22 @@ async function preflight({ packages, fatal }) {
   return false;
 }
 
+// npm finishes a publish long after the request that carried the tarball
+// returns. On the `beta` train of 2026-12-04, `react-instantsearch` showed up in
+// its own packument 3m08s after Lerna reported it published, and
+// `instantsearch.js` 8m53s — which is why the read-back below waits instead of
+// taking one snapshot. The budget is the slower of those doubled, so a normal
+// train settles inside it and a package that really never landed still ends the
+// run red. There is room: the job gets 90 `timeout-minutes` in `ci.yml`, and no
+// other job waits on it, so the only thing a long wait costs is this run.
+const VERIFY_BUDGET_MS = 30 * 60 * 1000;
+const VERIFY_POLL_MS = 30 * 1000;
+
 /**
- * Read the attestations back from the registry. npm writes them as part of the
- * publish request, so one retry is belt and braces for read-after-write, not a
- * guess at a delay.
+ * How many attestations a version carries, right now. A 404 means the registry
+ * has nothing for it, which is what a version that has not finished publishing
+ * looks like as much as one that was never attested — so this only reports the
+ * count, and leaves deciding whether that is a failure to verifyPublished().
  */
 async function readAttestations(name, version) {
   const url = new URL(
@@ -666,42 +680,39 @@ async function readAttestations(name, version) {
     NPM_REGISTRY
   );
 
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
-    try {
-      const response = await fetch(url, {
-        headers: { accept: 'application/json' },
-        signal: AbortSignal.timeout(15000),
-      });
+  try {
+    const response = await fetch(url, {
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(15000),
+    });
 
-      if (response.status === 404) {
-        return { count: 0 };
-      }
-      if (!response.ok) {
-        return { detail: `HTTP ${response.status}` };
-      }
-
-      const body = await response.json();
-
-      return { count: (body?.attestations ?? []).length };
-    } catch (error) {
-      if (attempt === 3) {
-        return { detail: error.message };
-      }
-      sleep(2000);
+    if (response.status === 404) {
+      return { count: 0 };
     }
-  }
+    if (!response.ok) {
+      return { detail: `HTTP ${response.status}` };
+    }
 
-  return { detail: 'unreachable' };
+    const body = await response.json();
+
+    return { count: (body?.attestations ?? []).length };
+  } catch (error) {
+    return { detail: error.message };
+  }
 }
 
 /**
- * The channel tags of a package, from the abbreviated metadata document. A plain
- * `npm dist-tag ls` works right up to the point Lerna has written the token it
- * traded for into `~/.npmrc` — and an expired one of those makes npm's own reads
- * fail, on a release that just succeeded. These two reads stay anonymous, so
- * they report on the registry rather than on a credential that is already gone.
+ * Which versions a package has, and what its tags point at, from the abbreviated
+ * metadata document — both out of one request, because knowing whether a version
+ * exists at all is a different answer from knowing whether it was tagged, and a
+ * round that cannot tell them apart cannot report either.
+ *
+ * A plain `npm dist-tag ls` works right up to the point Lerna has written the
+ * token it traded for into `~/.npmrc` — and an expired one of those makes npm's
+ * own reads fail, on a release that just succeeded. This read stays anonymous, so
+ * it reports on the registry rather than on a credential that is already gone.
  */
-async function readDistTags(name) {
+async function readRegistry(name) {
   try {
     const response = await fetch(`${NPM_REGISTRY}/${escapeName(name)}`, {
       headers: { accept: 'application/vnd.npm.install-v1+json' },
@@ -711,7 +722,12 @@ async function readDistTags(name) {
       return { detail: `HTTP ${response.status}` };
     }
 
-    return { tags: (await response.json())?.['dist-tags'] ?? {} };
+    const body = await response.json();
+
+    return {
+      tags: body?.['dist-tags'] ?? {},
+      versions: new Set(Object.keys(body?.versions ?? {})),
+    };
   } catch (error) {
     return { detail: error.message };
   }
@@ -722,72 +738,102 @@ async function verifyPublished({ published, distTag, requireSigned }) {
     '\nrelease: reading the versions back from the registry…\n'
   );
 
-  const unsigned = [];
-  const unreadable = [];
-  const mistagged = [];
-  let attested = 0;
+  const started = Date.now();
+  const checks = published.map(({ name, version }) => ({
+    name,
+    version,
+    // Three claims, kept apart because they have three different remedies: a
+    // version the registry never took can be published again, a version under
+    // the wrong tag only needs its tag moved, and a version that exists with no
+    // attestation is the one thing nobody can put right afterwards. Reading them
+    // as a single condition is what made a train that had nothing wrong with it
+    // read as a permanent loss of provenance.
+    onRegistry: false,
+    attested: false,
+    tagged: undefined,
+    detail: undefined,
+    reported: '',
+  }));
 
-  for (const { name, version } of published) {
-    const { count, detail } = await readAttestations(name, version);
+  // Settled means every claim about this package holds. `--allow-unsigned`
+  // waives the attestation and nothing else: a version that reached npm without
+  // landing on the channel tag is a wrong release whether or not it is signed.
+  // Anything else keeps polling, because not yet and never look identical from
+  // out here — only the budget gets to tell them apart.
+  const settled = ({ onRegistry, attested, tagged, detail, version }) =>
+    !detail && onRegistry && tagged === version && (attested || !requireSigned);
 
-    if (detail) {
-      unreadable.push({ name, version, detail });
-      process.stdout.write(`  unreadable  ${name}@${version} — ${detail}\n`);
-      continue;
-    }
-
-    const { tags = {}, detail: tagDetail } = await readDistTags(name);
-    const tagged = tagDetail ? undefined : tags[distTag];
-
-    // Two independent checks. `--allow-unsigned` waives the attestation and
-    // nothing else: a version that reached npm without landing on the channel
-    // tag is a wrong release whether or not it is signed, and a tag read that
-    // failed counts as unconfirmed rather than as fine.
-    if (count === 0) {
-      if (requireSigned) {
-        unsigned.push({ name, version });
-        process.stdout.write(`  UNSIGNED    ${name}@${version}\n`);
-      } else {
-        // The one case where no attestation is not a failure: the run said
-        // `--allow-unsigned`, so there was nothing to sign with.
-        process.stdout.write(
-          `  unsigned    ${name}@${version} (expected: --allow-unsigned)\n`
-        );
+  while (checks.some((check) => !settled(check))) {
+    for (const check of checks) {
+      if (settled(check)) {
+        continue;
       }
-    } else {
-      attested += 1;
-      process.stdout.write(`  signed      ${name}@${version}\n`);
+
+      const registry = await readRegistry(check.name);
+
+      check.detail = registry.detail;
+
+      if (!registry.detail) {
+        check.onRegistry = registry.versions.has(check.version);
+        check.tagged = registry.tags[distTag];
+        check.attested = false;
+
+        if (check.onRegistry) {
+          const { count, detail } = await readAttestations(
+            check.name,
+            check.version
+          );
+
+          check.detail = detail;
+          check.attested = (count ?? 0) > 0;
+        }
+      }
+
+      // Name a package once per state it moves through, so the log follows npm
+      // finishing the train one package at a time instead of repeating the same
+      // twelve complaints every round. Everything short of settled says
+      // `pending`, because that is what it is while there is budget left.
+      const report = check.detail
+        ? `unreadable  ${check.name}@${check.version} — ${check.detail}`
+        : !check.onRegistry
+          ? `pending     ${check.name}@${check.version} — not on the registry yet`
+          : check.tagged !== check.version
+            ? `pending     ${check.name}@${check.version} — \`${distTag}\` still at ${check.tagged || '(nowhere)'}`
+            : !check.attested
+              ? `pending     ${check.name}@${check.version} — no attestation yet`
+              : `ok          ${check.name}@${check.version}${
+                  requireSigned ? '' : ' (unsigned, as --allow-unsigned asked)'
+                }`;
+
+      if (report !== check.reported) {
+        check.reported = report;
+        process.stdout.write(`  ${report}\n`);
+      }
     }
 
-    if (tagged !== version) {
-      mistagged.push({ name, version, tagged, detail: tagDetail });
-      process.stdout.write(
-        `  wrong tag   ${name}@${version} — \`${distTag}\` points at ${tagged || '(nowhere)'}${tagDetail ? ` (${tagDetail})` : ''}\n`
-      );
+    const remaining = checks.filter((check) => !settled(check));
+
+    if (!remaining.length || Date.now() - started >= VERIFY_BUDGET_MS) {
+      break;
     }
+
+    sleep(Math.min(VERIFY_POLL_MS, VERIFY_BUDGET_MS - (Date.now() - started)));
   }
+
+  const unreadable = checks.filter(({ detail }) => detail);
+  const never = checks.filter(
+    ({ detail, onRegistry }) => !detail && !onRegistry
+  );
+  const mistagged = checks.filter(
+    ({ detail, onRegistry, tagged, version }) =>
+      !detail && onRegistry && tagged !== version
+  );
+  const unsigned = checks.filter(
+    ({ detail, onRegistry, attested, tagged, version }) =>
+      requireSigned && !detail && onRegistry && tagged === version && !attested
+  );
 
   const lines = [];
-  if (unsigned.length) {
-    lines.push(
-      'these versions reached npm without an attestation, and npm cannot attest a',
-      'version after it exists. They stay unsigned. Publish the next prerelease',
-      'from a job that passes --preflight, and tell people to install that one:',
-      ...unsigned.map(({ name, version }) => `  ${name}@${version}`)
-    );
-  }
-  if (mistagged.length) {
-    lines.push(
-      `these versions are on npm but not confirmed on \`${distTag}\`. Check with`,
-      '`npm dist-tag ls <name>`, and move the tag if it really is elsewhere:',
-      ...mistagged.map(
-        ({ name, version, tagged, detail }) =>
-          `  ${name}@${version} — \`${distTag}\` is at ${tagged || '(nowhere)'}${
-            detail ? ` (tag unreadable: ${detail})` : ''
-          }`
-      )
-    );
-  }
   if (unreadable.length) {
     lines.push(
       'the registry could not be read for these; check them by hand:',
@@ -796,18 +842,66 @@ async function verifyPublished({ published, distTag, requireSigned }) {
       )
     );
   }
+  if (never.length) {
+    lines.push(
+      'these are not on the registry at all: Lerna reported them published and',
+      'npm never took them. Nothing of theirs is on npm, so they can go out',
+      'again, and `lerna publish from-package` skips the versions that did land.',
+      'Not a re-run of this job: the bump commit and the tags are already pushed,',
+      'so a re-run spends a fresh prerelease number on every package instead of',
+      'publishing the one that is missing.',
+      ...never.map(({ name, version }) => `  ${name}@${version}`)
+    );
+  }
+  if (mistagged.length) {
+    lines.push(
+      `these versions are on npm but not confirmed on \`${distTag}\`. Check with`,
+      '`npm dist-tag ls <name>`, and move the tag if it really is elsewhere:',
+      ...mistagged.map(
+        ({ name, version, tagged }) =>
+          `  ${name}@${version} — \`${distTag}\` is at ${tagged || '(nowhere)'}`
+      )
+    );
+  }
+  if (unsigned.length) {
+    // The only permanent outcome of the four, and so the only one that earns the
+    // warning about versions npm can no longer attest.
+    lines.push(
+      'these versions reached npm without an attestation, and npm cannot attest a',
+      'version after it exists. They stay unsigned. Publish the next prerelease',
+      'from a job that passes --preflight, and tell people to install that one:',
+      ...unsigned.map(({ name, version }) => `  ${name}@${version}`)
+    );
+  }
 
   if (lines.length) {
-    // The versions are out. Nothing here can take them back, so the job just
-    // has to say so in a way that turns the run red.
-    fail(lines.join('\n'));
+    // Out of budget, and this is as confirmed as these versions are going to
+    // get. Nothing here can take them back, so the job has to name which of the
+    // four things went wrong per package — three of them are recoverable, and a
+    // run that says otherwise sends someone off to fix a release that is fine.
+    const waited =
+      VERIFY_BUDGET_MS >= 60000
+        ? `${VERIFY_BUDGET_MS / 60000} minutes`
+        : `${VERIFY_BUDGET_MS / 1000} seconds`;
+
+    fail(
+      [
+        `the registry did not confirm every package within ${waited}.`,
+        'What each one is missing, and what to do about it, differs:',
+        '',
+        ...lines,
+      ].join('\n')
+    );
   }
+
+  const attested = checks.filter((check) => check.attested).length;
 
   // A count, not a yes/no: `--allow-unsigned` skips the exchange for every
   // package, but Lerna still signs the ones it can, so a run can end mixed.
   process.stdout.write(
     `\nrelease: ${published.length} package(s) on \`${distTag}\`, ` +
-      `${attested} of ${published.length} attested.\n`
+      `${attested} of ${published.length} attested, confirmed in ` +
+      `${Math.round((Date.now() - started) / 1000)}s.\n`
   );
 }
 
