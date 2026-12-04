@@ -1144,6 +1144,26 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         });
       };
 
+      // Agent Studio declines a `__SHORTCUT_<id>__` it cannot run with this
+      // 422 `message`, before it saves the turn. The hidden message then has
+      // no display text coming, so it goes, leaving the error.
+      const removeDeclinedPromptShortcut = (error: Error) => {
+        if (error.message !== 'prompt_shortcut_unavailable') return;
+        setMessages((messages) => {
+          const last = messages[messages.length - 1];
+          const sentinel = (
+            last?.metadata as { promptShortcut?: { sentinel?: unknown } }
+          )?.promptShortcut?.sentinel;
+          const isHidden =
+            last?.role === 'user' &&
+            typeof sentinel === 'string' &&
+            last.parts.every(
+              (part) => part.type === 'text' && part.text.trim() === sentinel
+            );
+          return isHidden ? messages.slice(0, -1) : messages;
+        });
+      };
+
       // Agent Studio runs its tools server-side without flagging the calls
       // `providerExecuted`, so the server may still answer a call no tool
       // handles later in the stream. Only a call still unanswered once its
@@ -1156,6 +1176,10 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         onData: (dataPart) => {
           applyPromptShortcutEcho(dataPart);
           options.onData?.(dataPart);
+        },
+        onError: (error) => {
+          removeDeclinedPromptShortcut(error);
+          options.onError?.(error);
         },
         onFinish: (event) => {
           if (!event.isAbort && !event.isDisconnect && !event.isError) {

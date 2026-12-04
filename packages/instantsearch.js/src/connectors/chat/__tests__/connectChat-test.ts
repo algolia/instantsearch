@@ -3646,6 +3646,82 @@ data: [DONE]`,
       ).toEqual([token, 'and in blue?']);
       expect(followUp[0].metadata).toEqual({ turnContext });
     });
+
+    it('removes a hidden shortcut message the agent declines with a 422', async () => {
+      const onError = jest.fn();
+      const fetchMock = jest.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({ message: 'prompt_shortcut_unavailable' }),
+          {
+            status: 422,
+          }
+        )
+      );
+      const { widget, getRenderState } = getInitializedWidget({
+        agentId: undefined,
+        transport: { fetch: fetchMock },
+        persistence: false,
+        onError,
+      });
+
+      openChat(getRenderState(), { shortcut: { id: 'size_guide' } });
+      await wait(0);
+
+      expect(widget.chatInstance.messages).toEqual([]);
+      expect(widget.chatInstance.status).toBe('error');
+      expect(widget.chatInstance.error?.message).toBe(
+        'prompt_shortcut_unavailable'
+      );
+      expect(onError).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a hidden shortcut message when the request fails for another reason', async () => {
+      const fetchMock = jest.fn().mockResolvedValue(
+        new Response(JSON.stringify({ message: 'Server error' }), {
+          status: 500,
+        })
+      );
+      const { widget, getRenderState } = getInitializedWidget({
+        agentId: undefined,
+        transport: { fetch: fetchMock },
+        persistence: false,
+      });
+
+      openChat(getRenderState(), { shortcut: { id: 'size_guide' } });
+      await wait(0);
+
+      expect(widget.chatInstance.status).toBe('error');
+      expect(widget.chatInstance.messages).toEqual([
+        expect.objectContaining({
+          role: 'user',
+          parts: [{ type: 'text', text: '__SHORTCUT_size_guide__' }],
+        }),
+      ]);
+    });
+
+    it('keeps a shown message when the agent declines its shortcut', async () => {
+      const fetchMock = jest.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({ message: 'prompt_shortcut_unavailable' }),
+          {
+            status: 422,
+          }
+        )
+      );
+      const { widget } = getInitializedWidget({
+        agentId: undefined,
+        transport: { fetch: fetchMock },
+        persistence: false,
+      });
+
+      await widget.chatInstance.sendMessage({
+        text: '__SHORTCUT_size_guide__',
+      });
+      await wait(0);
+
+      expect(widget.chatInstance.status).toBe('error');
+      expect(widget.chatInstance.messages).toHaveLength(1);
+    });
   });
 
   describe('transport configuration', () => {
