@@ -559,6 +559,31 @@ See documentation: https://www.algolia.com/doc/api-reference/widgets/range-input
       expect(range).toEqual({ min: 1.12, max: 499.57 });
     });
 
+    it('expect to keep range values that already have the precision', () => {
+      const widget = connectRange(rendering)({
+        attribute,
+        precision: 2,
+      });
+      const helper = jsHelper(createSearchClient(), '');
+
+      helper.setState(
+        widget.getWidgetSearchParameters(helper.state, { uiState: {} })
+      );
+
+      const { range } = widget.getWidgetRenderState(
+        createRenderOptions({
+          results: createFacetStatsResults({
+            helper,
+            attribute,
+            min: 0.29,
+            max: 1.1,
+          }),
+        })
+      );
+
+      expect(range).toEqual({ min: 0.29, max: 1.1 });
+    });
+
     it('expect to return rounded range values when precision is 3', () => {
       const widget = connectRange(rendering)({
         attribute,
@@ -796,6 +821,33 @@ See documentation: https://www.algolia.com/doc/api-reference/widgets/range-input
       expect(helper.getNumericRefinement(attribute, '<=')).toEqual([491]);
       expect(helper.state.removeNumericRefinement).toHaveBeenCalled();
       expect(helper.search).toHaveBeenCalled();
+    });
+
+    it('expect to refine with float values that already have the precision', () => {
+      const helper = createHelper();
+      const widget = connectRange(rendering)({ attribute, precision: 2 });
+
+      helper.setState(
+        widget.getWidgetSearchParameters(helper.state, { uiState: {} })
+      );
+
+      const { refine } = widget.getWidgetRenderState(
+        createRenderOptions({
+          helper,
+          results: createFacetStatsResults({
+            min: 0,
+            max: 500,
+            helper,
+            attribute: 'price',
+          }),
+        })
+      );
+
+      // @ts-expect-error
+      refine(['0.57', '1.10']);
+
+      expect(helper.getNumericRefinement(attribute, '>=')).toEqual([0.57]);
+      expect(helper.getNumericRefinement(attribute, '<=')).toEqual([1.1]);
     });
 
     it('expect to refine min when user bounds are set and value is at range bound', () => {

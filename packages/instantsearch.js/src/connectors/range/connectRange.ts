@@ -122,10 +122,20 @@ function toPrecision({
   precision: number;
 }) {
   const pow = Math.pow(10, precision);
+  // `value * pow` can be off by a float error (0.29 * 100 is 28.999999999999996),
+  // so round it first, then step down or up only if it went past the value.
+  const floor = (value: number) => {
+    const rounded = Math.round(value * pow);
+    return (rounded / pow <= value ? rounded : rounded - 1) / pow;
+  };
+  const ceil = (value: number) => {
+    const rounded = Math.round(value * pow);
+    return (rounded / pow >= value ? rounded : rounded + 1) / pow;
+  };
 
   return {
-    min: min ? Math.floor(min * pow) / pow : min,
-    max: max ? Math.ceil(max * pow) / pow : max,
+    min: min ? floor(min) : min,
+    max: max ? ceil(max) : max,
   };
 }
 
