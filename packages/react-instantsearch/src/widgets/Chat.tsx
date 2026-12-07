@@ -54,6 +54,7 @@ import type {
   ChatLayoutOwnProps,
   RecommendComponentProps,
   RecordWithObjectID,
+  StickToBottomOptions,
   UserClientSideTool,
   UserClientSideTools,
   ChatMessageProps,
@@ -245,6 +246,15 @@ export type ChatProps<TObject, TUiMessage extends UIMessage = UIMessage> = Omit<
     userMessageFooterComponent?: ChatMessageProps['footerComponent'];
     suggestionsComponent?: ChatUiProps['suggestionsComponent'];
     /**
+     * Options for the history's stick-to-bottom behavior, merged over the
+     * defaults `{ initial: 'smooth', resize: 'smooth' }`.
+     *
+     * Set `autoScroll: false` to stop the history from following content while
+     * a reply streams in. Sending a message and the scroll-to-bottom button
+     * still scroll.
+     */
+    scrollOptions?: StickToBottomOptions;
+    /**
      * Whether to render the reasoning an agent sends. `true` by default, so
      * reasoning that arrives is shown. Pass `false` to suppress it in this
      * widget. It cannot make an agent send reasoning: whether reasoning reaches
@@ -339,6 +349,7 @@ function ChatInner<
     disableTriggerValidation = false,
     showReasoning,
     reasoningComponent,
+    scrollOptions,
     ...props
   }: ChatProps<TObject, TUiMessage>,
   ref: React.ForwardedRef<ChatHandle>
@@ -362,6 +373,7 @@ function ChatInner<
     useStickToBottom({
       initial: 'smooth',
       resize: 'smooth',
+      ...scrollOptions,
     });
 
   const tools = useMemo(() => {

@@ -23,6 +23,13 @@ export interface StickToBottomState {
   velocity: number;
   accumulated: number;
 
+  /**
+   * Whether a `scrollToBottom()` call that wasn't automatic (sending a
+   * message, clicking the scroll-to-bottom button) is still running. Content
+   * growth must not cancel it when `autoScroll` is off.
+   */
+  explicitScrolling: boolean;
+
   escapedFromLock: boolean;
   isAtBottom: boolean;
   isNearBottom: boolean;
@@ -73,6 +80,18 @@ export interface StickToBottomOptions extends SpringAnimation {
   resize?: Animation;
   initial?: Animation | boolean;
   targetScrollTop?: GetTargetScrollTop;
+
+  /**
+   * Whether to follow content that grows below the scroll viewport.
+   *
+   * When `false`, content that grows after the initial layout stays where it
+   * is: the reader is not dragged to the bottom while a reply streams in.
+   * Explicit calls to `scrollToBottom()` (sending a message, the
+   * scroll-to-bottom button) still scroll.
+   *
+   * @default true
+   */
+  autoScroll?: boolean;
 }
 
 export type ScrollToBottomOptions =
@@ -209,6 +228,7 @@ export function createStickToBottom({
         resizeDifference: 0,
         accumulated: 0,
         velocity: 0,
+        explicitScrolling: false,
 
         get scrollTop() {
           return scrollRef.current?.scrollTop ?? 0;
@@ -297,8 +317,19 @@ export function createStickToBottom({
           scrollOptions = { animation: scrollOptions };
         }
 
+        // Automatic calls (content growth, streaming updates) pass
+        // `preserveScrollPosition`. When auto-scroll is off they must not
+        // move the reader; explicit calls still do.
+        if (
+          optionsRef.current.autoScroll === false &&
+          scrollOptions.preserveScrollPosition
+        ) {
+          return false;
+        }
+
         if (!scrollOptions.preserveScrollPosition) {
           setIsAtBottom(true);
+          state.explicitScrolling = true;
         }
 
         const waitElapsed = Date.now() + (Number(scrollOptions.wait) || 0);
@@ -407,6 +438,7 @@ export function createStickToBottom({
               if (!state.animation) {
                 state.lastTick = undefined;
                 state.velocity = 0;
+                state.explicitScrolling = false;
               }
             });
 
@@ -638,26 +670,42 @@ export function createStickToBottom({
         setIsNearBottom(state.isNearBottom);
 
         if (difference >= 0) {
-          /**
-           * If it's a positive resize, scroll to the bottom when
-           * we're already at the bottom.
-           */
-          const animation = mergeAnimations(
-            optionsRef.current,
-            previousHeight
-              ? optionsRef.current.resize
-              : optionsRef.current.initial
-          );
+          const autoScroll = optionsRef.current.autoScroll !== false;
 
-          scrollToBottom({
-            animation,
-            wait: true,
-            preserveScrollPosition: true,
-            duration:
-              animation === 'instant'
-                ? undefined
-                : RETAIN_ANIMATION_DURATION_MS,
-          });
+          if (!autoScroll && previousHeight !== undefined) {
+            /**
+             * Auto-scroll is off: content that grows after the initial layout
+             * stays below the viewport. Don't interrupt an explicit scroll
+             * (send, scroll-to-bottom button) that is still running; otherwise
+             * expose the scroll-to-bottom affordance.
+             */
+            if (!state.explicitScrolling) {
+              setEscapedFromLock(true);
+              setIsAtBottom(false);
+            }
+          } else {
+            /**
+             * If it's a positive resize, scroll to the bottom when
+             * we're already at the bottom. The first layout still starts at
+             * the latest message even when auto-scroll is off.
+             */
+            const animation = mergeAnimations(
+              optionsRef.current,
+              previousHeight
+                ? optionsRef.current.resize
+                : optionsRef.current.initial
+            );
+
+            scrollToBottom({
+              animation,
+              wait: true,
+              preserveScrollPosition: autoScroll,
+              duration:
+                animation === 'instant'
+                  ? undefined
+                  : RETAIN_ANIMATION_DURATION_MS,
+            });
+          }
         } else if (state.isNearBottom) {
           /**
            * Else if it's a negative resize, check if we're near the bottom

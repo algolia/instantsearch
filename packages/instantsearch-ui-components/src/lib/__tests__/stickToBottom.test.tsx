@@ -13,7 +13,10 @@ import {
 
 import { createStickToBottom } from '../stickToBottom';
 
-import type { StickToBottomInstance } from '../stickToBottom';
+import type {
+  StickToBottomInstance,
+  StickToBottomOptions,
+} from '../stickToBottom';
 
 const useStickToBottom = createStickToBottom({
   useCallback,
@@ -44,8 +47,8 @@ describe('useStickToBottom', () => {
     jest.useRealTimers();
   });
 
-  function Harness() {
-    instance = useStickToBottom();
+  function Harness({ options }: { options?: StickToBottomOptions }) {
+    instance = useStickToBottom(options);
 
     return createElement(
       'div',
@@ -291,6 +294,63 @@ describe('useStickToBottom', () => {
       // Space activates a focused button instead of scrolling.
       fireEvent.keyDown(button, { key: ' ', shiftKey: true });
       expect(instance.state.isAtBottom).toBe(true);
+    });
+  });
+
+  describe('when autoScroll is false', () => {
+    async function renderAtBottom() {
+      const { container } = render(
+        createElement(Harness, { options: { autoScroll: false } })
+      );
+      const scroll = container.firstElementChild as HTMLDivElement;
+      const box = { hidden: false, scrollHeight: 500 };
+      mockScrollBox(scroll, box);
+      act(() => resize({ width: 300, height: 500 }));
+      await runFrames(60);
+      return { scroll, box };
+    }
+
+    test('starts at the latest message, then stays put as content grows', async () => {
+      const { scroll, box } = await renderAtBottom();
+      expect(scroll.scrollTop).toBe(399);
+
+      box.scrollHeight = 600;
+      act(() => resize({ width: 300, height: 600 }));
+      await runFrames(60);
+
+      expect(scroll.scrollTop).toBe(399);
+      expect(instance.state.isAtBottom).toBe(false);
+    });
+
+    test('still scrolls when asked explicitly', async () => {
+      const { scroll, box } = await renderAtBottom();
+
+      box.scrollHeight = 600;
+      act(() => resize({ width: 300, height: 600 }));
+      await runFrames(60);
+
+      act(() => {
+        instance.scrollToBottom();
+      });
+      await runFrames(60);
+
+      expect(scroll.scrollTop).toBe(499);
+      expect(instance.state.isAtBottom).toBe(true);
+    });
+
+    test('ignores automatic preserveScrollPosition calls', async () => {
+      const { scroll, box } = await renderAtBottom();
+
+      box.scrollHeight = 600;
+      act(() => resize({ width: 300, height: 600 }));
+      await runFrames(60);
+
+      act(() => {
+        instance.scrollToBottom({ preserveScrollPosition: true });
+      });
+      await runFrames(60);
+
+      expect(scroll.scrollTop).toBe(399);
     });
   });
 });

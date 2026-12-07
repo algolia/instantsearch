@@ -238,6 +238,7 @@ export default {
       loaderShowDelay: { type: Number, required: false, default: undefined },
       loaderMinDuration: { type: Number, required: false, default: undefined },
       showReasoning: { type: Boolean, required: false, default: undefined },
+      scrollOptions: { type: Object, required: false, default: undefined },
       translations: { type: Object, required: false, default: undefined },
     },
     createComponentProps()
@@ -436,6 +437,7 @@ export default {
     const stickToBottom = this.useStickToBottom({
       initial: 'smooth',
       resize: 'smooth',
+      ...this.scrollOptions,
     });
     this.stickToBottom = stickToBottom;
     const { scrollRef, contentRef, scrollToBottom, isAtBottom } = stickToBottom;

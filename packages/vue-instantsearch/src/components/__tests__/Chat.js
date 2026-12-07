@@ -147,6 +147,26 @@ describe('AisChat', () => {
     expect(document.querySelector('.ais-Chat-container--open')).not.toBeNull();
   });
 
+  it('passes scrollOptions to the stick-to-bottom hook', async () => {
+    const chat = new Chat({});
+    jest.spyOn(chat, 'sendMessage').mockImplementation(() => Promise.resolve());
+    const targetScrollTop = jest.fn((target) => target);
+
+    mountChat(chat, { scrollOptions: { targetScrollTop } });
+    await openChat();
+
+    const textarea = document.querySelector('.ais-ChatPrompt-textarea');
+    textarea.value = 'hello';
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    await nextTick();
+
+    document.querySelector('.ais-ChatPrompt-submit').click();
+    await wait(0);
+    await nextTick();
+
+    expect(targetScrollTop).toHaveBeenCalled();
+  });
+
   it('submits the prompt via the connector sendMessage', async () => {
     const chat = new Chat({});
     const sendMessage = jest
