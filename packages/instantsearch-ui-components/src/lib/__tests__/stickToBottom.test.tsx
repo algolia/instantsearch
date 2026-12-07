@@ -449,4 +449,44 @@ describe('useStickToBottom', () => {
       expect(instance.state.isAtBottom).toBe(true);
     });
   });
+
+  describe('when a resize joins a scroll that is already running', () => {
+    test('releases the scroll state when that scroll ends', async () => {
+      const { container, rerender } = render(createElement(Harness, null));
+      const scroll = container.firstElementChild as HTMLDivElement;
+      const box = { hidden: false, scrollHeight: 500 };
+      mockScrollBox(scroll, box);
+      act(() => resize({ width: 300, height: 500 }));
+      await runFrames(60);
+      expect(scroll.scrollTop).toBe(399);
+
+      // A send starts a scroll, and the next streamed chunk's resize joins it
+      // rather than starting one of its own.
+      box.scrollHeight = 700;
+      act(() => {
+        instance.scrollToBottom();
+      });
+      await runFrames(1);
+      act(() => {
+        instance.scrollToBottom({ wait: true });
+      });
+
+      await runFrames(120);
+
+      expect(scroll.scrollTop).toBe(599);
+      expect(instance.state.explicitScrolling).toBe(false);
+      expect(instance.state.velocity).toBe(0);
+      expect(instance.state.lastTick).toBeUndefined();
+
+      // Turning auto-scroll off afterwards: the growth that follows now releases
+      // the bottom, so the scroll-to-bottom affordance comes back.
+      rerender(createElement(Harness, { options: { autoScroll: false } }));
+      box.scrollHeight = 900;
+      act(() => resize({ width: 300, height: 900 }));
+      await runFrames(60);
+
+      expect(scroll.scrollTop).toBe(599);
+      expect(instance.state.isAtBottom).toBe(false);
+    });
+  });
 });
