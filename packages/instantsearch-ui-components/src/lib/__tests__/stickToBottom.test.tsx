@@ -450,6 +450,76 @@ describe('useStickToBottom', () => {
     });
   });
 
+  describe('when a scroll replaces one that is still running', () => {
+    // A scroll that keeps the bottom for a duration — the resize scroll holds
+    // for 350ms after it arrives — is replaced by a send while it runs. The
+    // older scroll has nothing left to travel, so it only stops on its own once
+    // its duration is over.
+    async function supersededHold() {
+      const { container, rerender } = render(createElement(Harness, null));
+      const scroll = container.firstElementChild as HTMLDivElement;
+      const box = { hidden: false, scrollHeight: 500 };
+      mockScrollBox(scroll, box);
+      act(() => resize({ width: 300, height: 500 }));
+      await runFrames(60);
+      expect(scroll.scrollTop).toBe(399);
+
+      act(() => {
+        instance.scrollToBottom({ duration: 400 });
+      });
+      await runFrames(1);
+      act(() => {
+        instance.scrollToBottom();
+      });
+      await runFrames(200);
+
+      return { scroll, box, rerender };
+    }
+
+    test('releases the scroll state when the older one keeps the bottom', async () => {
+      const { scroll, box, rerender } = await supersededHold();
+
+      expect(scroll.scrollTop).toBe(399);
+      expect(instance.state.explicitScrolling).toBe(false);
+      expect(instance.state.velocity).toBe(0);
+      expect(instance.state.lastTick).toBeUndefined();
+
+      // Turning auto-scroll off afterwards: the growth that follows now leaves
+      // the reader where they are, and the scroll-to-bottom affordance comes
+      // back.
+      rerender(createElement(Harness, { options: { autoScroll: false } }));
+      box.scrollHeight = 700;
+      act(() => resize({ width: 300, height: 700 }));
+      await runFrames(60);
+
+      expect(scroll.scrollTop).toBe(399);
+      expect(instance.state.isAtBottom).toBe(false);
+    });
+
+    test('eases the next scroll from a standstill', async () => {
+      const { scroll } = await supersededHold();
+
+      // The reader scrolls up to re-read, then asks for the latest message.
+      fireEvent.wheel(scroll, { deltaY: -120 });
+      scroll.scrollTop = 0;
+      fireEvent.scroll(scroll);
+      await runFrames(2);
+      expect(instance.state.isAtBottom).toBe(false);
+
+      act(() => {
+        instance.scrollToBottom();
+      });
+      await runFrames(1);
+
+      // A frame of the spring, not the whole distance: the timing of the
+      // superseded scroll must not carry over into this one.
+      expect(scroll.scrollTop).toBeLessThan(60);
+
+      await runFrames(200);
+      expect(scroll.scrollTop).toBe(399);
+    });
+  });
+
   describe('when a resize joins a scroll that is already running', () => {
     test('releases the scroll state when that scroll ends', async () => {
       const { container, rerender } = render(createElement(Harness, null));

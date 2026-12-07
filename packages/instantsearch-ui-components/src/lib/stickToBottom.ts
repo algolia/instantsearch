@@ -18,6 +18,12 @@ export interface StickToBottomState {
     behavior: 'instant' | Required<SpringAnimation>;
     ignoreEscapes: boolean;
     promise: Promise<boolean>;
+
+    /**
+     * The `scrollToBottom()` call driving this animation. A call that gets
+     * superseded needs to know whether the animation is its own to clear.
+     */
+    scrollId: number;
   };
   lastTick?: number;
   velocity: number;
@@ -371,6 +377,19 @@ export function createStickToBottom({
 
         const next = (): Promise<boolean> => {
           const promise = new Promise(requestAnimationFrame).then(() => {
+            // A newer call has taken the scroll, so this one stops driving it —
+            // and takes the animation it installed with it. Left behind, that
+            // record of a scroll which no longer runs is what the next call
+            // joins, and nothing would move again. The newer call owns the
+            // timing from here, so nothing is released here.
+            if (scrollId !== state.latestScrollId) {
+              if (state.animation?.scrollId === scrollId) {
+                state.animation = undefined;
+              }
+
+              return state.isAtBottom;
+            }
+
             if (!state.isAtBottom) {
               state.animation = undefined;
 
@@ -381,7 +400,12 @@ export function createStickToBottom({
             const tick = performance.now();
             const tickDelta =
               (tick - (state.lastTick ?? tick)) / SIXTY_FPS_INTERVAL_MS;
-            state.animation ||= { behavior, promise, ignoreEscapes };
+            state.animation ||= {
+              behavior,
+              promise,
+              ignoreEscapes,
+              scrollId,
+            };
 
             if (state.animation.behavior === behavior) {
               state.lastTick = tick;
