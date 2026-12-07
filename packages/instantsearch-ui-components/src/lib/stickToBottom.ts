@@ -30,6 +30,13 @@ export interface StickToBottomState {
    */
   explicitScrolling: boolean;
 
+  /**
+   * Id of the newest `scrollToBottom()` call. Only that call's cleanup frame
+   * may release the scroll state, because a call that starts in the same frame
+   * as an earlier one's cleanup would otherwise lose its protection.
+   */
+  latestScrollId: number;
+
   escapedFromLock: boolean;
   isAtBottom: boolean;
   isNearBottom: boolean;
@@ -229,6 +236,7 @@ export function createStickToBottom({
         accumulated: 0,
         velocity: 0,
         explicitScrolling: false,
+        latestScrollId: 0,
 
         get scrollTop() {
           return scrollRef.current?.scrollTop ?? 0;
@@ -327,6 +335,10 @@ export function createStickToBottom({
         ) {
           return false;
         }
+
+        // This call is now the newest one, so its cleanup frame below is the
+        // one that releases the scroll state.
+        const scrollId = ++state.latestScrollId;
 
         if (!scrollOptions.preserveScrollPosition) {
           setIsAtBottom(true);
@@ -436,7 +448,10 @@ export function createStickToBottom({
 
           return promise.then((result) => {
             requestAnimationFrame(() => {
-              if (!state.animation) {
+              // A scroll started in this frame keeps its own velocity and its
+              // protection against content growth, so only the newest call
+              // clears anything.
+              if (!state.animation && scrollId === state.latestScrollId) {
                 state.lastTick = undefined;
                 state.velocity = 0;
                 state.explicitScrolling = false;

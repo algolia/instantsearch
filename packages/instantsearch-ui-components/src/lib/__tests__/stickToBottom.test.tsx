@@ -407,5 +407,46 @@ describe('useStickToBottom', () => {
       expect(scroll.scrollTop).toBe(499);
       expect(instance.state.isAtBottom).toBe(true);
     });
+
+    test('keeps protecting a scroll that starts in the cleanup frame of the one before it', async () => {
+      const { scroll, box } = await renderAtBottom();
+
+      box.scrollHeight = 600;
+      act(() => resize({ width: 300, height: 600 }));
+      await runFrames(60);
+      expect(scroll.scrollTop).toBe(399);
+
+      // Sending again the moment the first scroll resolves: that resolution is
+      // the tick which queued the first scroll's cleanup frame, so the cleanup
+      // runs against the scroll that has just started.
+      let secondScroll = false;
+      act(() => {
+        Promise.resolve(instance.scrollToBottom()).then(() => {
+          if (!secondScroll) {
+            secondScroll = true;
+            // The reply that landed with the first scroll has some height of
+            // its own, so the second scroll still has ground to cover.
+            box.scrollHeight = 700;
+            instance.scrollToBottom();
+          }
+        });
+      });
+
+      for (let frame = 0; frame < 200 && !secondScroll; frame++) {
+        await runFrames(1);
+      }
+      expect(secondScroll).toBe(true);
+
+      // That cleanup frame.
+      await runFrames(2);
+      expect(instance.state.explicitScrolling).toBe(true);
+
+      box.scrollHeight = 1000;
+      act(() => resize({ width: 300, height: 1000 }));
+      await runFrames(120);
+
+      expect(scroll.scrollTop).toBe(899);
+      expect(instance.state.isAtBottom).toBe(true);
+    });
   });
 });
