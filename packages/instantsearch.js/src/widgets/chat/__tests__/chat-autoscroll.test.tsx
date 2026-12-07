@@ -16,20 +16,27 @@ import chat from '../chat';
 // every message/status update instead.
 jest.mock('../../../lib/useStickToBottom', () => {
   const scrollToBottom = jest.fn();
+  const useStickToBottom = jest.fn(() => ({
+    scrollRef: { current: null },
+    contentRef: { current: null },
+    scrollToBottom,
+    isAtBottom: true,
+  }));
   return {
     __esModule: true,
-    useStickToBottom: () => ({
-      scrollRef: { current: null },
-      contentRef: { current: null },
-      scrollToBottom,
-      isAtBottom: true,
-    }),
+    useStickToBottom,
     scrollToBottomSpy: scrollToBottom,
+    useStickToBottomSpy: useStickToBottom,
   };
 });
 
-const { scrollToBottomSpy }: { scrollToBottomSpy: jest.Mock } =
-  jest.requireMock('../../../lib/useStickToBottom');
+const {
+  scrollToBottomSpy,
+  useStickToBottomSpy,
+}: {
+  scrollToBottomSpy: jest.Mock;
+  useStickToBottomSpy: jest.Mock;
+} = jest.requireMock('../../../lib/useStickToBottom');
 
 const STREAM = [
   '{"type":"start","messageId":"a1"}',
@@ -48,6 +55,42 @@ const STREAM = [
 describe('chat auto-scroll while streaming', () => {
   beforeEach(() => {
     scrollToBottomSpy.mockClear();
+    useStickToBottomSpy.mockClear();
+  });
+
+  test('forwards scrollOptions to the stick-to-bottom hook', async () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+
+    const search = instantsearch({
+      indexName: 'indexName',
+      searchClient: createSearchClient(),
+    });
+
+    search.addWidgets([
+      chat({
+        container,
+        disableTriggerValidation: true,
+        scrollOptions: { autoScroll: false },
+        transport: {
+          fetch: () =>
+            Promise.resolve(
+              new Response(STREAM, {
+                headers: { 'Content-Type': 'text/event-stream' },
+              })
+            ),
+        },
+      }),
+    ]);
+
+    search.start();
+    await wait(0);
+
+    expect(useStickToBottomSpy).toHaveBeenCalledWith({
+      initial: 'smooth',
+      resize: 'smooth',
+      autoScroll: false,
+    });
   });
 
   test('scrolls to a submitted message, then preserves position while streaming', async () => {

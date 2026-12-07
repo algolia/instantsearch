@@ -76,6 +76,7 @@ import type {
   ClientSideToolComponentProps,
   ClientSideTools,
   RecordWithObjectID,
+  StickToBottomOptions,
   UserClientSideTool,
 } from 'instantsearch-ui-components';
 import type { ComponentProps } from 'preact';
@@ -265,6 +266,7 @@ type ChatWrapperProps = {
     onSuggestionClick: (suggestion: string) => void;
     suggestionsComponent: ComponentProps<typeof Chat>['suggestionsComponent'];
   };
+  scrollOptions?: StickToBottomOptions;
   state: ReturnType<typeof createLocalState>;
 };
 
@@ -293,12 +295,14 @@ function ChatWrapper({
   messagesProps,
   promptProps,
   suggestionsProps,
+  scrollOptions,
   state,
 }: ChatWrapperProps) {
   const { scrollRef, contentRef, scrollToBottom, isAtBottom } =
     useStickToBottom({
       initial: 'smooth',
       resize: 'smooth',
+      ...scrollOptions,
     });
   const sendMessageAndScrollToBottom = useCallback<
     ChatRenderState['sendMessage']
@@ -422,6 +426,7 @@ const createRenderer = <THit extends RecordWithObjectID = RecordWithObjectID>({
   shouldShowLoader,
   loaderShowDelay,
   loaderMinDuration,
+  scrollOptions,
   isInlineLayoutTemplate,
 }: {
   containerNode: HTMLElement;
@@ -436,6 +441,7 @@ const createRenderer = <THit extends RecordWithObjectID = RecordWithObjectID>({
   shouldShowLoader: ChatMessagesProps['shouldShowLoader'];
   loaderShowDelay: ChatMessagesProps['loaderShowDelay'];
   loaderMinDuration: ChatMessagesProps['loaderMinDuration'];
+  scrollOptions: StickToBottomOptions;
   isInlineLayoutTemplate: boolean;
 }): Renderer<ChatRenderState, Partial<ChatWidgetParams>> => {
   const state = createLocalState();
@@ -921,6 +927,7 @@ const createRenderer = <THit extends RecordWithObjectID = RecordWithObjectID>({
             promptRef,
             autoFocus: !isOpenStatePersistenceEnabled || isInlineLayoutTemplate,
           }}
+          scrollOptions={scrollOptions}
           state={state}
           suggestionsProps={{
             suggestions,
@@ -1310,6 +1317,16 @@ type ChatWidgetParams<THit extends RecordWithObjectID = RecordWithObjectID> = {
   showReasoning?: boolean;
 
   /**
+   * Options for the history's stick-to-bottom behavior, merged over the
+   * defaults `{ initial: 'smooth', resize: 'smooth' }`.
+   *
+   * Set `autoScroll: false` to stop the history from following content while
+   * a reply streams in. Sending a message and the scroll-to-bottom button
+   * still scroll.
+   */
+  scrollOptions?: StickToBottomOptions;
+
+  /**
    * Where the loader renders: as its own row after the last message
    * (`messages-end`, the default) or inside the streaming assistant message
    * (`message-inline`).
@@ -1363,6 +1380,7 @@ export default (function chat<
     shouldShowLoader,
     loaderShowDelay,
     loaderMinDuration,
+    scrollOptions = {},
     ...options
   } = widgetParams || {};
 
@@ -1402,6 +1420,7 @@ export default (function chat<
     shouldShowLoader,
     loaderShowDelay,
     loaderMinDuration,
+    scrollOptions,
     isInlineLayoutTemplate,
   });
 
