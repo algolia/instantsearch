@@ -15,6 +15,7 @@ const AutocompleteSearchComponent = createAutocompleteSearchComponent({
 export type AutocompleteSearchProps = {
   inputProps: ComponentProps<'input'>;
   clearQuery: () => void;
+  onSubmitQuery?: (query: string) => void;
   onQueryChange?: (query: string) => void;
   query: string;
   isSearchStalled: boolean;
@@ -29,6 +30,7 @@ export type AutocompleteSearchProps = {
 export function AutocompleteSearch({
   inputProps,
   clearQuery,
+  onSubmitQuery,
   onQueryChange,
   query,
   isSearchStalled,
@@ -49,6 +51,7 @@ export function AutocompleteSearch({
         },
       }}
       onClear={clearQuery}
+      onSubmitQuery={onSubmitQuery}
       query={query}
       isSearchStalled={isSearchStalled}
       onCancel={onCancel}

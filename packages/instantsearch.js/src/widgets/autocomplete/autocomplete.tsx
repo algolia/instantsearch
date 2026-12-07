@@ -620,7 +620,26 @@ function AutocompleteWrapper<TItem extends BaseHit>({
       | Partial<ChatRenderState>
       | undefined;
 
+  const submitQuery = (query: string, source: 'input' | 'item') => {
+    if (
+      !submitsToPanel &&
+      !isSearchPage &&
+      typeof getSearchPageURL !== 'undefined'
+    ) {
+      const indexUiState =
+        instantSearchInstance.getUiState()[parentIndex!.getIndexId()];
+      if (source === 'input' && query) {
+        storage.onAdd(query);
+      }
+      window.location.href = getSearchPageURL({ ...indexUiState, query });
+      return;
+    }
+
+    onRefine(query);
+  };
+
   const {
+    submitQuery: handleFormSubmit,
     getInputProps,
     getItemProps,
     getPanelProps,
@@ -632,6 +651,7 @@ function AutocompleteWrapper<TItem extends BaseHit>({
     indices: indicesForPropGettersWithPromptSuggestions,
     indicesConfig: indicesConfigForPropGetters,
     onRefine,
+    onSubmitQuery: (query) => submitQuery(query, 'input'),
     onSelect:
       userOnSelect ??
       (({ query, item, setQuery, url }) => {
@@ -670,18 +690,7 @@ function AutocompleteWrapper<TItem extends BaseHit>({
           return;
         }
 
-        if (
-          !submitsToPanel &&
-          !isSearchPage &&
-          typeof getSearchPageURL !== 'undefined'
-        ) {
-          const indexUiState =
-            instantSearchInstance.getUiState()[parentIndex!.getIndexId()];
-          window.location.href = getSearchPageURL({ ...indexUiState, query });
-          return;
-        }
-
-        setQuery(query);
+        submitQuery(query, 'item');
       }),
     onApply: (query: string) => {
       refineAutocomplete(query);
@@ -843,6 +852,7 @@ function AutocompleteWrapper<TItem extends BaseHit>({
   const searchBoxContent = (
     <AutocompleteSearchBox
       query={localQuery}
+      onSubmitQuery={handleFormSubmit}
       inputProps={{
         ...inputProps,
         onFocus: (event: unknown) => {

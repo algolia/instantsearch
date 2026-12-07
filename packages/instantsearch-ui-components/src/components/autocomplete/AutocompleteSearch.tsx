@@ -15,6 +15,7 @@ import type { AutocompleteClassNames } from './Autocomplete';
 export type AutocompleteSearchProps = {
   inputProps: ComponentProps<'input'>;
   onClear: () => void;
+  onSubmitQuery?: (query: string) => void;
   query: string;
   isSearchStalled: boolean;
   onCancel?: () => void;
@@ -30,6 +31,7 @@ export function createAutocompleteSearchComponent({ createElement }: Renderer) {
     const {
       inputProps,
       onClear,
+      onSubmitQuery,
       query,
       isSearchStalled,
       onCancel,
@@ -52,6 +54,7 @@ export function createAutocompleteSearchComponent({ createElement }: Renderer) {
         role="search"
         onSubmit={(e) => {
           e.preventDefault();
+          onSubmitQuery?.(query);
         }}
         onReset={() => inputRef.current?.focus()}
       >

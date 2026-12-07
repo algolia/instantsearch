@@ -54,6 +54,7 @@ export type UsePropGetters<TItem extends BaseHit> = (params: {
   }>;
   indicesConfig: Array<AutocompleteIndexConfig<TItem>>;
   onRefine: (query: string) => void;
+  onSubmitQuery?: (query: string) => void;
   onSelect: NonNullable<AutocompleteIndexConfig<TItem>['onSelect']>;
   onApply: (query: string) => void;
   /**
@@ -93,6 +94,7 @@ export type UsePropGetters<TItem extends BaseHit> = (params: {
    */
   id?: string;
 }) => {
+  submitQuery: (query: string) => void;
   getInputProps: GetInputProps;
   getItemProps: GetItemProps;
   getPanelProps: GetPanelProps;
@@ -122,6 +124,7 @@ export function createAutocompletePropGetters({
     indices,
     indicesConfig,
     onRefine,
+    onSubmitQuery = onRefine,
     onSelect: globalOnSelect,
     onApply,
     onSubmit,
@@ -200,10 +203,10 @@ export function createAutocompletePropGetters({
         }
       }
 
-      const actualDescendant = override.activeDescendant ?? activeDescendant;
+      const actualDescendant = override.activeDescendant;
 
       if (!actualDescendant && override.query !== undefined) {
-        onRefine(override.query);
+        onSubmitQuery(override.query);
       }
 
       if (actualDescendant && items.has(actualDescendant)) {
@@ -225,6 +228,7 @@ export function createAutocompletePropGetters({
     };
 
     return {
+      submitQuery: (query) => submit({ query }),
       getInputProps: () => ({
         id: getElementId('input'),
         ref: inputRef,
@@ -262,7 +266,11 @@ export function createAutocompletePropGetters({
               break;
             }
             case 'Enter': {
-              submit({ query: (event.target as HTMLInputElement).value });
+              event.preventDefault();
+              submit({
+                query: (event.target as HTMLInputElement).value,
+                activeDescendant,
+              });
               break;
             }
             case 'Tab':

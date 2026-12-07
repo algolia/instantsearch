@@ -733,7 +733,12 @@ const testSetups = {
     await nextTick();
   },
   async createAutocompleteWidgetTests({ instantSearchOptions, widgetParams }) {
-    const { slots = {}, renderChat = false, ...props } = widgetParams;
+    const {
+      slots = {},
+      renderChat = false,
+      renderHits,
+      ...props
+    } = widgetParams;
 
     mountApp(
       {
@@ -743,6 +748,7 @@ const testSetups = {
               props,
               scopedSlots: slots,
             }),
+            renderHits && h(AisHits),
             renderChat &&
               h(AisChat, { props: { agentId: 'autocompleteChatAgentId' } }),
             h(GlobalErrorSwallower),
