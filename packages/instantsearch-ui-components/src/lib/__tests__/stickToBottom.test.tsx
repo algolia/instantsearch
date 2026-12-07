@@ -352,5 +352,60 @@ describe('useStickToBottom', () => {
 
       expect(scroll.scrollTop).toBe(399);
     });
+
+    test('lets an explicit scroll finish when content grows mid-flight', async () => {
+      const { scroll, box } = await renderAtBottom();
+
+      box.scrollHeight = 600;
+      act(() => resize({ width: 300, height: 600 }));
+      await runFrames(60);
+      expect(scroll.scrollTop).toBe(399);
+
+      // Sending a message starts a scroll, and the reply streams in while it
+      // is still on its way down.
+      act(() => {
+        instance.scrollToBottom();
+      });
+      await runFrames(2);
+
+      box.scrollHeight = 800;
+      act(() => resize({ width: 300, height: 800 }));
+      await runFrames(120);
+
+      expect(scroll.scrollTop).toBe(699);
+      expect(instance.state.isAtBottom).toBe(true);
+    });
+
+    test('stays at the top when the initial scroll is turned off as well', async () => {
+      const { container } = render(
+        createElement(Harness, {
+          options: { autoScroll: false, initial: false },
+        })
+      );
+      const scroll = container.firstElementChild as HTMLDivElement;
+      const box = { hidden: false, scrollHeight: 500 };
+      mockScrollBox(scroll, box);
+
+      act(() => resize({ width: 300, height: 500 }));
+      await runFrames(60);
+
+      expect(scroll.scrollTop).toBe(0);
+      expect(instance.state.isAtBottom).toBe(false);
+
+      box.scrollHeight = 600;
+      act(() => resize({ width: 300, height: 600 }));
+      await runFrames(60);
+
+      expect(scroll.scrollTop).toBe(0);
+      expect(instance.state.isAtBottom).toBe(false);
+
+      act(() => {
+        instance.scrollToBottom();
+      });
+      await runFrames(120);
+
+      expect(scroll.scrollTop).toBe(499);
+      expect(instance.state.isAtBottom).toBe(true);
+    });
   });
 });

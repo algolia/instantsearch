@@ -318,8 +318,9 @@ export function createStickToBottom({
         }
 
         // Automatic calls (content growth, streaming updates) pass
-        // `preserveScrollPosition`. When auto-scroll is off they must not
-        // move the reader; explicit calls still do.
+        // `preserveScrollPosition`. When auto-scroll is off they must not move
+        // the reader; explicit calls, and the one initial scroll the resize
+        // observer lets through, still do.
         if (
           optionsRef.current.autoScroll === false &&
           scrollOptions.preserveScrollPosition
@@ -685,9 +686,12 @@ export function createStickToBottom({
             }
           } else {
             /**
-             * If it's a positive resize, scroll to the bottom when
-             * we're already at the bottom. The first layout still starts at
-             * the latest message even when auto-scroll is off.
+             * If it's a positive resize, scroll to the bottom when we're
+             * already at the bottom. With auto-scroll off, the first layout is
+             * the only automatic scroll the reader gets, so it goes through
+             * even though nothing has scrolled yet — unless `initial` is off
+             * too: that leaves `isAtBottom` false, which is exactly the gate
+             * `preserveScrollPosition` respects.
              */
             const animation = mergeAnimations(
               optionsRef.current,
@@ -695,11 +699,13 @@ export function createStickToBottom({
                 ? optionsRef.current.resize
                 : optionsRef.current.initial
             );
+            const forceToBottom =
+              !autoScroll && optionsRef.current.initial !== false;
 
             scrollToBottom({
               animation,
               wait: true,
-              preserveScrollPosition: autoScroll,
+              preserveScrollPosition: !forceToBottom,
               duration:
                 animation === 'instant'
                   ? undefined
