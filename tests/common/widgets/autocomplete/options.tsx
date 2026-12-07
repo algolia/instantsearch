@@ -1898,6 +1898,175 @@ export function createOptionsTests(
       );
     });
 
+    describe('submitTarget: page', () => {
+      const storageKey = 'autocomplete-typed-query-test';
+      let originalURL: string;
+
+      beforeEach(() => {
+        originalURL = window.location.href;
+      });
+
+      afterEach(() => {
+        window.history.replaceState(window.history.state, '', originalURL);
+        localStorage.removeItem(storageKey);
+      });
+
+      async function setupHomepage(
+        hits: Array<{ objectID: string; query: string }>
+      ) {
+        const searchClient = createMockedSearchClient(
+          createMultiSearchResponse(
+            createSingleSearchResponse({ index: 'query_suggestions', hits })
+          )
+        );
+        const getSearchPageURL = jest.fn(() => '#typed-query');
+        const options = {
+          showRecent: { storageKey },
+          showQuerySuggestions: { indexName: 'query_suggestions' },
+        };
+        await setup({
+          instantSearchOptions: { indexName: 'products', searchClient },
+          widgetParams: {
+            javascript: { ...options, getSearchPageURL },
+            react: { ...options, getSearchPageURL },
+            vue: { ...options, getSearchPageUrl: getSearchPageURL },
+          },
+        });
+        await act(async () => {
+          userEvent.click(screen.getByRole('combobox'));
+          await wait(0);
+        });
+        await act(async () => {
+          await userEvent.paste(screen.getByRole('combobox'), 'headphones');
+          await wait(0);
+        });
+        (searchClient.search as jest.Mock).mockClear();
+        return { searchClient, getSearchPageURL };
+      }
+
+      test('navigates on Enter when there are no suggestions', async () => {
+        const { searchClient, getSearchPageURL } = await setupHomepage([]);
+        await act(async () => {
+          userEvent.keyboard('{Enter}');
+          await wait(0);
+        });
+
+        expect(getSearchPageURL).toHaveBeenCalledTimes(1);
+        expect(getSearchPageURL).toHaveBeenCalledWith(
+          expect.objectContaining({ query: 'headphones' })
+        );
+        expect(window.location.hash).toBe('#typed-query');
+        expect(getRequests(searchClient)).not.toContainEqual(
+          expect.objectContaining({ indexName: 'products' })
+        );
+        expect(
+          document.querySelector('.ais-AutocompleteRecentSearchesItem')
+        ).toHaveTextContent('headphones');
+      });
+
+      test('submits the input text when clicking Submit with a suggestion highlighted', async () => {
+        const { getSearchPageURL, searchClient } = await setupHomepage([
+          { objectID: '1', query: 'wireless headphones' },
+        ]);
+        await act(async () => {
+          userEvent.keyboard('{ArrowDown}');
+          await wait(0);
+        });
+        expect(screen.getByRole('row', { selected: true })).toHaveTextContent(
+          'wireless headphones'
+        );
+        await act(async () => {
+          userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+          await wait(0);
+        });
+
+        expect(getSearchPageURL).toHaveBeenCalledTimes(1);
+        expect(getSearchPageURL).toHaveBeenCalledWith(
+          expect.objectContaining({ query: 'headphones' })
+        );
+        expect(window.location.hash).toBe('#typed-query');
+        expect(getRequests(searchClient)).not.toContainEqual(
+          expect.objectContaining({ indexName: 'products' })
+        );
+      });
+
+      test('submits the visible query before the input is focused', async () => {
+        const showRecent = { storageKey };
+        const getSearchPageURL = jest.fn(() => '#initial-query');
+        await setup({
+          instantSearchOptions: {
+            indexName: 'products',
+            searchClient: createMockedSearchClient(
+              createMultiSearchResponse(
+                createSingleSearchResponse({ hits: [] })
+              )
+            ),
+            initialUiState: { products: { query: 'headphones' } },
+          },
+          widgetParams: {
+            javascript: { getSearchPageURL, showRecent },
+            react: { getSearchPageURL, showRecent },
+            vue: { getSearchPageUrl: getSearchPageURL, showRecent },
+          },
+        });
+        await act(async () => {
+          await wait(0);
+        });
+        expect(screen.getByRole('combobox')).toHaveValue('headphones');
+        await act(async () => {
+          userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+          await wait(0);
+        });
+        expect(getSearchPageURL).toHaveBeenCalledWith(
+          expect.objectContaining({ query: 'headphones' })
+        );
+        expect(window.location.hash).toBe('#initial-query');
+        await act(async () => {
+          userEvent.click(screen.getByRole('combobox'));
+          await wait(0);
+        });
+        expect(
+          document.querySelector('.ais-AutocompleteRecentSearchesItem')
+        ).toHaveTextContent('headphones');
+      });
+
+      test('refines the results page in place when a search-page URL is configured', async () => {
+        const searchClient = createMockedSearchClient(
+          createMultiSearchResponse(createSingleSearchResponse({ hits: [] }))
+        );
+        const getSearchPageURL = jest.fn(() => '#unexpected');
+        await setup({
+          instantSearchOptions: { indexName: 'products', searchClient },
+          widgetParams: {
+            javascript: { renderHits: true, getSearchPageURL },
+            react: { renderHits: true, getSearchPageURL },
+            vue: { renderHits: true, getSearchPageUrl: getSearchPageURL },
+          },
+        });
+        await act(async () => {
+          userEvent.click(screen.getByRole('combobox'));
+          await wait(0);
+        });
+        await act(async () => {
+          await userEvent.paste(screen.getByRole('combobox'), 'headphones');
+          await wait(0);
+        });
+        (searchClient.search as jest.Mock).mockClear();
+        await act(async () => {
+          userEvent.keyboard('{Enter}');
+          await wait(0);
+        });
+
+        expect(getSearchPageURL).not.toHaveBeenCalled();
+        expect(getRequests(searchClient)).toContainEqual(
+          expect.objectContaining({
+            indexName: 'products',
+            params: expect.objectContaining({ query: 'headphones' }),
+          })
+        );
+      });
+    });
+
     describe('submitTarget: panel', () => {
       test('only refines the autocomplete and keeps the panel open when selecting an item', async () => {
         const searchClient = createMockedSearchClient(
@@ -1980,6 +2149,7 @@ export function createOptionsTests(
           )
         );
 
+        const getSearchPageURL = jest.fn(() => '#unexpected');
         await setup({
           instantSearchOptions: {
             indexName: 'products',
@@ -1987,14 +2157,17 @@ export function createOptionsTests(
           },
           widgetParams: {
             javascript: {
+              getSearchPageURL,
               showQuerySuggestions: { indexName: 'query_suggestions' },
               submitTarget: 'panel',
             },
             react: {
+              getSearchPageURL,
               showQuerySuggestions: { indexName: 'query_suggestions' },
               submitTarget: 'panel',
             },
             vue: {
+              getSearchPageUrl: getSearchPageURL,
               showQuerySuggestions: { indexName: 'query_suggestions' },
               submitTarget: 'panel',
             },
@@ -2026,6 +2199,7 @@ export function createOptionsTests(
 
         expect(input).toHaveAttribute('aria-expanded', 'true');
         expect(input).toHaveFocus();
+        expect(getSearchPageURL).not.toHaveBeenCalled();
         expect(
           getRequests(searchClient).filter(
             ({ indexName }) => indexName === 'products'

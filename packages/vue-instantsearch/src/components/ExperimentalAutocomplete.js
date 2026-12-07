@@ -859,6 +859,27 @@ export default {
       const getChatRenderState = () =>
         instantSearchInstance.renderState[parentIndex.getIndexId()]?.chat;
 
+      const submitQuery = (query, source) => {
+        if (
+          this.submitTarget !== 'panel' &&
+          !isSearchPage &&
+          typeof this.getSearchPageUrl !== 'undefined'
+        ) {
+          const indexUiState =
+            instantSearchInstance.getUiState()[parentIndex.getIndexId()];
+          if (source === 'input' && query) {
+            storage.onAdd(query);
+          }
+          window.location.href = this.getSearchPageUrl({
+            ...indexUiState,
+            query,
+          });
+          return;
+        }
+
+        onRefine(query);
+      };
+
       const defaultOnSelect = ({ query, item, setQuery, url }) => {
         if (isPromptSuggestion(item)) {
           const chatRenderState = getChatRenderState();
@@ -895,24 +916,11 @@ export default {
           return;
         }
 
-        if (
-          this.submitTarget !== 'panel' &&
-          !isSearchPage &&
-          typeof this.getSearchPageUrl !== 'undefined'
-        ) {
-          const indexUiState =
-            instantSearchInstance.getUiState()[parentIndex.getIndexId()];
-          window.location.href = this.getSearchPageUrl({
-            ...indexUiState,
-            query,
-          });
-          return;
-        }
-
-        setQuery(query);
+        submitQuery(query, 'item');
       };
 
       const {
+        submitQuery: handleFormSubmit,
         getInputProps,
         getItemProps,
         getPanelProps,
@@ -924,6 +932,7 @@ export default {
         indices: indicesForPropGettersWithPromptSuggestions,
         indicesConfig: indicesConfigForPropGetters,
         onRefine,
+        onSubmitQuery: (query) => submitQuery(query, 'input'),
         onSelect: this.onSelect ?? defaultOnSelect,
         onApply: (query) => {
           refineAutocomplete(query);
@@ -1095,6 +1104,7 @@ export default {
       };
 
       const searchBoxContent = createElement(ui.SearchBox, {
+        onSubmitQuery: handleFormSubmit,
         query: localQuery,
         inputProps: {
           ...inputProps,

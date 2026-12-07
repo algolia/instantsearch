@@ -451,11 +451,16 @@ const testSetups: TestSetupsMap<TestSuites, 'react'> = {
     );
   },
   createAutocompleteWidgetTests({ instantSearchOptions, widgetParams }) {
-    const { renderChat = false, ...autocompleteWidgetParams } = widgetParams;
+    const {
+      renderChat = false,
+      renderHits,
+      ...autocompleteWidgetParams
+    } = widgetParams;
 
     render(
       <InstantSearch {...instantSearchOptions}>
         <Autocomplete {...autocompleteWidgetParams} />
+        {renderHits && <Hits />}
         {/*
           A dedicated id: the `agentId` the chat suites use keys persisted
           messages in `sessionStorage` that leak across tests in this file.

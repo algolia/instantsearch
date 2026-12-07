@@ -11,6 +11,7 @@ import {
   createAutocompleteSuggestionComponent,
   createAutocompleteRecentSearchComponent,
   createAutocompleteStorage,
+  createRecentSearchStorage,
   cx,
   getPromptSuggestionHits,
   isPromptSuggestion,
@@ -460,7 +461,7 @@ type InnerAutocompleteProps<TItem extends BaseHit> = Omit<
   refineSearchBox: ReturnType<typeof useSearchBox>['refine'];
   isSearchStalled: boolean;
   indexUiState: IndexUiState;
-  isSearchPage: boolean;
+  navigateToSearchPage?: (query: string) => void;
   translations: AutocompleteTranslations;
   chatRenderState?: Partial<ChatRenderState>;
   recentSearchConfig?: {
@@ -489,6 +490,7 @@ export function Autocomplete<TItem extends BaseHit = BaseHit>(
     translations: userTranslations = {},
     transformItems,
     requiresSearch = true,
+    getSearchPageURL,
     ...restProps
   } = props;
   const { autoFocus, placeholder, classNames } = restProps as {
@@ -776,6 +778,13 @@ export function Autocomplete<TItem extends BaseHit = BaseHit>(
     [indexRenderState]
   );
 
+  const navigateToSearchPage =
+    props.submitTarget !== 'panel' && !isSearchPage && getSearchPageURL
+      ? (query: string) => {
+          window.location.href = getSearchPageURL({ ...indexUiState, query });
+        }
+      : undefined;
+
   const {
     indices: _unusedIndices,
     feeds: _unusedFeeds,
@@ -810,7 +819,6 @@ export function Autocomplete<TItem extends BaseHit = BaseHit>(
       classNames: _shellUnusedClassNames,
       aiMode: _shellUnusedAiMode,
       panelComponent: _shellUnusedPanelComponent,
-      getSearchPageURL: _shellUnusedGetSearchPageURL,
       onSelect: _shellUnusedOnSelect,
       submitTarget: _shellUnusedSubmitTarget,
       ...shellRootProps
@@ -860,6 +868,18 @@ export function Autocomplete<TItem extends BaseHit = BaseHit>(
               placeholder,
               onFocus: activateWithQueryMirror,
             }}
+            onSubmitQuery={(query) => {
+              if (showRecent && query) {
+                createRecentSearchStorage(showRecent).onAdd(query);
+              }
+              if (navigateToSearchPage) {
+                navigateToSearchPage(query);
+              } else if (props.submitTarget === 'panel') {
+                activateWithQueryMirror();
+              } else {
+                refine(query);
+              }
+            }}
             clearQuery={() => {}}
             query={indexUiState.query ?? ''}
             isSearchStalled={false}
@@ -891,7 +911,7 @@ export function Autocomplete<TItem extends BaseHit = BaseHit>(
       refineSearchBox={refine}
       isSearchStalled={isSearchStalled}
       indexUiState={indexUiState}
-      isSearchPage={isSearchPage}
+      navigateToSearchPage={navigateToSearchPage}
       showRecent={showRecent}
       recentSearchConfig={recentSearchConfig}
       showQuerySuggestions={normalizedShowQuerySuggestions}
@@ -945,10 +965,9 @@ function InnerAutocomplete<TItem extends BaseHit = BaseHit>({
   indicesConfig,
   refineSearchBox,
   isSearchStalled,
-  getSearchPageURL,
   onSelect: userOnSelect,
   indexUiState,
-  isSearchPage,
+  navigateToSearchPage,
   panelComponent: PanelComponent,
   showRecent,
   recentSearchConfig,
@@ -1070,7 +1089,26 @@ function InnerAutocomplete<TItem extends BaseHit = BaseHit>({
   const shouldHideEmptyPanel =
     allIndicesEmpty && recentEmpty && !hasNoResultsTemplate && !PanelComponent;
 
+  const onRefine = (query: string) => {
+    refineAutocomplete(query);
+    refineParent(query);
+    storage.onAdd(query);
+  };
+
+  const submitQuery = (query: string, source: 'input' | 'item') => {
+    if (navigateToSearchPage) {
+      if (source === 'input' && query) {
+        storage.onAdd(query);
+      }
+      navigateToSearchPage(query);
+      return;
+    }
+
+    onRefine(query);
+  };
+
   const {
+    submitQuery: handleFormSubmit,
     getInputProps,
     getItemProps,
     getPanelProps,
@@ -1082,11 +1120,8 @@ function InnerAutocomplete<TItem extends BaseHit = BaseHit>({
     id: domId,
     indices: indicesForPropGettersWithPromptSuggestions,
     indicesConfig: indicesConfigForPropGetters,
-    onRefine: (query) => {
-      refineAutocomplete(query);
-      refineParent(query);
-      storage.onAdd(query);
-    },
+    onRefine,
+    onSubmitQuery: (query) => submitQuery(query, 'input'),
     onApply: (query) => {
       refineAutocomplete(query);
     },
@@ -1126,16 +1161,7 @@ function InnerAutocomplete<TItem extends BaseHit = BaseHit>({
           return;
         }
 
-        if (
-          !submitsToPanel &&
-          !isSearchPage &&
-          typeof getSearchPageURL !== 'undefined'
-        ) {
-          window.location.href = getSearchPageURL({ ...indexUiState, query });
-          return;
-        }
-
-        setQuery(query);
+        submitQuery(query, 'item');
       }),
     onSubmit: () => {
       // Close the detached modal when form is submitted
@@ -1244,6 +1270,7 @@ function InnerAutocomplete<TItem extends BaseHit = BaseHit>({
   const searchBoxContent = (
     <AutocompleteSearch
       inputProps={getInputProps()}
+      onSubmitQuery={handleFormSubmit}
       clearQuery={() => {
         refineParent('');
         refineAutocomplete('');

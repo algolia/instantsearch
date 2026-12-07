@@ -742,7 +742,11 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
       .start();
   },
   createAutocompleteWidgetTests({ instantSearchOptions, widgetParams }) {
-    const { renderChat = false, ...autocompleteWidgetParams } = widgetParams;
+    const {
+      renderChat = false,
+      renderHits,
+      ...autocompleteWidgetParams
+    } = widgetParams;
 
     instantsearch(instantSearchOptions)
       .addWidgets([
@@ -750,6 +754,9 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
           container: document.body.appendChild(document.createElement('div')),
           ...autocompleteWidgetParams,
         } as Parameters<typeof autocomplete>[0]),
+        ...(renderHits
+          ? [hits({ container: document.createElement('div') })]
+          : []),
         ...(renderChat
           ? [
               chat({
