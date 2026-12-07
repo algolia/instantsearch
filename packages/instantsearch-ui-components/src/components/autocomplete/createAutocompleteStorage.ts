@@ -8,8 +8,10 @@ type CreateAutocompleteStorageParams = Pick<
   'useEffect' | 'useMemo' | 'useState'
 >;
 
+type ShowRecent = boolean | { storageKey?: string };
+
 type UseStorageParams<TItem extends Record<string, unknown>> = {
-  showRecent?: boolean | { storageKey?: string };
+  showRecent?: ShowRecent;
   query?: string;
   suggestionsIndexName?: string;
 } & Pick<Parameters<UsePropGetters<TItem>>[0], 'indices' | 'indicesConfig'>;
@@ -26,12 +28,9 @@ export function createAutocompleteStorage({
     indicesConfig,
     suggestionsIndexName,
   }: UseStorageParams<TItem>) {
-    const storageKey =
-      showRecent && typeof showRecent === 'object'
-        ? showRecent.storageKey
-        : undefined;
+    const storageKey = getRecentSearchStorageKey(showRecent);
     const storage = useMemo(
-      () => createStorage({ limit: 5, storageKey }),
+      () => createRecentSearchStorage({ storageKey }),
       [storageKey]
     );
     const [snapshot, setSnapshot] = useState(storage.getSnapshot());
@@ -161,6 +160,17 @@ function getLocalStorage(key: string = LOCAL_STORAGE_KEY) {
       return items ? (JSON.parse(items) as string[]) : [];
     },
   };
+}
+
+function getRecentSearchStorageKey(showRecent?: ShowRecent) {
+  return typeof showRecent === 'object' ? showRecent?.storageKey : undefined;
+}
+
+export function createRecentSearchStorage(showRecent?: ShowRecent) {
+  return createStorage({
+    limit: 5,
+    storageKey: getRecentSearchStorageKey(showRecent),
+  });
 }
 
 export function createStorage({

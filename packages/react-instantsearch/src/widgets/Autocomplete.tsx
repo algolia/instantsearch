@@ -11,6 +11,7 @@ import {
   createAutocompleteSuggestionComponent,
   createAutocompleteRecentSearchComponent,
   createAutocompleteStorage,
+  createRecentSearchStorage,
   cx,
   getPromptSuggestionHits,
   isPromptSuggestion,
@@ -868,6 +869,9 @@ export function Autocomplete<TItem extends BaseHit = BaseHit>(
               onFocus: activateWithQueryMirror,
             }}
             onSubmitQuery={(query) => {
+              if (showRecent && query) {
+                createRecentSearchStorage(showRecent).onAdd(query);
+              }
               if (navigateToSearchPage) {
                 navigateToSearchPage(query);
               } else if (props.submitTarget === 'panel') {

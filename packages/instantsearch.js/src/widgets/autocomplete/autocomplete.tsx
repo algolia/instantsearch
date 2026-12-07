@@ -593,13 +593,17 @@ function AutocompleteWrapper<TItem extends BaseHit>({
     setLocalQuery(query);
     refineAutocomplete(query);
     if (!submitsToPanel) {
+      const parentIndexId = parentIndex!.getIndexId();
+      const isolatedIndexId = isolatedIndex!.getIndexId();
       instantSearchInstance.setUiState((uiState) => ({
         ...uiState,
-        [parentIndex!.getIndexId()]: {
-          ...uiState[parentIndex!.getIndexId()],
+        [parentIndexId]: {
+          ...uiState[parentIndexId],
           query,
         },
-        [isolatedIndex!.getIndexId()]: { query },
+        ...(isolatedIndexId !== parentIndexId && {
+          [isolatedIndexId]: { query },
+        }),
       }));
     }
     query.length > 0 && storage.onAdd(query);

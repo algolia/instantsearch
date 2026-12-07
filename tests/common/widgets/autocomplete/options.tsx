@@ -1991,6 +1991,7 @@ export function createOptionsTests(
       });
 
       test('submits the visible query before the input is focused', async () => {
+        const showRecent = { storageKey };
         const getSearchPageURL = jest.fn(() => '#initial-query');
         await setup({
           instantSearchOptions: {
@@ -2003,9 +2004,9 @@ export function createOptionsTests(
             initialUiState: { products: { query: 'headphones' } },
           },
           widgetParams: {
-            javascript: { getSearchPageURL },
-            react: { getSearchPageURL },
-            vue: { getSearchPageUrl: getSearchPageURL },
+            javascript: { getSearchPageURL, showRecent },
+            react: { getSearchPageURL, showRecent },
+            vue: { getSearchPageUrl: getSearchPageURL, showRecent },
           },
         });
         await act(async () => {
@@ -2020,6 +2021,13 @@ export function createOptionsTests(
           expect.objectContaining({ query: 'headphones' })
         );
         expect(window.location.hash).toBe('#initial-query');
+        await act(async () => {
+          userEvent.click(screen.getByRole('combobox'));
+          await wait(0);
+        });
+        expect(
+          document.querySelector('.ais-AutocompleteRecentSearchesItem')
+        ).toHaveTextContent('headphones');
       });
 
       test('refines the results page in place when a search-page URL is configured', async () => {

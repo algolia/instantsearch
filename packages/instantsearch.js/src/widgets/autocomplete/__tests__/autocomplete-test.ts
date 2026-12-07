@@ -11,6 +11,7 @@ import { wait } from '@instantsearch/testutils/wait';
 
 import instantsearch from '../../..';
 import { walkIndex } from '../../../lib/utils';
+import refinementList from '../../refinement-list/refinement-list';
 import { autocomplete } from '../autocomplete';
 
 describe('autocomplete()', () => {
@@ -784,6 +785,39 @@ describe('autocomplete()', () => {
         'input[type="search"]'
       )!;
       expect(input.value).toBe('macbook');
+    });
+
+    it('preserves a selected filter when submitting before first focus', async () => {
+      const container = document.body.appendChild(
+        document.createElement('div')
+      );
+      const products = {
+        query: 'headphones',
+        refinementList: { brand: ['Sony'] },
+      };
+      const search = instantsearch({
+        indexName: 'products',
+        searchClient: createSearchClient({}),
+        initialUiState: { products },
+      });
+      search.addWidgets([
+        autocomplete({ container }),
+        refinementList({
+          container: document.createElement('div'),
+          attribute: 'brand',
+        }),
+      ]);
+      search.start();
+      await flush();
+      expect(search.getUiState().products).toEqual(products);
+
+      container
+        .querySelector<HTMLButtonElement>('button[type="submit"]')!
+        .click();
+      await flush();
+
+      expect(search.getUiState().products).toEqual(products);
+      search.dispose();
     });
 
     it('uses a namespaced indexId for child indices to avoid collisions with same-named parent indices', async () => {
