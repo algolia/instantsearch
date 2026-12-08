@@ -343,11 +343,9 @@ jobs:
             echo "Updated pull request #${EXISTING}."
             echo "number=${EXISTING}" >> "$GITHUB_OUTPUT"
           else
-            # TODO: restore `--reviewer algolia/frontend-experiences-web` once the
-            # frontend-experiences-bot app is granted (and an org owner approves)
-            # the `Members: Read` permission it needs to resolve a team. Without
-            # it the API returns 422 and fails the step after the pull request
-            # has already been created.
+            # No `--reviewer` here: resolving a team needs a permission the app
+            # may not hold yet (see the next step), and a 422 would fail this
+            # step after the pull request it came for already exists.
             URL=$(gh pr create \
               --repo algolia/docs-new \
               --base "${DOCS_DEFAULT_BRANCH}" \
@@ -360,6 +358,36 @@ jobs:
             echo "number=${URL##*/}" >> "$GITHUB_OUTPUT"
           fi
           echo "opened=true" >> "$GITHUB_OUTPUT"
+
+      # Asking a team to review is the one step here that depends on settings
+      # outside this repository: the frontend-experiences-bot app needs the
+      # org-level `Members: Read` permission to resolve a team, and the team
+      # itself needs read access to docs-new. Either missing gives the same 422
+      # "Could not resolve to a node with the global id of …", and both are
+      # fixed by hand, so this warns rather than failing a run whose pull
+      # request is already open. architecture-refactor.yml and lint-fix.yml
+      # degrade the same way. Re-running for an existing pull request is fine:
+      # the request is additive.
+      - name: Ask the frontend experiences team to review
+        id: review
+        if: ${{ !cancelled() && steps.pr.outputs.number != '' }}
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          REVIEWER_TEAM_SLUG: frontend-experiences-web
+        run: |
+          set -euo pipefail
+
+          if gh api \
+            --method POST \
+            "repos/algolia/docs-new/pulls/${PR_NUMBER}/requested_reviewers" \
+            -f "team_reviewers[]=${REVIEWER_TEAM_SLUG}" \
+            >/dev/null; then
+            echo "requested=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "requested=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Could not request ${REVIEWER_TEAM_SLUG} as a reviewer - add the team manually on the pull request."
+          fi
 
       # A documentation pull request can sit in review across several releases and
       # keep collecting commits, so it can come to document an API that is not
@@ -400,6 +428,7 @@ jobs:
           PR_OPENED: ${{ steps.pr.outputs.opened }}
           PR_NUMBER: ${{ steps.pr.outputs.number }}
           PR_URL: ${{ steps.pr.outputs.url }}
+          REVIEW_REQUESTED: ${{ steps.review.outputs.requested }}
         run: |
           {
             echo "## Release documentation"
@@ -423,6 +452,16 @@ jobs:
               echo ":x: No pull request: the commit step failed, so nothing reached the branch. Check that step's log - it refuses paths outside the docs content directories, and it fails rather than pushing them."
             else
               echo "No pull request: nothing was documented this cycle."
+            fi
+
+            # Only meaningful once a pull request exists, so it stays silent on
+            # preview runs and on a cycle that documented nothing.
+            if [[ "$REVIEW_REQUESTED" == "false" ]]; then
+              echo
+              echo ":warning: Could not ask \`algolia/frontend-experiences-web\` to review - add the team by hand. Either the frontend-experiences-bot app lacks the org-level \`Members: Read\` permission (needs an org owner's approval) or the team has no read access to docs-new."
+            elif [[ "$REVIEW_REQUESTED" == "true" ]]; then
+              echo
+              echo "Asked \`algolia/frontend-experiences-web\` to review."
             fi
 
             # How the sweep ended, whatever happened to the pull request above.
