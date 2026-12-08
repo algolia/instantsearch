@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "algoliasearch": "5",
-    "instantsearch.js": "4.123.0"
+    "instantsearch.js": "4.123.1"
   },
   "keywords": [
     "algolia",
