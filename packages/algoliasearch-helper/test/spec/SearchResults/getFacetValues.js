@@ -311,6 +311,36 @@ test('getFacetValues introduces numeric disjunctive refinements', function () {
   expect(facetValues.length).toBe(2);
 });
 
+test('getFacetValues introduces escaped disjunctive refinements', function () {
+  var searchParams = new SearchParameters({
+    index: 'instant_search',
+    disjunctiveFacets: ['type'],
+    disjunctiveFacetsRefinements: {
+      type: ['\\-5'],
+    },
+  });
+
+  var result = {
+    query: '',
+    facets: {
+      type: {
+        dogs: 1,
+      },
+    },
+  };
+
+  var results = new SearchResults(searchParams, [result, result]);
+
+  var facetValues = results.getFacetValues('type');
+
+  var expected = [
+    { name: '-5', escapedValue: '\\-5', count: 0, isRefined: true },
+    { name: 'dogs', escapedValue: 'dogs', count: 1, isRefined: false },
+  ];
+
+  expect(facetValues).toEqual(expected);
+});
+
 test('getFacetValues(hierarchical) returns escaped facet values', function () {
   var searchParams = new SearchParameters({
     index: 'instant_search',
