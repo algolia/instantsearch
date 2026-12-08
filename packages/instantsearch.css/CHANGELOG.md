@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [8.26.0](https://github.com/algolia/instantsearch/compare/instantsearch.css@8.25.1...instantsearch.css@8.26.0) (2026-12-08)
+
+
+### Features
+
+* **chat:** show queued messages and queue sends while a reply runs ([#7462](https://github.com/algolia/instantsearch/issues/7462)) ([da834a6](https://github.com/algolia/instantsearch/commit/da834a6358b0fd69493ab4289a480b08dfc5898f))
+
+
+
+
+
 ## [8.25.1](https://github.com/algolia/instantsearch/compare/instantsearch.css@8.25.0...instantsearch.css@8.25.1) (2026-11-03)
 
 

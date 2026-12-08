@@ -544,13 +544,10 @@ function SearchResults(state, results, options) {
           state.disjunctiveFacetsRefinements[dfacet].forEach(
             function (refinementValue) {
               // add the disjunctive refinements if it is no more retrieved
-              if (
-                !self.disjunctiveFacets[position].data[refinementValue] &&
-                state.disjunctiveFacetsRefinements[dfacet].indexOf(
-                  unescapeFacetValue(refinementValue)
-                ) > -1
-              ) {
-                self.disjunctiveFacets[position].data[refinementValue] = 0;
+              // (facet data is keyed by the unescaped value, e.g. `-5` for `\-5`)
+              var facetValue = unescapeFacetValue(refinementValue);
+              if (!self.disjunctiveFacets[position].data[facetValue]) {
+                self.disjunctiveFacets[position].data[facetValue] = 0;
               }
             }
           );
