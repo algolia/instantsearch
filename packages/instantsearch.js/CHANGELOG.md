@@ -3,6 +3,31 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [4.124.0](https://github.com/algolia/instantsearch/compare/instantsearch.js@4.123.1...instantsearch.js@4.124.0) (2026-12-08)
+
+
+### Bug Fixes
+
+* **autocomplete:** navigate to the search page on free-text submission ([#7473](https://github.com/algolia/instantsearch/issues/7473)) ([dd6b60d](https://github.com/algolia/instantsearch/commit/dd6b60defc81db66c1c39bd083fdd02d72001fe7))
+* **breadcrumb:** keep the hierarchicalMenu showParentLevel ([#7448](https://github.com/algolia/instantsearch/issues/7448)) ([3200aea](https://github.com/algolia/instantsearch/commit/3200aeabba0be051d7b02adc55f7671703a1564c)), closes [#3325](https://github.com/algolia/instantsearch/issues/3325)
+* **current-refinements:** unescape conjunctive and hierarchical refinements ([#7454](https://github.com/algolia/instantsearch/issues/7454)) ([6608c30](https://github.com/algolia/instantsearch/commit/6608c30be1ac552622515125ae9e1c024e21f906)), closes [#7420](https://github.com/algolia/instantsearch/issues/7420)
+* **numericMenu:** keep 0 bounds in the UI state ([#7465](https://github.com/algolia/instantsearch/issues/7465)) ([6456d82](https://github.com/algolia/instantsearch/commit/6456d8238fc9a27237c65e74fc194f7bfdbc696e)), closes [#6156](https://github.com/algolia/instantsearch/issues/6156)
+* **rating-menu:** stop sending invalid clickedFilters event ([#7455](https://github.com/algolia/instantsearch/issues/7455)) ([5eeedb8](https://github.com/algolia/instantsearch/commit/5eeedb82503f2c47659cea8c75ffdb786656bd3d)), closes [#5085](https://github.com/algolia/instantsearch/issues/5085)
+
+
+### Features
+
+* **chat:** add a shortcut option to openChat ([#7441](https://github.com/algolia/instantsearch/issues/7441)) ([4717a6e](https://github.com/algolia/instantsearch/commit/4717a6ecbffe457e8cda3ad09eba2ecf86e2757e))
+* **chat:** expose stick-to-bottom scroll options ([#7471](https://github.com/algolia/instantsearch/issues/7471)) ([65658c8](https://github.com/algolia/instantsearch/commit/65658c8e516982215c149203a76931c2146b37fc))
+* **chat:** forward userToken to Agent Studio requests ([#7464](https://github.com/algolia/instantsearch/issues/7464)) ([b2874a9](https://github.com/algolia/instantsearch/commit/b2874a98284318908da0416d4621328b862f98a2))
+* **chat:** queue messages sent while a reply runs ([#7461](https://github.com/algolia/instantsearch/issues/7461)) ([910c9a2](https://github.com/algolia/instantsearch/commit/910c9a2d2d7622e1cfbd6e66d5b36a72626247b8))
+* **chat:** show a declined shortcut in the chat ([#7466](https://github.com/algolia/instantsearch/issues/7466)) ([a000c0d](https://github.com/algolia/instantsearch/commit/a000c0d2632b49749895d394c651f485dfef441e))
+* **chat:** show queued messages and queue sends while a reply runs ([#7462](https://github.com/algolia/instantsearch/issues/7462)) ([da834a6](https://github.com/algolia/instantsearch/commit/da834a6358b0fd69493ab4289a480b08dfc5898f))
+
+
+
+
+
 ## [4.123.1](https://github.com/algolia/instantsearch/compare/instantsearch.js@4.123.0...instantsearch.js@4.123.1) (2026-11-17)
 
 **Note:** Version bump only for package instantsearch.js

@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.30.4](https://github.com/algolia/instantsearch/compare/algoliasearch-helper@3.30.3...algoliasearch-helper@3.30.4) (2026-12-08)
+
+
+### Bug Fixes
+
+* **algoliasearch-helper:** only keep real children with showParentLevel false ([#7447](https://github.com/algolia/instantsearch/issues/7447)) ([131ef51](https://github.com/algolia/instantsearch/commit/131ef517ac1849765f190d3614df78a84848c8cd)), closes [#7420](https://github.com/algolia/instantsearch/issues/7420)
+* **algoliasearch-helper:** require escapeFacetValue as a module ([#7446](https://github.com/algolia/instantsearch/issues/7446)) ([704be90](https://github.com/algolia/instantsearch/commit/704be909ee69a7c3a72fe1df3bf243789cc7c7ff))
+
+
+
+
+
 ## [3.30.3](https://github.com/algolia/instantsearch/compare/algoliasearch-helper@3.30.2...algoliasearch-helper@3.30.3) (2026-11-17)
 
 **Note:** Version bump only for package algoliasearch-helper
