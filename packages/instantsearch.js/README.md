@@ -106,6 +106,14 @@ To use InstantSearch.js in a TypeScript environment, depending on your [`algolia
 
 > You still need to import these types even if you don't use InstantSearch.js with [`algoliasearch`](https://github.com/algolia/algoliasearch-client-javascript).
 
+#### `algoliasearch` v5.x
+
+This version includes its own types, so no additional package is needed.
+
+```bash
+yarn add algoliasearch@5
+```
+
 #### `algoliasearch` v4.x
 
 This version uses types provided by both `algoliasearch` and `@algolia/client-search`.
