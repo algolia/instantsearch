@@ -102,8 +102,8 @@ const INTENTIONAL_DIFFERENCES: Record<string, string[]> = {
 
   // SSR / server plumbing, which lives in a different entry point per flavor:
   // React exports its provider/context/server-state helpers from the root;
-  // Vue has the dedicated `AisInstantSearchSsr`; JS does SSR through its
-  // `instantsearch.js/es/server` entry rather than the root object.
+  // Vue has the dedicated `AisInstantSearchSsr`; JS re-exports the shared
+  // server helpers from `instantsearch-core` on its root instead.
   instantsearchssrprovider: ['javascript', 'vue'],
   instantsearchservercontext: ['javascript', 'vue'],
   instantsearchssrcontext: ['javascript', 'vue'],
