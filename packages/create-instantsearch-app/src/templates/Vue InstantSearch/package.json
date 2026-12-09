@@ -9,7 +9,7 @@
     "lint:fix": "npm run lint -- --fix"
   },
   "dependencies": {
-    "algoliasearch": "4",
+    "algoliasearch": "5",
     "core-js": "3.40.0",
     "vue": "2.6.11",
     "vue-instantsearch": "{{libraryVersion}}"
