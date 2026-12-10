@@ -10,7 +10,7 @@
     "lint:fix": "npm run lint -- --fix"
   },
   "dependencies": {
-    "algoliasearch": "4",
+    "algoliasearch": "5",
     "algoliasearch-helper": "{{libraryVersion}}"
   },
   "devDependencies": {
