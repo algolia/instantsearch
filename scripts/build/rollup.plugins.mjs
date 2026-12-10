@@ -71,9 +71,9 @@ export function createSwcPlugin(options = {}) {
     },
     env: {
       targets: [
-        'chrome >= 60',
-        'firefox >= 55',
-        'safari >= 12.2',
+        'chrome >= 87',
+        'firefox >= 78',
+        'safari >= 14',
         'not op_mini all',
       ],
       // Don't inject polyfills - let consumers handle that

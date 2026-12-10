@@ -22,5 +22,5 @@
     "vite-plugin-commonjs": "0.10.0",
     "vue-template-compiler": "2.7.14"
   },
-  "browserslist": "Firefox 127, Chrome 125"
+  "browserslist": "chrome >= 87, firefox >= 78, safari >= 14, not op_mini all"
 }

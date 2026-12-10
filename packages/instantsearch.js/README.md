@@ -142,7 +142,7 @@ Start by [adding widgets](https://www.algolia.com/doc/guides/building-search-ui/
 
 ## Browser support
 
-We support the **last two versions of major browsers** (Chrome, Edge, Firefox, Safari).
+We support Chrome 87 or later, Firefox 78 or later, and Safari 14 or later. Edge uses the Chromium version of Chrome.
 
 Please refer to the [browser support](https://www.algolia.com/doc/guides/building-search-ui/installation/js/#browser-support) section in the documentation to use InstantSearch.js on other browsers.
 

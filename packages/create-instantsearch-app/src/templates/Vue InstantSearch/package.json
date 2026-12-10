@@ -30,8 +30,9 @@
     "vue-template-compiler": "2.6.11"
   },
   "browserslist": [
-    "> 1%",
-    "last 2 versions",
-    "not dead"
+    "chrome >= 87",
+    "firefox >= 78",
+    "safari >= 14",
+    "not op_mini all"
   ]
 }
