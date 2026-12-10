@@ -670,32 +670,21 @@ describe('connectResultCard', () => {
 
       renderState.continueInChat();
 
-      expect(chat.adoptConversation).toHaveBeenCalledWith({
-        id: expect.any(String),
-        messages: [
-          {
-            ...renderState.messages[0],
-            parts: [{ type: 'text', text: 'running shoes' }],
-          },
-          ...renderState.messages.slice(1),
-        ],
-        source: 'resultCard',
-      });
+      expect(chat.adoptConversation).toHaveBeenCalledWith(
+        {
+          id: expect.any(String),
+          messages: [
+            {
+              ...renderState.messages[0],
+              parts: [{ type: 'text', text: 'running shoes' }],
+            },
+            ...renderState.messages.slice(1),
+          ],
+          source: 'resultCard',
+        },
+        { message: undefined, referer: 'result-card' }
+      );
       expect(chat.setOpen).toHaveBeenCalledWith(true);
-      expect(chat.sendMessage).not.toHaveBeenCalled();
-    });
-
-    it('does not open the chat when it refuses the conversation', async () => {
-      const { renderFn, renderAndWait, instantSearchInstance } = setup();
-      const chat = mountDefaultChat(instantSearchInstance);
-      chat.adoptConversation.mockReturnValue(false);
-      await renderAndWait(makeResults());
-      await wait(0);
-
-      lastRender(renderFn).continueInChat('Which one is waterproof?');
-
-      expect(chat.adoptConversation).toHaveBeenCalledTimes(1);
-      expect(chat.setOpen).not.toHaveBeenCalled();
       expect(chat.sendMessage).not.toHaveBeenCalled();
     });
 
@@ -707,11 +696,12 @@ describe('connectResultCard', () => {
 
       lastRender(renderFn).continueInChat('Which one is waterproof?');
 
-      expect(chat.adoptConversation).toHaveBeenCalledTimes(1);
-      expect(chat.sendMessage).toHaveBeenCalledWith(
-        { text: 'Which one is waterproof?' },
-        { headers: { 'x-algolia-referer': 'result-card' } }
+      expect(chat.adoptConversation).toHaveBeenCalledWith(
+        expect.objectContaining({ source: 'resultCard' }),
+        { message: 'Which one is waterproof?', referer: 'result-card' }
       );
+      expect(chat.setOpen).toHaveBeenCalledWith(true);
+      expect(chat.sendMessage).not.toHaveBeenCalled();
     });
   });
 

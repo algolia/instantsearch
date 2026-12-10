@@ -941,6 +941,53 @@ describe('connectChat queue for sends made while a reply runs', () => {
     await waitFor(() => expect(sentTexts()).toEqual(['first', 'third']));
   });
 
+  it('takes a handed-off conversation over once the running reply ends, with its follow-up', async () => {
+    const {
+      getRenderState,
+      sendMessages,
+      sentTexts,
+      finishReply,
+      startFirstReply,
+    } = setup();
+    await startFirstReply();
+
+    getRenderState().adoptConversation(
+      {
+        id: 'card-conversation',
+        source: 'resultCard',
+        messages: [
+          {
+            id: 'card-question',
+            role: 'user',
+            parts: [{ type: 'text', text: 'card question' }],
+          },
+          {
+            id: 'card-answer',
+            role: 'assistant',
+            parts: [{ type: 'text', text: 'card answer' }],
+          },
+        ],
+      },
+      { message: 'Which one is waterproof?', referer: 'result-card' }
+    );
+
+    // The running reply keeps its conversation, and the handoff is not a
+    // message the log lists.
+    expect(
+      getRenderState().messages.map((message) => message.id)
+    ).not.toContain('card-answer');
+    expect(getRenderState().queuedMessages).toEqual([]);
+    expect(sendMessages).toHaveBeenCalledTimes(1);
+
+    await finishReply(0);
+
+    await waitFor(() => expect(sendMessages).toHaveBeenCalledTimes(2));
+    expect(getRenderState().messages.map((message) => message.id)).toEqual(
+      expect.arrayContaining(['card-question', 'card-answer'])
+    );
+    expect(sentTexts()).toEqual(['first', 'Which one is waterproof?']);
+  });
+
   it.each([
     [
       'appends to the conversation',

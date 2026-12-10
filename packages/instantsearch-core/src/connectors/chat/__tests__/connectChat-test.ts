@@ -1043,7 +1043,7 @@ describe('connectChat', () => {
       it('continues the conversation under its id when the chat is empty', () => {
         const { getRenderState } = getInitializedWidget();
 
-        expect(getRenderState().adoptConversation(conversation)).toBe(true);
+        getRenderState().adoptConversation(conversation);
 
         const renderState = getRenderState();
         expect(renderState.id).toBe('card-conversation');
@@ -1070,7 +1070,7 @@ describe('connectChat', () => {
           { id: '1', role: 'user', parts: [{ type: 'text', text: 'Hello' }] },
         ]);
 
-        expect(renderState.adoptConversation(conversation)).toBe(true);
+        expect(renderState.adoptConversation(conversation)).toBeUndefined();
 
         const updated = getRenderState();
         expect(updated.id).toBe(idBefore);
@@ -1084,13 +1084,13 @@ describe('connectChat', () => {
       it('skips messages already in the conversation on a repeated handoff', () => {
         const { getRenderState } = getInitializedWidget();
 
-        expect(getRenderState().adoptConversation(conversation)).toBe(true);
+        getRenderState().adoptConversation(conversation);
         getRenderState().setMessages([
           ...getRenderState().messages,
           { id: 'u2', role: 'user', parts: [{ type: 'text', text: 'Why?' }] },
         ]);
 
-        expect(getRenderState().adoptConversation(conversation)).toBe(true);
+        getRenderState().adoptConversation(conversation);
 
         expect(getRenderState().messages.map((message) => message.id)).toEqual([
           'u1',
@@ -1099,11 +1099,12 @@ describe('connectChat', () => {
         ]);
       });
 
-      it('refuses while a response is in flight', () => {
+      it('waits for the running response before taking the conversation over', () => {
         const { getRenderState, widget } = getInitializedWidget();
         widget.chatInstance._state.status = 'streaming';
 
-        expect(getRenderState().adoptConversation(conversation)).toBe(false);
+        getRenderState().adoptConversation(conversation);
+
         expect(getRenderState().messages).toHaveLength(0);
       });
     });

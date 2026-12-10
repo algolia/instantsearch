@@ -38,6 +38,7 @@ import type { ChatOnToolCallCallback } from '../../lib/ai-lite';
 import type {
   AbstractChat,
   ChatInit as ChatInitAi,
+  ChatReferer,
   UIMessage,
 } from '../../lib/chat';
 import type { SendEventForHits } from '../../lib/utils';
@@ -105,14 +106,20 @@ export type ChatRenderState<TUiMessage extends UIMessage = UIMessage> = {
    * Takes over a conversation started by another widget (e.g. `resultCard`).
    * An empty chat continues it under its `id`; a chat with messages appends
    * the exchange to its own conversation. The adopted messages are tagged
-   * with `metadata.source` for attribution. Returns `false` when the chat is
-   * mid-generation, in which case nothing is adopted.
+   * with `metadata.source` for attribution.
+   *
+   * While a reply runs, the handoff waits in the send queue like a message and
+   * takes over once that reply ends. `message`, when given, is sent as the
+   * next turn after the handoff.
    */
-  adoptConversation: (conversation: {
-    id: string;
-    messages: TUiMessage[];
-    source: string;
-  }) => boolean;
+  adoptConversation: (
+    conversation: {
+      id: string;
+      messages: TUiMessage[];
+      source: string;
+    },
+    options?: { message?: string; referer?: ChatReferer }
+  ) => void;
   /**
    * Tools configuration with addToolResult bound, ready to be used by the UI.
    */
@@ -566,13 +573,19 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     };
 
     // Sends made while a reply runs wait here rather than in the chat's own
-    // job queue, whose waiting jobs cannot be listed, removed or paused.
+    // job queue, whose waiting jobs cannot be listed, removed or paused. A
+    // handoff (e.g. from the result card) waits the same way: it takes over
+    // the conversation once the reply it followed has ended.
     const queue: Array<{
       id: string;
+      /** `false` for a handoff, which is not a message the log lists. */
+      isMessage: boolean;
       text?: string;
-      args: Parameters<Chat<TUiMessage>['sendMessage']>;
-      resolve: (sent?: Promise<void>) => void;
-      reject: (error: unknown) => void;
+      /** Runs when the queue reaches this item. */
+      run: () => Promise<void>;
+      /** Settles the promise `sendMessage` returned; handoffs have none. */
+      resolve?: (sent?: Promise<void>) => void;
+      reject?: (error: unknown) => void;
     }> = [];
     let nextQueuedId = 0;
     let isQueuePaused = false;
@@ -634,10 +647,12 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       }
       const next = queue.shift()!;
       try {
-        next.resolve(dispatchSend(...next.args));
+        // Called before `resolve`, which a handoff does not have.
+        const sent = next.run();
+        next.resolve?.(sent);
       } catch (error) {
         isQueuePaused = true;
-        next.reject(error);
+        next.reject?.(error);
       }
       renderQueue();
     };
@@ -746,8 +761,9 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       return new Promise<void>((resolve, reject) => {
         queue.push({
           id: `queued-${nextQueuedId++}`,
+          isMessage: true,
           text: isPromptShortcut ? undefined : text,
-          args,
+          run: () => dispatchSend(...args),
           resolve,
           reject,
         });
@@ -759,7 +775,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     const removeQueuedMessage = (id: string) => {
       const index = queue.findIndex((queued) => queued.id === id);
       if (index !== -1) {
-        queue.splice(index, 1)[0].resolve();
+        queue.splice(index, 1)[0].resolve?.();
         renderQueue();
       }
     };
@@ -767,7 +783,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     const dropQueue = () => {
       releasedToolCallIds = [];
       if (queue.length > 0) {
-        queue.splice(0).forEach((queued) => queued.resolve());
+        queue.splice(0).forEach((queued) => queued.resolve?.());
         renderQueue();
       }
     };
@@ -825,11 +841,23 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     };
 
     const adoptConversation: ChatRenderState<TUiMessage>['adoptConversation'] =
-      ({ id, messages, source }) => {
+      ({ id, messages, source }, { message, referer } = {}) => {
+        // The drain only runs once no reply is running, so the queued call
+        // below takes the immediate path.
         const status = _chatInstance.status;
         if (status === 'submitted' || status === 'streaming') {
-          return false;
+          queue.push({
+            id: `queued-${nextQueuedId++}`,
+            isMessage: false,
+            run: () => {
+              adoptConversation({ id, messages, source }, { message, referer });
+              return Promise.resolve();
+            },
+          });
+          renderQueue();
+          return;
         }
+
         dropQueue();
         const tagged = messages.map(
           (message) =>
@@ -856,7 +884,18 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           ]);
         }
         _chatInstance.clearError();
-        return true;
+
+        const text = message?.trim();
+        if (text) {
+          sendMessage(
+            ...([
+              { text },
+              referer
+                ? { headers: { 'x-algolia-referer': referer } }
+                : undefined,
+            ] as Parameters<Chat<TUiMessage>['sendMessage']>)
+          );
+        }
       };
 
     const validateEntryPoints = (instantSearchInstance: InstantSearch) => {
@@ -1623,7 +1662,9 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           records,
           sendChatMessageFeedback: _sendChatMessageFeedback,
           feedbackState,
-          queuedMessages: queue.map(({ id, text }) => ({ id, text })),
+          queuedMessages: queue
+            .filter((queued) => queued.isMessage)
+            .map(({ id, text }) => ({ id, text })),
           removeQueuedMessage,
           widgetParams,
 
