@@ -223,7 +223,6 @@ export default {
       suggestions,
       isLoading,
       onSuggestionClick: (prompt) => this.handleSuggestionClick(prompt),
-      disabled: isChatBusy,
       skeletonCount: this.skeletonCount,
       translations: this.translations,
       classNames: mapClassNames(this.classNames),

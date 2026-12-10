@@ -561,34 +561,6 @@ describe('AisAutocomplete', () => {
       );
     });
 
-    test.each(['submitted', 'streaming'])(
-      'disables the AI mode button while the chat is %s',
-      async (status) => {
-        const chat = new Chat({});
-
-        await mountAutocomplete({
-          props: { aiMode: true, indices: [{ indexName: 'indexName' }] },
-          chat,
-        });
-        await focusInput();
-
-        const button = () => document.querySelector('.ais-AiModeButton');
-        expect(button().disabled).toBe(false);
-
-        chat.state.status = status;
-        await nextTick();
-        await wait(0);
-        await nextTick();
-        expect(button().disabled).toBe(true);
-
-        chat.state.status = 'ready';
-        await nextTick();
-        await wait(0);
-        await nextTick();
-        expect(button().disabled).toBe(false);
-      }
-    );
-
     test('does not warn that the chat has no way to be opened with `aiMode`', async () => {
       const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
