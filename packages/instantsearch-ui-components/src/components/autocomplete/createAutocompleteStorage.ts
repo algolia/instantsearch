@@ -202,9 +202,11 @@ export function createStorage({
     getSnapshot() {
       return {
         getAll(query = ''): string[] {
+          const normalizedQuery = query.toLowerCase();
+
           return storage
             .getItems()
-            .filter((q) => q.includes(query))
+            .filter((q) => q.toLowerCase().includes(normalizedQuery))
             .slice(0, limit);
         },
       };
