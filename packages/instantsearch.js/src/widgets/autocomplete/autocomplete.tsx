@@ -9,7 +9,6 @@ import {
 } from 'instantsearch-core';
 import {
   getPromptSuggestionHits,
-  isChatBusy,
   isPromptSuggestion,
   openChat,
 } from 'instantsearch-core/internal';
@@ -900,9 +899,6 @@ function AutocompleteWrapper<TItem extends BaseHit>({
               }
             }
           : undefined
-      }
-      aiModeButtonDisabled={
-        aiMode ? isChatBusy(getChatRenderState()) : undefined
       }
       classNames={cssClasses}
     />

@@ -523,23 +523,6 @@ describe('SearchBox', () => {
       const { container } = render(<SearchBox {...props} />);
       expect(container.querySelector('.ais-AiModeButton')).toBeNull();
     });
-
-    test('disables the button when aiModeButtonDisabled is true', () => {
-      const onAiModeClick = jest.fn();
-      const props = createProps({
-        onAiModeClick,
-        aiModeButtonDisabled: true,
-      });
-
-      const { container } = render(<SearchBox {...props} />);
-      const aiButton =
-        container.querySelector<HTMLButtonElement>('.ais-AiModeButton')!;
-
-      expect(aiButton.disabled).toBe(true);
-
-      userEvent.click(aiButton);
-      expect(onAiModeClick).not.toHaveBeenCalled();
-    });
   });
 
   test('accepts custom class names', () => {

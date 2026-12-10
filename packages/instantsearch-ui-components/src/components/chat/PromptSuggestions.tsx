@@ -42,7 +42,7 @@ export type PromptSuggestionsOwnProps = ComponentProps<'div'> & {
    * non-blank suggestion has arrived yet, renders `skeletonCount` placeholder
    * pills; once partial suggestions stream in they render normally but ignore
    * clicks until loading finishes, so an unfinished prompt can't be sent (their
-   * appearance is unchanged — only `disabled` styles the pills).
+   * appearance is unchanged).
    */
   isLoading?: boolean;
   /**
@@ -50,10 +50,6 @@ export type PromptSuggestionsOwnProps = ComponentProps<'div'> & {
    * @default 3
    */
   skeletonCount?: number;
-  /**
-   * Disables every pill (e.g. when a downstream chat is mid-stream).
-   */
-  disabled?: boolean;
   /**
    * Component to render the header. Set to `false` to disable the header.
    */
@@ -97,7 +93,6 @@ export function createPromptSuggestionsComponent({ createElement }: Renderer) {
       onSuggestionClick,
       isLoading = false,
       skeletonCount = 3,
-      disabled = false,
       headerComponent,
       translations: userTranslations,
       classNames = {},
@@ -165,13 +160,11 @@ export function createPromptSuggestionsComponent({ createElement }: Renderer) {
               )}
               // Ignore clicks while streaming so an unfinished prompt (e.g.
               // `Wh..`) can't be sent before generation settles — without
-              // toggling `disabled`, which would swap the pill's styling
-              // mid-stream.
+              // disabling the pill, which would swap its styling mid-stream.
               onClick={() => {
                 if (isLoading) return;
                 onSuggestionClick(suggestion);
               }}
-              disabled={disabled}
             >
               {suggestion}
             </Button>

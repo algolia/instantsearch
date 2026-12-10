@@ -1,4 +1,4 @@
-import { isChatBusy, openChat } from 'instantsearch-core/internal';
+import { openChat } from 'instantsearch-core/internal';
 import React, { useRef, useState } from 'react';
 import { useInstantSearch, useSearchBox } from 'react-instantsearch-core';
 
@@ -16,7 +16,6 @@ type UiProps = Pick<
   | 'onReset'
   | 'onSubmit'
   | 'onAiModeClick'
-  | 'aiModeButtonDisabled'
   | 'value'
   | 'autoFocus'
   | 'translations'
@@ -132,7 +131,6 @@ export function SearchBox({
           }
         }
       : undefined,
-    aiModeButtonDisabled: aiMode ? isChatBusy(chatRenderState) : undefined,
     value: inputValue,
     translations: {
       submitButtonTitle: 'Submit the search query',

@@ -105,7 +105,6 @@ export type SearchBoxProps = Omit<
     loadingIconComponent?: React.JSXElementConstructor<IconProps>;
     aiModeIconComponent?: React.JSXElementConstructor<IconProps>;
     onAiModeClick?: () => void;
-    aiModeButtonDisabled?: boolean;
     classNames?: Partial<SearchBoxClassNames>;
     translations: SearchBoxTranslations;
   };
@@ -190,7 +189,6 @@ export function SearchBox({
   loadingIconComponent = DefaultLoadingIcon,
   aiModeIconComponent = DefaultAiModeIcon,
   onAiModeClick,
-  aiModeButtonDisabled = false,
   classNames = {},
   translations,
   ...props
@@ -222,7 +220,6 @@ export function SearchBox({
       loadingIconComponent={loadingIconComponent as SharedIconComponent}
       aiModeIconComponent={aiModeIconComponent as SharedIconComponent}
       onAiModeClick={onAiModeClick}
-      aiModeButtonDisabled={aiModeButtonDisabled}
       classNames={classNames}
       translations={translations}
     />

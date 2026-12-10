@@ -128,8 +128,10 @@ export type PromptSuggestionsRenderState = {
    */
   refresh: () => void;
   /**
-   * Whether the chat widget is currently busy (mid-stream) — surface as `disabled` on the pills.
-   * Optimistically `false` before the chat mounts and when no chat is present.
+   * Whether the chat widget is currently busy (submitting or streaming). A
+   * prompt clicked meanwhile is queued, not refused, so custom layouts can use
+   * this to style the pills. Optimistically `false` before the chat mounts and
+   * when no chat is present.
    */
   isChatBusy: boolean;
 };

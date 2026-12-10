@@ -133,7 +133,6 @@ export type SearchBoxProps = Omit<
    * Renders the AI mode button when provided.
    */
   onAiModeClick?: () => void;
-  aiModeButtonDisabled?: boolean;
   /**
    * Overrides the content of the submit button.
    */
@@ -273,7 +272,6 @@ export function createSearchBoxComponent({
       showReset = true,
       showLoadingIndicator = true,
       onAiModeClick,
-      aiModeButtonDisabled = false,
       submitIconComponent: SubmitIcon = DefaultSubmitIcon,
       resetIconComponent: ResetIcon = DefaultResetIcon,
       loadingIconComponent: LoadingIcon = DefaultLoadingIcon,
@@ -359,7 +357,6 @@ export function createSearchBoxComponent({
               className={cx('ais-AiModeButton', classNames.aiModeButton)}
               type="button"
               title={translations.aiModeButtonTitle}
-              disabled={aiModeButtonDisabled}
               onClick={(event) => {
                 event.preventDefault();
                 onAiModeClick();
