@@ -19,7 +19,6 @@ export {
   holdContainerInertUntilReveal,
   restoreContainerInertUntilReveal,
   openChat,
-  isChatBusy,
   isSilentUserMessage,
   isReasoningPartActive,
   isPartTextEmpty,

@@ -190,7 +190,6 @@ const createRenderer =
         suggestions={suggestions}
         isLoading={isLoading}
         onSuggestionClick={handleClick}
-        disabled={isChatBusy}
         headerComponent={headerComponent}
         translations={translations}
       />,
