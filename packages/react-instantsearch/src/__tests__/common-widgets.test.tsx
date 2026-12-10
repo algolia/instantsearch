@@ -472,6 +472,7 @@ const testSetups: TestSetupsMap<TestSuites, 'react'> = {
     const {
       renderChat = false,
       renderHits,
+      chat: chatInstance,
       ...autocompleteWidgetParams
     } = widgetParams;
 
@@ -483,7 +484,12 @@ const testSetups: TestSetupsMap<TestSuites, 'react'> = {
           A dedicated id: the `agentId` the chat suites use keys persisted
           messages in `sessionStorage` that leak across tests in this file.
         */}
-        {renderChat && <Chat agentId="autocompleteChatAgentId" />}
+        {renderChat &&
+          (chatInstance ? (
+            <Chat chat={chatInstance} />
+          ) : (
+            <Chat agentId="autocompleteChatAgentId" />
+          ))}
         <GlobalErrorSwallower />
       </InstantSearch>
     );
@@ -491,9 +497,13 @@ const testSetups: TestSetupsMap<TestSuites, 'react'> = {
   createPromptSuggestionsWidgetTests({ instantSearchOptions, widgetParams }) {
     // The widget hands clicked suggestions to a <Chat> on the same index, and
     // errors without one, so the default setup renders both. `renderChat: false`
-    // is how a test asks for the unconfigured page.
-    const { renderChat = true, ...promptSuggestionsWidgetParams } =
-      widgetParams;
+    // is how a test asks for the unconfigured page; `chat` supplies the
+    // rendered chat's instance instead of its default `agentId`.
+    const {
+      renderChat = true,
+      chat: chatInstance,
+      ...promptSuggestionsWidgetParams
+    } = widgetParams;
 
     render(
       <InstantSearch {...instantSearchOptions}>
@@ -502,7 +512,12 @@ const testSetups: TestSetupsMap<TestSuites, 'react'> = {
           A dedicated id: the `agentId` the chat suites use keys persisted
           messages in `sessionStorage` that leak across tests in this file.
         */}
-        {renderChat && <Chat agentId="promptSuggestionsChatAgentId" />}
+        {renderChat &&
+          (chatInstance ? (
+            <Chat chat={chatInstance} />
+          ) : (
+            <Chat agentId="promptSuggestionsChatAgentId" />
+          ))}
         <GlobalErrorSwallower />
       </InstantSearch>
     );

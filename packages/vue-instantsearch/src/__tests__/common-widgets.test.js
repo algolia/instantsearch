@@ -792,6 +792,7 @@ const testSetups = {
       slots = {},
       renderChat = false,
       renderHits,
+      chat: chatInstance,
       ...props
     } = widgetParams;
 
@@ -805,7 +806,11 @@ const testSetups = {
             }),
             renderHits && h(AisHits),
             renderChat &&
-              h(AisChat, { props: { agentId: 'autocompleteChatAgentId' } }),
+              h(AisChat, {
+                props: chatInstance
+                  ? { chat: chatInstance }
+                  : { agentId: 'autocompleteChatAgentId' },
+              }),
             h(GlobalErrorSwallower),
           ])
         ),
@@ -822,10 +827,12 @@ const testSetups = {
     // The widget hands clicked suggestions to a `chat` on the same index, and
     // errors without one, so the default setup mounts both. `renderChat: false`
     // is how a test asks for the unconfigured page. `scopedSlots` becomes the
-    // component's scoped slots rather than a prop.
+    // component's scoped slots rather than a prop; `chat` supplies the mounted
+    // chat's instance instead of its default `agentId`.
     const {
       renderChat = true,
       scopedSlots,
+      chat: chatInstance,
       ...promptSuggestionsWidgetParams
     } = widgetParams;
 
@@ -847,7 +854,9 @@ const testSetups = {
             renderChat &&
               h(AisChat, {
                 key: 'chat',
-                props: { agentId: 'promptSuggestionsChatAgentId' },
+                props: chatInstance
+                  ? { chat: chatInstance }
+                  : { agentId: 'promptSuggestionsChatAgentId' },
               }),
             h(GlobalErrorSwallower, { key: 'errors' }),
           ])

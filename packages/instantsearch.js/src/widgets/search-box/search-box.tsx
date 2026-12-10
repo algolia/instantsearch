@@ -1,7 +1,7 @@
 /** @jsx h */
 
 import { connectSearchBox } from 'instantsearch-core';
-import { isChatBusy, openChat } from 'instantsearch-core/internal';
+import { openChat } from 'instantsearch-core/internal';
 import { createDocumentationMessageGenerator } from 'instantsearch-core/internal';
 import { suitComponent as component } from 'instantsearch-core/internal';
 import { createSearchBoxComponent, cx } from 'instantsearch-ui-components';
@@ -377,9 +377,6 @@ const renderer = ({
                 }
               }
             : undefined
-        }
-        aiModeButtonDisabled={
-          hasAiModeButton ? isChatBusy(getChatRenderState()) : undefined
         }
         {...templateProps}
         aiModeComponent={aiModeComponent}
