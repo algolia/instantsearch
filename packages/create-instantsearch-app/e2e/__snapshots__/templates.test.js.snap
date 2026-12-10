@@ -2181,7 +2181,7 @@ yarn add @algolia/instantsearch-widget-date-picker
 
 \`\`\`js
 import { instantsearch } from 'instantsearch.js';
-import algoliasearch from 'algoliasearch/lite';
+import { liteClient as algoliasearch } from 'algoliasearch/lite';
 import { datePicker } from '@algolia/instantsearch-widget-date-picker';
 
 const searchClient = algoliasearch('appId', 'apiKey');
@@ -2798,7 +2798,7 @@ exports[`Templates InstantSearch.js widget File content: example/index.html 1`] 
 `;
 
 exports[`Templates InstantSearch.js widget File content: example/index.ts 1`] = `
-"import algoliasearch from 'algoliasearch/lite';
+"import { liteClient as algoliasearch } from 'algoliasearch/lite';
 import { configure, hits, instantsearch, searchBox } from 'instantsearch.js';
 
 import { datePicker } from '../src';
@@ -3844,7 +3844,7 @@ exports[`Templates JavaScript Helper File content: src/app.css 1`] = `
 `;
 
 exports[`Templates JavaScript Helper File content: src/app.js 1`] = `
-"import algoliasearch from 'algoliasearch';
+"import { algoliasearch } from 'algoliasearch';
 import algoliasearchHelper from 'algoliasearch-helper';
 
 const client = algoliasearch('appId', 'apiKey');
@@ -4115,7 +4115,7 @@ em {
 
 exports[`Templates React InstantSearch File content: src/App.tsx 1`] = `
 "import React from 'react';
-import algoliasearch from 'algoliasearch/lite';
+import { liteClient as algoliasearch } from 'algoliasearch/lite';
 import {
   Configure,
   DynamicWidgets,
@@ -4912,7 +4912,7 @@ exports[`Templates Vue InstantSearch File content: src/App.vue 1`] = `
 </template>
 
 <script>
-import algoliasearch from 'algoliasearch/lite';
+import { liteClient as algoliasearch } from 'algoliasearch/lite';
 
 export default {
   data() {
@@ -5218,7 +5218,7 @@ exports[`Templates Vue InstantSearch with Vue 3 File content: src/App.vue 1`] = 
 </template>
 
 <script>
-import algoliasearch from 'algoliasearch/lite';
+import { liteClient as algoliasearch } from 'algoliasearch/lite';
 
 export default {
   data() {
