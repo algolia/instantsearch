@@ -57,6 +57,7 @@ export {
   findTool,
   getAppIdAndApiKey,
   getJsonCursor,
+  getHighlightedPartsForAttribute,
   getObjectType,
   getPromptSuggestionHits,
   getTextContent,

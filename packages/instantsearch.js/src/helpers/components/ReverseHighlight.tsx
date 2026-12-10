@@ -1,17 +1,14 @@
 /** @jsx h */
-import { getPropertyByPath, getHighlightedParts } from 'instantsearch-core';
-import { toArray, warning } from 'instantsearch-core/internal';
+import {
+  getHighlightedPartsForAttribute,
+  warning,
+} from 'instantsearch-core/internal';
 import { h } from 'preact';
 
-import { ReverseHighlight as ReverseHighlightUiComponent } from '../../components/ReverseHighlight/ReverseHighlight';
+import { ReverseHighlight as ReverseHighlightUiComponent } from '../../components/Highlights';
 
-import type { ReverseHighlightProps as ReverseHighlightUiComponentProps } from '../../components/ReverseHighlight/ReverseHighlight';
-import type {
-  BaseHit,
-  Hit,
-  HitAttributeHighlightResult,
-  PartialKeys,
-} from 'instantsearch-core';
+import type { ReverseHighlightProps as ReverseHighlightUiComponentProps } from '../../components/Highlights';
+import type { BaseHit, Hit, PartialKeys } from 'instantsearch-core';
 
 export type ReverseHighlightProps<THit extends Hit<BaseHit>> = {
   hit: THit;
@@ -28,24 +25,20 @@ export function ReverseHighlight<THit extends Hit<BaseHit>>({
   cssClasses,
   ...props
 }: ReverseHighlightProps<THit>) {
-  const property: HitAttributeHighlightResult | HitAttributeHighlightResult[] =
-    getPropertyByPath(hit._highlightResult, attribute as string) || [];
-  const properties = toArray(property);
+  const parts = getHighlightedPartsForAttribute({
+    hit,
+    attribute: attribute as string,
+    resultAttribute: '_highlightResult',
+    reversed: true,
+  });
 
   warning(
-    Boolean(properties.length),
+    Boolean(parts.length),
     `Could not enable highlight for "${attribute.toString()}", will display an empty string.
 Please check whether this attribute exists and is either searchable or specified in \`attributesToHighlight\`.
 
 See: https://alg.li/highlighting
 `
-  );
-
-  const parts = properties.map(({ value }) =>
-    getHighlightedParts(value || '').map(({ isHighlighted, ...rest }) => ({
-      ...rest,
-      isHighlighted: !isHighlighted,
-    }))
   );
 
   return (

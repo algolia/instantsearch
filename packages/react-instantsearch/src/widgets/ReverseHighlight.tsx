@@ -1,10 +1,10 @@
-import { getHighlightedParts, getPropertyByPath } from 'instantsearch-core';
+import { getHighlightedPartsForAttribute } from 'instantsearch-core/internal';
 import React from 'react';
 
-import { ReverseHighlight as ReverseHighlightUiComponent } from '../ui/ReverseHighlight';
+import { ReverseHighlight as ReverseHighlightUiComponent } from '../ui/Highlights';
 
 import type { PartialKeys } from '../types';
-import type { ReverseHighlightProps as ReverseHighlightUiComponentProps } from '../ui/ReverseHighlight';
+import type { ReverseHighlightProps as ReverseHighlightUiComponentProps } from '../ui/Highlights';
 import type { BaseHit, Hit } from 'instantsearch-core';
 
 export type ReverseHighlightProps<THit extends Hit<BaseHit>> = {
@@ -23,18 +23,12 @@ export function ReverseHighlight<THit extends Hit<BaseHit>>({
   separator,
   ...props
 }: ReverseHighlightProps<THit>) {
-  const property =
-    getPropertyByPath(hit._highlightResult, attribute as string) || [];
-  const properties = Array.isArray(property) ? property : [property];
-
-  const parts = properties.map((singleValue) =>
-    getHighlightedParts(singleValue.value || '').map(
-      ({ isHighlighted, ...rest }) => ({
-        ...rest,
-        isHighlighted: !isHighlighted,
-      })
-    )
-  );
+  const parts = getHighlightedPartsForAttribute({
+    hit,
+    attribute: attribute as string,
+    resultAttribute: '_highlightResult',
+    reversed: true,
+  });
 
   return (
     <ReverseHighlightUiComponent

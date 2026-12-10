@@ -1,17 +1,14 @@
 /** @jsx h */
-import { getPropertyByPath, getHighlightedParts } from 'instantsearch-core';
-import { toArray, warning } from 'instantsearch-core/internal';
+import {
+  getHighlightedPartsForAttribute,
+  warning,
+} from 'instantsearch-core/internal';
 import { h } from 'preact';
 
-import { Snippet as SnippetUiComponent } from '../../components/Snippet/Snippet';
+import { Snippet as SnippetUiComponent } from '../../components/Highlights';
 
-import type { SnippetProps as SnippetUiComponentProps } from '../../components/Snippet/Snippet';
-import type {
-  BaseHit,
-  Hit,
-  HitAttributeSnippetResult,
-  PartialKeys,
-} from 'instantsearch-core';
+import type { SnippetProps as SnippetUiComponentProps } from '../../components/Highlights';
+import type { BaseHit, Hit, PartialKeys } from 'instantsearch-core';
 
 export type SnippetProps<THit extends Hit<BaseHit>> = {
   hit: THit;
@@ -28,20 +25,20 @@ export function Snippet<THit extends Hit<BaseHit>>({
   cssClasses,
   ...props
 }: SnippetProps<THit>) {
-  const property: HitAttributeSnippetResult | HitAttributeSnippetResult[] =
-    getPropertyByPath(hit._snippetResult, attribute as string) || [];
-  const properties = toArray(property);
+  const parts = getHighlightedPartsForAttribute({
+    hit,
+    attribute: attribute as string,
+    resultAttribute: '_snippetResult',
+  });
 
   warning(
-    Boolean(properties.length),
+    Boolean(parts.length),
     `Could not enable snippet for "${attribute.toString()}", will display an empty string.
 Please check whether this attribute exists and is specified in \`attributesToSnippet\`.
 
 See: https://alg.li/highlighting
 `
   );
-
-  const parts = properties.map(({ value }) => getHighlightedParts(value || ''));
 
   return (
     <SnippetUiComponent {...props} parts={parts} classNames={cssClasses} />
