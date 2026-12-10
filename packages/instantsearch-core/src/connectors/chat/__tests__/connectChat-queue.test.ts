@@ -970,13 +970,17 @@ describe('connectChat queue for sends made while a reply runs', () => {
       },
       { message: 'Which one is waterproof?', referer: 'result-card' }
     );
+    // A message sent while the handoff waits must survive it.
+    getRenderState().sendMessage({ text: 'later' });
 
     // The running reply keeps its conversation, and the handoff is not a
     // message the log lists.
     expect(
       getRenderState().messages.map((message) => message.id)
     ).not.toContain('card-answer');
-    expect(getRenderState().queuedMessages).toEqual([]);
+    expect(getRenderState().queuedMessages.map(({ text }) => text)).toEqual([
+      'later',
+    ]);
     expect(sendMessages).toHaveBeenCalledTimes(1);
 
     await finishReply(0);
@@ -986,6 +990,14 @@ describe('connectChat queue for sends made while a reply runs', () => {
       expect.arrayContaining(['card-question', 'card-answer'])
     );
     expect(sentTexts()).toEqual(['first', 'Which one is waterproof?']);
+    expect(getRenderState().queuedMessages.map(({ text }) => text)).toEqual([
+      'later',
+    ]);
+
+    await finishReply(1);
+
+    await waitFor(() => expect(sendMessages).toHaveBeenCalledTimes(3));
+    expect(sentTexts()).toEqual(['first', 'Which one is waterproof?', 'later']);
   });
 
   it.each([
