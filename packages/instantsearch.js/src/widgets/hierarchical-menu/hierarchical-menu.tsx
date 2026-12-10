@@ -10,14 +10,11 @@ import {
 import { Fragment, h, render } from 'preact';
 
 import TemplateComponent from '../../components/Template/Template';
-import { prepareTemplateProps } from '../../lib/templating';
 import {
   focusInputByValue,
   getContainerNode,
   shouldRefineFromItemClick,
 } from '../../lib/utils';
-
-import defaultTemplates from './defaultTemplates';
 
 import type { PreparedTemplateProps } from '../../lib/templating';
 import type { Template, ComponentCSSClasses } from '../../types';
@@ -268,11 +265,7 @@ const renderer = ({
     isFirstRendering: boolean
   ) => {
     if (isFirstRendering) {
-      renderState.templateProps =
-        prepareTemplateProps<HierarchicalMenuTemplates>({
-          defaultTemplates,
-          templates,
-        });
+      renderState.templateProps = { templates };
       return;
     }
 
@@ -287,14 +280,18 @@ const renderer = ({
         canToggleShowMore={canToggleShowMore}
         isShowingMore={isShowingMore}
         onToggleShowMore={toggleShowMore}
-        showMoreTextComponent={({ isShowingMore: isShowingMoreText }) => (
-          <TemplateComponent
-            {...renderState.templateProps!}
-            templateKey="showMoreText"
-            rootTagName="fragment"
-            data={{ isShowingMore: isShowingMoreText }}
-          />
-        )}
+        showMoreTextComponent={
+          templates.showMoreText !== undefined
+            ? ({ isShowingMore: isShowingMoreText }) => (
+                <TemplateComponent
+                  {...renderState.templateProps!}
+                  templateKey="showMoreText"
+                  rootTagName="fragment"
+                  data={{ isShowingMore: isShowingMoreText }}
+                />
+              )
+            : undefined
+        }
         classNames={userCssClasses}
       />,
       containerNode

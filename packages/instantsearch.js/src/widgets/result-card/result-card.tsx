@@ -7,7 +7,6 @@ import { h, render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 
 import TemplateComponent from '../../components/Template/Template';
-import { prepareTemplateProps } from '../../lib/templating';
 import { getContainerNode } from '../../lib/utils';
 
 import type { PreparedTemplateProps } from '../../lib/templating';
@@ -119,10 +118,7 @@ const createRenderer =
     isFirstRendering
   ) => {
     if (isFirstRendering) {
-      renderState.templateProps = prepareTemplateProps<ResultCardTemplates>({
-        defaultTemplates: {},
-        templates,
-      });
+      renderState.templateProps = { templates: templates ?? {} };
       return;
     }
 
