@@ -1,10 +1,10 @@
-import { getHighlightedParts, getPropertyByPath } from 'instantsearch-core';
+import { getHighlightedPartsForAttribute } from 'instantsearch-core/internal';
 import React from 'react';
 
-import { Highlight as HighlightUiComponent } from '../ui/Highlight';
+import { Highlight as HighlightUiComponent } from '../ui/Highlights';
 
 import type { PartialKeys } from '../types';
-import type { HighlightProps as HighlightUiComponentProps } from '../ui/Highlight';
+import type { HighlightProps as HighlightUiComponentProps } from '../ui/Highlights';
 import type { BaseHit, Hit } from 'instantsearch-core';
 
 export type HighlightProps<THit extends Hit<BaseHit>> = {
@@ -23,13 +23,11 @@ export function Highlight<THit extends Hit<BaseHit>>({
   separator,
   ...props
 }: HighlightProps<THit>) {
-  const property =
-    getPropertyByPath(hit._highlightResult, attribute as string) || [];
-  const properties = Array.isArray(property) ? property : [property];
-
-  const parts = properties.map((singleValue) =>
-    getHighlightedParts(singleValue.value || '')
-  );
+  const parts = getHighlightedPartsForAttribute({
+    hit,
+    attribute: attribute as string,
+    resultAttribute: '_highlightResult',
+  });
 
   return (
     <HighlightUiComponent

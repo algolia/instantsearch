@@ -22,6 +22,7 @@ export * from './getAlgoliaAgent';
 export * from './getAppIdAndApiKey';
 export * from './getHighlightFromSiblings';
 export * from './getHighlightedParts';
+export * from './getHighlightedPartsForAttribute';
 export * from './getObjectType';
 export * from './getPropertyByPath';
 export * from './getRefinements';
