@@ -1,17 +1,14 @@
 /** @jsx h */
-import { getPropertyByPath, getHighlightedParts } from 'instantsearch-core';
-import { toArray, warning } from 'instantsearch-core/internal';
+import {
+  getHighlightedPartsForAttribute,
+  warning,
+} from 'instantsearch-core/internal';
 import { h } from 'preact';
 
-import { ReverseSnippet as ReverseSnippetUiComponent } from '../../components/ReverseSnippet/ReverseSnippet';
+import { ReverseSnippet as ReverseSnippetUiComponent } from '../../components/Highlights';
 
-import type { ReverseSnippetProps as ReverseSnippetUiComponentProps } from '../../components/ReverseSnippet/ReverseSnippet';
-import type {
-  BaseHit,
-  Hit,
-  HitAttributeSnippetResult,
-  PartialKeys,
-} from 'instantsearch-core';
+import type { ReverseSnippetProps as ReverseSnippetUiComponentProps } from '../../components/Highlights';
+import type { BaseHit, Hit, PartialKeys } from 'instantsearch-core';
 
 export type ReverseSnippetProps<THit extends Hit<BaseHit>> = {
   hit: THit;
@@ -28,24 +25,20 @@ export function ReverseSnippet<THit extends Hit<BaseHit>>({
   cssClasses,
   ...props
 }: ReverseSnippetProps<THit>) {
-  const property: HitAttributeSnippetResult | HitAttributeSnippetResult[] =
-    getPropertyByPath(hit._snippetResult, attribute as string) || [];
-  const properties = toArray(property);
+  const parts = getHighlightedPartsForAttribute({
+    hit,
+    attribute: attribute as string,
+    resultAttribute: '_snippetResult',
+    reversed: true,
+  });
 
   warning(
-    Boolean(properties.length),
+    Boolean(parts.length),
     `Could not enable snippet for "${attribute.toString()}", will display an empty string.
 Please check whether this attribute exists and is specified in \`attributesToSnippet\`.
 
 See: https://alg.li/highlighting
 `
-  );
-
-  const parts = properties.map(({ value }) =>
-    getHighlightedParts(value || '').map(({ isHighlighted, ...rest }) => ({
-      ...rest,
-      isHighlighted: !isHighlighted,
-    }))
   );
 
   return (

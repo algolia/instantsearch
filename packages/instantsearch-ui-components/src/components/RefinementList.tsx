@@ -169,7 +169,10 @@ export function createRefinementListComponent({
   createElement,
   Fragment,
 }: Renderer) {
-  const Highlight = createHighlightComponent({ createElement, Fragment });
+  const Highlight = createHighlightComponent(
+    { createElement, Fragment },
+    'Highlight'
+  );
   const ShowMoreButton = createShowMoreButtonComponent({
     createElement,
     Fragment,
@@ -274,12 +277,6 @@ export function createRefinementListComponent({
                     >
                       {isFromSearch ? (
                         <Highlight
-                          classNames={{
-                            root: 'ais-Highlight',
-                            highlighted: 'ais-Highlight-highlighted',
-                            nonHighlighted: 'ais-Highlight-nonHighlighted',
-                            separator: 'ais-Highlight-separator',
-                          }}
                           parts={[
                             getHighlightedParts(item.highlighted || item.label),
                           ]}
