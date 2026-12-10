@@ -1,6 +1,5 @@
 import {
   getPromptSuggestionHits,
-  isChatBusy,
   isPromptSuggestion,
   openChat,
   warn,
@@ -1308,7 +1307,6 @@ function InnerAutocomplete<TItem extends BaseHit = BaseHit>({
             }
           : undefined
       }
-      aiModeButtonDisabled={aiMode ? isChatBusy(chatRenderState) : undefined}
       classNames={classNames}
     />
   );

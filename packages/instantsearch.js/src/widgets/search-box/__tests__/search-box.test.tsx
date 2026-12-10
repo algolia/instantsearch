@@ -4,14 +4,45 @@
 /** @jsx h */
 import { createSearchClient } from '@instantsearch/mocks';
 import { wait } from '@instantsearch/testutils/wait';
+import { waitFor } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { Chat } from 'instantsearch-core/internal';
 import { h } from 'preact';
 
 import { instantsearch } from '../../../index.es';
+import chat from '../../chat/chat';
 import searchBox from '../search-box';
+
+import type { UIMessage, UIMessageChunk } from 'instantsearch-core';
 
 beforeEach(() => {
   document.body.innerHTML = '';
 });
+
+/**
+ * A chat whose replies stay open until the test ends, so the send it accepts
+ * leaves it busy for the rest of the test.
+ */
+function createChatWithOpenReply() {
+  const sendMessages = jest.fn(() =>
+    Promise.resolve(
+      new ReadableStream<UIMessageChunk>({
+        start(controller) {
+          controller.enqueue({ type: 'start', messageId: 'assistant-1' });
+        },
+      })
+    )
+  );
+  const chatInstance = new Chat<UIMessage>({
+    persistence: false,
+    transport: {
+      sendMessages,
+      reconnectToStream: jest.fn(() => Promise.resolve(null)),
+    },
+  });
+
+  return { chatInstance, sendMessages };
+}
 
 describe('searchBox', () => {
   describe('options', () => {
@@ -512,6 +543,67 @@ describe('searchBox', () => {
       expect(
         container.querySelector('.ais-AiModeButton')
       ).toBeEmptyDOMElement();
+    });
+
+    test('keeps the AI mode button enabled while the chat is busy, queues the query, and clears the input', async () => {
+      const container = document.body.appendChild(
+        document.createElement('div')
+      );
+      const chatContainer = document.body.appendChild(
+        document.createElement('div')
+      );
+      const { chatInstance, sendMessages } = createChatWithOpenReply();
+
+      const search = instantsearch({
+        indexName: 'indexName',
+        searchClient: createSearchClient(),
+      });
+      search.addWidgets([
+        searchBox({ container, aiMode: true }),
+        chat({ container: chatContainer, chat: chatInstance }),
+      ]);
+      search.start();
+
+      await wait(0);
+
+      // Hold a reply open, so the chat is busy for the rest of the test.
+      chatInstance.sendMessage({ text: 'warm up' });
+      await wait(0);
+      await wait(0);
+
+      expect(sendMessages).toHaveBeenCalledTimes(1);
+      expect(chatInstance.status).not.toBe('ready');
+
+      const input = container.querySelector<HTMLInputElement>(
+        '.ais-SearchBox-input'
+      )!;
+      const getAiModeButton = () =>
+        container.querySelector<HTMLButtonElement>('.ais-AiModeButton')!;
+
+      expect(getAiModeButton()).toBeEnabled();
+
+      input.focus();
+      userEvent.type(input, 'laptop');
+      await wait(0);
+
+      expect(getAiModeButton()).toBeEnabled();
+
+      userEvent.click(getAiModeButton());
+      await wait(0);
+      await wait(0);
+
+      // The query was queued rather than sent: the chat was mid-reply.
+      expect(sendMessages).toHaveBeenCalledTimes(1);
+      expect(getAiModeButton()).toBeEnabled();
+      expect(input).toHaveValue('');
+      await waitFor(() =>
+        expect(
+          document.querySelectorAll('.ais-ChatMessage--queued')
+        ).toHaveLength(1)
+      );
+      expect(
+        document.querySelector('.ais-ChatMessage--queued')!.textContent
+      ).toContain('laptop');
     });
   });
 });

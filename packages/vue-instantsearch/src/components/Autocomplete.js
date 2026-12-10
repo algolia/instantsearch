@@ -7,7 +7,6 @@ import {
 } from 'instantsearch-core';
 import {
   getPromptSuggestionHits,
-  isChatBusy,
   isPromptSuggestion,
   noop,
   openChat,
@@ -1138,9 +1137,6 @@ export default {
                 onRefine('');
               }
             }
-          : undefined,
-        aiModeButtonDisabled: this.aiMode
-          ? isChatBusy(getChatRenderState())
           : undefined,
         classNames: cssClasses,
       });
