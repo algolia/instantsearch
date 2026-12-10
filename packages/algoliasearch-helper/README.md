@@ -1276,4 +1276,4 @@ Here is an example of a result object you get with the `result` event.
 
 ## Browser support
 
-This project works on any [ES5](https://en.wikipedia.org/wiki/ECMAScript#5th_Edition) browser, basically >= IE9+.
+We support Chrome 87 or later, Firefox 78 or later, and Safari 14 or later. Edge uses the Chromium version of Chrome.
