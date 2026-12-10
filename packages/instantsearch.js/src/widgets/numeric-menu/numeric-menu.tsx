@@ -7,7 +7,6 @@ import { createNumericMenuComponent, cx } from 'instantsearch-ui-components';
 import { Fragment, h, render } from 'preact';
 
 import TemplateComponent from '../../components/Template/Template';
-import { prepareTemplateProps } from '../../lib/templating';
 import {
   focusInputByValue,
   getContainerNode,
@@ -95,10 +94,7 @@ const renderer = ({
     isFirstRendering: boolean
   ) => {
     if (isFirstRendering) {
-      renderState.templateProps = prepareTemplateProps<NumericMenuTemplates>({
-        defaultTemplates: {},
-        templates,
-      });
+      renderState.templateProps = { templates };
       return;
     }
 
