@@ -265,6 +265,32 @@ export function createInsightsMiddleware<
               helper._recommendCache = {};
 
               instantSearchInstance.scheduleSearch();
+            } else if (
+              $$internal &&
+              !existingToken &&
+              instantSearchInstance._hasHeldBackRecommendedForYou
+            ) {
+              // An internal middleware that starts after the first request (the
+              // automatic one) doesn't schedule a search, so the held-back
+              // recommended-for-you query needs its own request. Only Recommend
+              // is requested: searching again would add a request on every site
+              // that gets the automatic middleware.
+              instantSearchInstance._hasHeldBackRecommendedForYou = false;
+
+              if (helper._currentNbRecommendQueries === 0) {
+                helper.recommend();
+              } else {
+                // A request sent now would repeat the queries still in flight,
+                // as they aren't cached yet. `recommendQueueEmpty` fires before
+                // the last response is cached, hence the microtask.
+                helper.once('recommendQueueEmpty', () => {
+                  Promise.resolve().then(() => {
+                    if (instantSearchInstance.mainHelper === helper) {
+                      helper.recommend();
+                    }
+                  });
+                });
+              }
             }
           }
 

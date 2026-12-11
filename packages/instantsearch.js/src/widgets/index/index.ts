@@ -2,6 +2,7 @@ import algoliasearchHelper from 'algoliasearch-helper';
 
 import {
   addInsightsToRecommendParameters,
+  removeRecommendedForYouWithoutUserToken,
   checkIndexUiState,
   createDocumentationMessageGenerator,
   resolveSearchParameters,
@@ -978,11 +979,42 @@ const index = (widgetParams: IndexWidgetParams): IndexWidget => {
             mainHelper.state,
             ...resolveSearchParameters(this)
           ),
-        () =>
-          addInsightsToRecommendParameters(
+        () => {
+          const recommendState = addInsightsToRecommendParameters(
             this.getHelper()!.recommendState,
             mainHelper.state
-          )
+          );
+          const sentRecommendState =
+            removeRecommendedForYouWithoutUserToken(recommendState);
+
+          if (sentRecommendState !== recommendState) {
+            instantSearchInstance._hasHeldBackRecommendedForYou = true;
+
+            // A widget whose token went away (logout, consent withdrawn) would
+            // otherwise keep rendering the previous user's recommendations. A
+            // response to a request still in flight fills them in again: the
+            // spec page tells users to reload on logout instead.
+            const sentIds = sentRecommendState.params.map(({ $$id }) => $$id);
+            recommendState.params.forEach(({ $$id }) => {
+              if (sentIds.indexOf($$id) !== -1) {
+                return;
+              }
+              delete derivingHelper._recommendCache[$$id];
+              [helper, derivedHelper].forEach((target) => {
+                if (target?.lastRecommendResults) {
+                  delete target.lastRecommendResults[$$id];
+                }
+              });
+            });
+
+            warning(
+              false,
+              'The RecommendedForYou widget has no user token, so it renders its empty state and sends no request until one is set. Pass the token of the signed-in user in `insights: { insightsInitParams: { userToken } }` on InstantSearch, or in `queryParameters.userToken` on the widget.'
+            );
+          }
+
+          return sentRecommendState;
+        }
       );
 
       const indexInitialResults =

@@ -346,6 +346,7 @@ const testSetups = {
   createTrendingItemsConnectorTests: () => {},
   createTrendingFacetsConnectorTests: () => {},
   createLookingSimilarConnectorTests: () => {},
+  createRecommendedForYouConnectorTests: () => {},
   createChatConnectorTests: () => {},
   createFilterSuggestionsConnectorTests: () => {},
   async createCompareConnectorTests({ instantSearchOptions, widgetParams }) {
@@ -550,6 +551,12 @@ const testOptions = {
     },
   },
   createTrendingItemsConnectorTests: {
+    skippedTests: {
+      options: true,
+      state: true,
+    },
+  },
+  createRecommendedForYouConnectorTests: {
     skippedTests: {
       options: true,
       state: true,
