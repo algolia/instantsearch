@@ -941,6 +941,248 @@ describe('connectChat queue for sends made while a reply runs', () => {
     await waitFor(() => expect(sentTexts()).toEqual(['first', 'third']));
   });
 
+  it('takes a handed-off conversation over once the running reply ends, then its messages', async () => {
+    const {
+      getRenderState,
+      sendMessages,
+      sentTexts,
+      finishReply,
+      startFirstReply,
+    } = setup();
+    await startFirstReply();
+
+    getRenderState().adoptConversation({
+      id: 'card-conversation',
+      source: 'resultCard',
+      messages: [
+        {
+          id: 'card-question',
+          role: 'user',
+          parts: [{ type: 'text', text: 'card question' }],
+        },
+        {
+          id: 'card-answer',
+          role: 'assistant',
+          parts: [{ type: 'text', text: 'card answer' }],
+        },
+      ],
+    });
+    getRenderState().sendMessage({ text: 'Which one is waterproof?' });
+    // A message sent while the handoff waits must survive it.
+    getRenderState().sendMessage({ text: 'later' });
+
+    // The running reply keeps its conversation. The handoff is not a message
+    // the log lists; the sends queued behind it are.
+    expect(
+      getRenderState().messages.map((message) => message.id)
+    ).not.toContain('card-answer');
+    expect(getRenderState().queuedMessages.map(({ text }) => text)).toEqual([
+      'Which one is waterproof?',
+      'later',
+    ]);
+    expect(sendMessages).toHaveBeenCalledTimes(1);
+
+    await finishReply(0);
+
+    await waitFor(() => expect(sendMessages).toHaveBeenCalledTimes(2));
+    expect(getRenderState().messages.map((message) => message.id)).toEqual(
+      expect.arrayContaining(['card-question', 'card-answer'])
+    );
+    expect(sentTexts()).toEqual(['first', 'Which one is waterproof?']);
+    expect(getRenderState().queuedMessages.map(({ text }) => text)).toEqual([
+      'later',
+    ]);
+
+    await finishReply(1);
+
+    await waitFor(() => expect(sendMessages).toHaveBeenCalledTimes(3));
+    expect(sentTexts()).toEqual(['first', 'Which one is waterproof?', 'later']);
+  });
+
+  it('applies a handoff queued before Stop, and keeps its message queued', async () => {
+    const { getRenderState, sendMessages, queuedTexts, startFirstReply } =
+      setup();
+    await startFirstReply();
+
+    getRenderState().adoptConversation({
+      id: 'card-conversation',
+      source: 'resultCard',
+      messages: [
+        {
+          id: 'card-question',
+          role: 'user',
+          parts: [{ type: 'text', text: 'card question' }],
+        },
+        {
+          id: 'card-answer',
+          role: 'assistant',
+          parts: [{ type: 'text', text: 'card answer' }],
+        },
+      ],
+    });
+    getRenderState().sendMessage({ text: 'follow-up' });
+
+    await getRenderState().stop();
+
+    // Stop pauses the messages behind the handoff, not the handoff itself.
+    await waitFor(() =>
+      expect(getRenderState().messages.map((message) => message.id)).toContain(
+        'card-answer'
+      )
+    );
+    expect(queuedTexts()).toEqual(['follow-up']);
+    expect(sendMessages).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs a handoff that a removed message was holding back after Stop', async () => {
+    const { chat, getRenderState, sendMessages, queuedTexts, startFirstReply } =
+      setup();
+    await startFirstReply();
+
+    getRenderState().sendMessage({ text: 'second' });
+    getRenderState().adoptConversation({
+      id: 'card-conversation',
+      source: 'resultCard',
+      messages: [
+        {
+          id: 'card-question',
+          role: 'user',
+          parts: [{ type: 'text', text: 'card question' }],
+        },
+        {
+          id: 'card-answer',
+          role: 'assistant',
+          parts: [{ type: 'text', text: 'card answer' }],
+        },
+      ],
+    });
+
+    await getRenderState().stop();
+    await waitFor(() => expect(chat.status).toBe('ready'));
+    await tick();
+
+    // The paused message in front keeps the handoff behind it from applying.
+    expect(
+      getRenderState().messages.map((message) => message.id)
+    ).not.toContain('card-answer');
+    expect(queuedTexts()).toEqual(['second']);
+
+    getRenderState().removeQueuedMessage(getRenderState().queuedMessages[0].id);
+
+    // Removing it exposes the handoff, which runs without resuming a message.
+    await waitFor(() =>
+      expect(getRenderState().messages.map((message) => message.id)).toContain(
+        'card-answer'
+      )
+    );
+    expect(queuedTexts()).toEqual([]);
+    expect(sendMessages).toHaveBeenCalledTimes(1);
+  });
+
+  it('queues a handoff while a turn decides whether to continue', async () => {
+    let release!: (value: boolean) => void;
+    const predicate = jest.fn(
+      () => new Promise<boolean>((resolve) => (release = resolve))
+    );
+    const { chat, getRenderState, sentTexts, queuedTexts, replies } = setup(
+      { sendAutomaticallyWhen: predicate } as any,
+      {},
+      { builtChat: true }
+    );
+    const toolCall = {
+      type: 'tool-input-available',
+      toolCallId: 'call-1',
+      toolName: 'demo',
+      input: {},
+    } as const;
+
+    getRenderState().sendMessage({ text: 'first' });
+    await waitFor(() => expect(replies).toHaveLength(1));
+    replies[0].enqueue(toolCall);
+    await waitFor(() =>
+      expect(JSON.stringify(chat.messages)).toContain('call-1')
+    );
+    replies[0].enqueue({ type: 'finish' });
+    replies[0].close();
+    await waitFor(() => expect(predicate).toHaveBeenCalled());
+    // The turn is still pending even though the chat reads as `ready`.
+    expect(chat.status).toBe('ready');
+
+    getRenderState().adoptConversation({
+      id: 'card-conversation',
+      source: 'resultCard',
+      messages: [
+        {
+          id: 'card-question',
+          role: 'user',
+          parts: [{ type: 'text', text: 'card question' }],
+        },
+        {
+          id: 'card-answer',
+          role: 'assistant',
+          parts: [{ type: 'text', text: 'card answer' }],
+        },
+      ],
+    });
+    getRenderState().sendMessage({ text: 'second' });
+
+    // The pending turn keeps its conversation; the handoff waits with the
+    // message queued behind it, rather than being applied and dropping it.
+    expect(
+      getRenderState().messages.map((message) => message.id)
+    ).not.toContain('card-answer');
+    expect(queuedTexts()).toEqual(['second']);
+
+    release(false);
+
+    await waitFor(() =>
+      expect(getRenderState().messages.map((message) => message.id)).toContain(
+        'card-answer'
+      )
+    );
+    await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
+  });
+
+  it('pauses without losing the entries behind a handoff that throws', async () => {
+    const {
+      chat,
+      getRenderState,
+      sendMessages,
+      queuedTexts,
+      finishReply,
+      startFirstReply,
+    } = setup();
+    await startFirstReply();
+
+    getRenderState().adoptConversation({
+      id: 'card-conversation',
+      source: 'resultCard',
+      messages: [
+        {
+          id: 'card-question',
+          role: 'user',
+          parts: [{ type: 'text', text: 'card question' }],
+        },
+        {
+          id: 'card-answer',
+          role: 'assistant',
+          parts: [{ type: 'text', text: 'card answer' }],
+        },
+      ],
+    });
+    getRenderState().sendMessage({ text: 'follow-up' });
+
+    jest.spyOn(chat, 'clearError').mockImplementationOnce(() => {
+      throw new Error('adoption failed');
+    });
+
+    await finishReply(0);
+    await tick();
+
+    expect(queuedTexts()).toEqual(['follow-up']);
+    expect(sendMessages).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     [
       'appends to the conversation',
