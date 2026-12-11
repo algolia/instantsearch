@@ -188,6 +188,53 @@ describe('recommend()', () => {
       ]);
     });
   });
+  test('matches each response to the queries its request sent', async () => {
+    var resolvers = [];
+    var client = {
+      getRecommendations: jest.fn((requests) => {
+        var requestNumber = resolvers.length + 1;
+        return new Promise((resolve) => {
+          resolvers.push(() => {
+            resolve({
+              results: requests.map((request) => {
+                return {
+                  hits: [{ objectID: request.model + '-' + requestNumber }],
+                };
+              }),
+            });
+          });
+        });
+      }),
+    };
+    var helper = algoliasearchHelper(client, 'indexName', {});
+
+    helper.addTrendingItems({ $$id: 1 });
+    helper.recommend();
+    // The trending-items query is sent again: it isn't cached yet.
+    helper.addRelatedProducts({ $$id: 2, objectID: 'A' });
+    helper.recommend();
+
+    resolvers[0]();
+    await new Promise(setImmediate);
+    expect(helper.lastRecommendResults[1].hits).toEqual([
+      { objectID: 'trending-items-1' },
+    ]);
+    resolvers[1]();
+    await new Promise(setImmediate);
+
+    expect(
+      client.getRecommendations.mock.calls.map((call) => {
+        return call[0].map((request) => request.model);
+      })
+    ).toEqual([['trending-items'], ['trending-items', 'related-products']]);
+    expect(helper.lastRecommendResults[1].hits).toEqual([
+      { objectID: 'trending-items-2' },
+    ]);
+    expect(helper.lastRecommendResults[2].hits).toEqual([
+      { objectID: 'related-products-2' },
+    ]);
+  });
+
   test('excludes the input objectIDs from merged results', (done) => {
     var client = {
       getRecommendations: jest.fn().mockResolvedValue({
