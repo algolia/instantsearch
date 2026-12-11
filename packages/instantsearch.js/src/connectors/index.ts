@@ -55,6 +55,7 @@ export { default as connectVoiceSearch } from './voice-search/connectVoiceSearch
 export { default as connectRelevantSort } from './relevant-sort/connectRelevantSort';
 export { default as connectFrequentlyBoughtTogether } from './frequently-bought-together/connectFrequentlyBoughtTogether';
 export { default as connectLookingSimilar } from './looking-similar/connectLookingSimilar';
+export { default as connectRecommendedForYou } from './recommended-for-you/connectRecommendedForYou';
 export { default as connectChat } from './chat/connectChat';
 export { default as connectPromptSuggestions } from './prompt-suggestions/connectPromptSuggestions';
 export { default as connectResultCard } from './result-card/connectResultCard';

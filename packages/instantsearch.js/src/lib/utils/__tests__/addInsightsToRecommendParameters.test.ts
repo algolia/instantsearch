@@ -210,4 +210,40 @@ describe('addInsightsToRecommendParameters', () => {
       }),
     ]);
   });
+  it.each([undefined, ''])(
+    'keeps the insights user token for recommended-for-you when the widget one is %p',
+    (userToken) => {
+      const recommendParameters =
+        new algoliasearchHelper.RecommendParameters().addRecommendedForYou({
+          $$id: 1,
+          queryParameters: { userToken, filters: 'brand:Apple' },
+        });
+
+      const parameters = addInsightsToRecommendParameters(recommendParameters, {
+        userToken: 'my-token',
+      });
+
+      expect(parameters.params).toEqual([
+        expect.objectContaining({
+          queryParameters: { userToken: 'my-token', filters: 'brand:Apple' },
+        }),
+      ]);
+    }
+  );
+
+  it('keeps an unset widget user token as is for the other models', () => {
+    const recommendParameters =
+      new algoliasearchHelper.RecommendParameters().addTrendingItems({
+        $$id: 1,
+        queryParameters: { userToken: undefined },
+      });
+
+    const parameters = addInsightsToRecommendParameters(recommendParameters, {
+      userToken: 'my-token',
+    });
+
+    expect(parameters.params).toEqual([
+      expect.objectContaining({ queryParameters: { userToken: undefined } }),
+    ]);
+  });
 });

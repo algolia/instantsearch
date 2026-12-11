@@ -94,7 +94,12 @@ export function InitializePromise({ nonce }: InitializePromiseProps) {
       };
       const onResult = () => {
         searchReceived = true;
-        if (!search._hasRecommendWidget || recommendReceived) {
+        if (
+          !search._hasRecommendWidget ||
+          recommendReceived ||
+          // No Recommend request was sent (every query held back or cached).
+          search.mainHelper!._currentNbRecommendQueries === 0
+        ) {
           settle();
         }
       };
