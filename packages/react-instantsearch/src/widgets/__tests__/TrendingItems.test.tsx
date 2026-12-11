@@ -11,6 +11,8 @@ import React from 'react';
 import { Carousel } from '../../components/Carousel';
 import { TrendingItems } from '../TrendingItems';
 
+import type { Hit } from 'instantsearch.js';
+
 describe('TrendingItems', () => {
   test('renders with translations', async () => {
     const client = createRecommendSearchClient({
@@ -170,6 +172,32 @@ describe('TrendingItems', () => {
       container.querySelector('.ais-TrendingItems-title')
     ).toHaveTextContent('Second');
     expect(container.querySelector('.ais-Carousel')).toBe(carousel);
+  });
+
+  test('passes the item type to `transformItems`', async () => {
+    type Product = { objectID: string; name: string };
+    const client = createRecommendSearchClient({
+      minimal: true,
+    });
+    const transformItems = (items: Array<Hit<Product>>) =>
+      items.map((item) => ({ ...item, name: `Product ${item.objectID}` }));
+    const { container } = render(
+      <InstantSearchTestWrapper searchClient={client}>
+        <TrendingItems<Product>
+          transformItems={transformItems}
+          itemComponent={({ item }) => <span>{item.name}</span>}
+        />
+      </InstantSearchTestWrapper>
+    );
+
+    await waitFor(() => {
+      expect(
+        Array.from(
+          container.querySelectorAll('.ais-TrendingItems-item'),
+          (item) => item.textContent
+        )
+      ).toEqual(['Product 1', 'Product 2']);
+    });
   });
 
   test('renders Carousel as a layout component', async () => {

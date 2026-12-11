@@ -6,7 +6,7 @@ import type {
   TrendingItemsProps as TrendingItemsUiComponentProps,
   Pragma,
 } from 'instantsearch-ui-components';
-import type { BaseHit, Hit } from 'instantsearch.js';
+import type { BaseHit } from 'instantsearch.js';
 import type { UseTrendingItemsProps } from 'react-instantsearch-core';
 
 type UiProps<TItem extends BaseHit> = Pick<
@@ -24,7 +24,7 @@ export type TrendingItemsProps<TItem extends BaseHit> = Omit<
   TrendingItemsUiComponentProps<TItem>,
   keyof UiProps<TItem>
 > &
-  UseTrendingItemsProps & {
+  UseTrendingItemsProps<TItem> & {
     itemComponent?: TrendingItemsUiComponentProps<TItem>['itemComponent'];
     headerComponent?: TrendingItemsUiComponentProps<TItem>['headerComponent'];
     emptyComponent?: TrendingItemsUiComponentProps<TItem>['emptyComponent'];
@@ -55,7 +55,7 @@ export function TrendingItems<TItem extends BaseHit = BaseHit>({
     facetName && facetValue ? { facetName, facetValue } : {};
 
   const { status } = useInstantSearch();
-  const { items, sendEvent } = useTrendingItems(
+  const { items, sendEvent } = useTrendingItems<TItem>(
     {
       ...facetParameters,
       limit,
@@ -94,7 +94,7 @@ export function TrendingItems<TItem extends BaseHit = BaseHit>({
   );
 
   const uiProps: UiProps<TItem> = {
-    items: items as Array<Hit<TItem>>,
+    items,
     itemComponent: _itemComponent,
     headerComponent,
     emptyComponent,

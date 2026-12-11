@@ -11,6 +11,8 @@ import React from 'react';
 import { Carousel } from '../../components/Carousel';
 import { RelatedProducts } from '../RelatedProducts';
 
+import type { Hit } from 'instantsearch.js';
+
 describe('RelatedProducts', () => {
   test('renders with translations', async () => {
     const client = createRecommendSearchClient({
@@ -180,6 +182,33 @@ describe('RelatedProducts', () => {
       container.querySelector('.ais-RelatedProducts-title')
     ).toHaveTextContent('Second');
     expect(container.querySelector('.ais-Carousel')).toBe(carousel);
+  });
+
+  test('passes the item type to `transformItems`', async () => {
+    type Product = { objectID: string; name: string };
+    const client = createRecommendSearchClient({
+      minimal: true,
+    });
+    const transformItems = (items: Array<Hit<Product>>) =>
+      items.map((item) => ({ ...item, name: `Product ${item.objectID}` }));
+    const { container } = render(
+      <InstantSearchTestWrapper searchClient={client}>
+        <RelatedProducts<Product>
+          objectIDs={['1']}
+          transformItems={transformItems}
+          itemComponent={({ item }) => <span>{item.name}</span>}
+        />
+      </InstantSearchTestWrapper>
+    );
+
+    await waitFor(() => {
+      expect(
+        Array.from(
+          container.querySelectorAll('.ais-RelatedProducts-item'),
+          (item) => item.textContent
+        )
+      ).toEqual(['Product 1', 'Product 2']);
+    });
   });
 
   test('renders Carousel as a layout component', async () => {

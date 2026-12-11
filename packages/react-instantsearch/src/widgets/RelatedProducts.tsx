@@ -6,7 +6,7 @@ import type {
   RelatedProductsProps as RelatedProductsUiComponentProps,
   Pragma,
 } from 'instantsearch-ui-components';
-import type { BaseHit, Hit } from 'instantsearch.js';
+import type { BaseHit } from 'instantsearch.js';
 import type { UseRelatedProductsProps } from 'react-instantsearch-core';
 
 type UiProps<TItem extends BaseHit> = Pick<
@@ -24,7 +24,7 @@ export type RelatedProductsProps<TItem extends BaseHit> = Omit<
   RelatedProductsUiComponentProps<TItem>,
   keyof UiProps<TItem>
 > &
-  UseRelatedProductsProps & {
+  UseRelatedProductsProps<TItem> & {
     itemComponent?: RelatedProductsUiComponentProps<TItem>['itemComponent'];
     headerComponent?: RelatedProductsUiComponentProps<TItem>['headerComponent'];
     emptyComponent?: RelatedProductsUiComponentProps<TItem>['emptyComponent'];
@@ -51,7 +51,7 @@ export function RelatedProducts<TItem extends BaseHit = BaseHit>({
   ...props
 }: RelatedProductsProps<TItem>) {
   const { status } = useInstantSearch();
-  const { items, sendEvent } = useRelatedProducts(
+  const { items, sendEvent } = useRelatedProducts<TItem>(
     {
       objectIDs,
       limit,
@@ -90,7 +90,7 @@ export function RelatedProducts<TItem extends BaseHit = BaseHit>({
   );
 
   const uiProps: UiProps<TItem> = {
-    items: items as Array<Hit<TItem>>,
+    items,
     itemComponent: _itemComponent,
     headerComponent,
     emptyComponent,

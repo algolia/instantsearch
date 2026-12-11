@@ -72,7 +72,7 @@ describe('RecommendedForYou', () => {
   });
 
   test('passes the item type to `transformItems`', async () => {
-    type Product = { objectID: string; name?: string };
+    type Product = { objectID: string; name: string };
     const client = createRecommendSearchClient({
       minimal: true,
     });
