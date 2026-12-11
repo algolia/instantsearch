@@ -54,7 +54,6 @@ export function createRecommendedForYouComponent({
 
     const translations: Required<RecommendTranslations> = {
       title: 'Recommended for you',
-      sliderLabel: 'Recommended for you',
       ...userTranslations,
     };
 

@@ -54,7 +54,6 @@ export function createTrendingItemsComponent({
 
     const translations: Required<RecommendTranslations> = {
       title: 'Trending items',
-      sliderLabel: 'Trending items',
       ...userTranslations,
     };
 

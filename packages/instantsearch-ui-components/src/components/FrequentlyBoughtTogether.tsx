@@ -54,7 +54,6 @@ export function createFrequentlyBoughtTogetherComponent({
 
     const translations: Required<RecommendTranslations> = {
       title: 'Frequently bought together',
-      sliderLabel: 'Frequently bought together products',
       ...userTranslations,
     };
 

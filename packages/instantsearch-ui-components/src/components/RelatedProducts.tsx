@@ -54,7 +54,6 @@ export function createRelatedProductsComponent({
 
     const translations: Required<RecommendTranslations> = {
       title: 'Related products',
-      sliderLabel: 'Related products',
       ...userTranslations,
     };
 

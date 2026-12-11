@@ -54,7 +54,6 @@ export function createLookingSimilarComponent({
 
     const translations: Required<RecommendTranslations> = {
       title: 'Looking similar',
-      sliderLabel: 'Looking similar',
       ...userTranslations,
     };
 

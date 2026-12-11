@@ -62,7 +62,4 @@ translations:
   - name: title
     default: 'Frequently bought together'
     description: The text for the header element
-  - name: sliderLabel
-    default: 'Frequently bought together products'
-    description: The label for the horizontal slider
 ---
