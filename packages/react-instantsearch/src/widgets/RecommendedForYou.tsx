@@ -9,7 +9,7 @@ import type {
   RecommendedForYouProps as RecommendedForYouUiComponentProps,
   Pragma,
 } from 'instantsearch-ui-components';
-import type { BaseHit, Hit } from 'instantsearch.js';
+import type { BaseHit } from 'instantsearch.js';
 import type { UseRecommendedForYouProps } from 'react-instantsearch-core';
 
 type UiProps<TItem extends BaseHit> = Pick<
@@ -27,7 +27,7 @@ export type RecommendedForYouProps<TItem extends BaseHit> = Omit<
   RecommendedForYouUiComponentProps<TItem>,
   keyof UiProps<TItem>
 > &
-  UseRecommendedForYouProps & {
+  UseRecommendedForYouProps<TItem> & {
     itemComponent?: RecommendedForYouUiComponentProps<TItem>['itemComponent'];
     headerComponent?: RecommendedForYouUiComponentProps<TItem>['headerComponent'];
     emptyComponent?: RecommendedForYouUiComponentProps<TItem>['emptyComponent'];
@@ -52,7 +52,7 @@ export function RecommendedForYou<TItem extends BaseHit = BaseHit>({
   ...props
 }: RecommendedForYouProps<TItem>) {
   const { status } = useInstantSearch();
-  const { items, sendEvent } = useRecommendedForYou(
+  const { items, sendEvent } = useRecommendedForYou<TItem>(
     {
       limit,
       threshold,
@@ -83,7 +83,7 @@ export function RecommendedForYou<TItem extends BaseHit = BaseHit>({
   );
 
   const uiProps: UiProps<TItem> = {
-    items: items as Array<Hit<TItem>>,
+    items,
     itemComponent: _itemComponent,
     headerComponent,
     emptyComponent,

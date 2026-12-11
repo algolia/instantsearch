@@ -11,6 +11,8 @@ import React from 'react';
 import { Carousel } from '../../components/Carousel';
 import { RecommendedForYou } from '../RecommendedForYou';
 
+import type { Hit } from 'instantsearch.js';
+
 describe('RecommendedForYou', () => {
   test('renders with translations', async () => {
     const client = createRecommendSearchClient({
@@ -66,6 +68,33 @@ describe('RecommendedForYou', () => {
           </div>
         </section>
       `);
+    });
+  });
+
+  test('passes the item type to `transformItems`', async () => {
+    type Product = { objectID: string; name?: string };
+    const client = createRecommendSearchClient({
+      minimal: true,
+    });
+    const transformItems = (items: Array<Hit<Product>>) =>
+      items.map((item) => ({ ...item, name: `Product ${item.objectID}` }));
+    const { container } = render(
+      <InstantSearchTestWrapper searchClient={client}>
+        <RecommendedForYou<Product>
+          queryParameters={{ userToken: 'user-1' }}
+          transformItems={transformItems}
+          itemComponent={({ item }) => <span>{item.name}</span>}
+        />
+      </InstantSearchTestWrapper>
+    );
+
+    await waitFor(() => {
+      expect(
+        Array.from(
+          container.querySelectorAll('.ais-RecommendedForYou-item'),
+          (item) => item.textContent
+        )
+      ).toEqual(['Product 1', 'Product 2']);
     });
   });
 
