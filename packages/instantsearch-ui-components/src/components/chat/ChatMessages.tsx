@@ -55,6 +55,11 @@ import type {
   VNode,
 } from '../../types';
 
+const PROMPT_SHORTCUT_DECLINE_CODES = [
+  'prompt_shortcut_unavailable',
+  'prompt_shortcut_missing_value',
+];
+
 export type ChatMessagesTranslations = {
   /**
    * Label for the scroll to bottom button
@@ -1226,7 +1231,8 @@ export function createChatMessagesComponent({
                         errorMessage: ({ errorMessage: rawMessage }) =>
                           rawMessage ?? '',
                       }
-                    : error?.message === 'prompt_shortcut_unavailable'
+                    : error?.message &&
+                        PROMPT_SHORTCUT_DECLINE_CODES.includes(error.message)
                       ? {
                           errorMessage:
                             translations.promptShortcutUnavailableText,

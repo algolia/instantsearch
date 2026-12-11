@@ -68,6 +68,10 @@ const TOOL_TIMEOUT_ERROR_TEXT =
   'The tool call timed out before a result was received. The operation may have completed.';
 const TOOL_ABORTED_ERROR_TEXT =
   'The tool call was cancelled before a result was received.';
+const PROMPT_SHORTCUT_DECLINE_CODES = [
+  'prompt_shortcut_unavailable',
+  'prompt_shortcut_missing_value',
+];
 
 export type ChatRenderState<TUiMessage extends UIMessage = UIMessage> = {
   indexUiState: IndexUiState;
@@ -1149,7 +1153,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       // no display text coming, so it goes, leaving the error.
       const removeDeclinedPromptShortcut = (error: Error) => {
         if (
-          error.message !== 'prompt_shortcut_unavailable' ||
+          !PROMPT_SHORTCUT_DECLINE_CODES.includes(error.message) ||
           _chatInstance !== chat
         ) {
           return;

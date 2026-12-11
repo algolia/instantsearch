@@ -1645,36 +1645,37 @@ describe('ChatMessages', () => {
     ).not.toBeInTheDocument();
   });
 
-  test('renders its own text when the agent declines a prompt shortcut', () => {
-    const props = {
-      messages: [],
-      indexUiState: {},
-      setIndexUiState: jest.fn(),
-      tools: {},
-      onReload: jest.fn(),
-      onClose: jest.fn(),
-      status: 'error' as const,
-      error: new Error('prompt_shortcut_unavailable'),
-    };
+  test.each(['prompt_shortcut_unavailable', 'prompt_shortcut_missing_value'])(
+    'renders its own text when the agent declines a prompt shortcut (%s)',
+    (declineCode) => {
+      const props = {
+        messages: [],
+        indexUiState: {},
+        setIndexUiState: jest.fn(),
+        tools: {},
+        onReload: jest.fn(),
+        onClose: jest.fn(),
+        status: 'error' as const,
+        error: new Error(declineCode),
+      };
 
-    const { rerender } = render(<ChatMessages {...props} />);
+      const { rerender } = render(<ChatMessages {...props} />);
 
-    expect(
-      screen.getByText('Sorry, this action is not available right now.')
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByText('prompt_shortcut_unavailable')
-    ).not.toBeInTheDocument();
+      expect(
+        screen.getByText('Sorry, this action is not available right now.')
+      ).toBeInTheDocument();
+      expect(screen.queryByText(declineCode)).not.toBeInTheDocument();
 
-    rerender(
-      <ChatMessages
-        {...props}
-        translations={{ promptShortcutUnavailableText: 'Not available.' }}
-      />
-    );
+      rerender(
+        <ChatMessages
+          {...props}
+          translations={{ promptShortcutUnavailableText: 'Not available.' }}
+        />
+      );
 
-    expect(screen.getByText('Not available.')).toBeInTheDocument();
-  });
+      expect(screen.getByText('Not available.')).toBeInTheDocument();
+    }
+  );
 
   test('renders the raw error message verbatim for guardrail violations', () => {
     const fallbackResponse =
