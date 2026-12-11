@@ -2,11 +2,15 @@
  * @jest-environment @instantsearch/testutils/jest-environment-jsdom.ts
  */
 
-import { createSearchClient } from '@instantsearch/mocks';
+import {
+  createSearchClient,
+  createSingleSearchResponse,
+} from '@instantsearch/mocks';
 import { wait } from '@instantsearch/testutils';
 import { act, render } from '@testing-library/react';
+import { resetWidgetId } from 'instantsearch.js/es/lib/utils';
 import React from 'react';
-import { SearchBox } from 'react-instantsearch';
+import { RelatedProducts, SearchBox, TrendingItems } from 'react-instantsearch';
 
 import { InstantSearchNext } from '../InstantSearchNext';
 
@@ -98,6 +102,54 @@ describe('SPA navigation hydration', () => {
     });
 
     expect(client.search).toHaveBeenCalled();
+  });
+});
+
+describe('Recommend widgets', () => {
+  test('hydrates each widget with its own server results', async () => {
+    window[InstantSearchInitialResults] = {
+      indexName: {
+        state: { index: 'indexName' },
+        results: [createSingleSearchResponse()],
+        recommendResults: {
+          params: [
+            { $$id: 0, model: 'trending-items' },
+            { $$id: 1, model: 'related-products', objectID: 'A' },
+          ],
+          results: {
+            0: createSingleSearchResponse({
+              hits: [{ objectID: 'trending-1' }],
+            }),
+            1: createSingleSearchResponse({
+              hits: [{ objectID: 'related-1' }],
+            }),
+          },
+        },
+      },
+    } as unknown as InitialResults;
+    // A browser assigns Recommend widget ids from 0, like the server did.
+    resetWidgetId();
+
+    const { container } = render(
+      <InstantSearchNext searchClient={client} indexName="indexName">
+        <TrendingItems itemComponent={({ item }) => <>{item.objectID}</>} />
+        <RelatedProducts
+          objectIDs={['A']}
+          itemComponent={({ item }) => <>{item.objectID}</>}
+        />
+      </InstantSearchNext>
+    );
+
+    await act(async () => {
+      await wait(0);
+    });
+
+    expect(
+      container.querySelector('.ais-TrendingItems-list')!.textContent
+    ).toBe('trending-1');
+    expect(
+      container.querySelector('.ais-RelatedProducts-list')!.textContent
+    ).toBe('related-1');
   });
 });
 
