@@ -17,6 +17,7 @@ import {
   cx,
   getPromptSuggestionHits,
   isPromptSuggestion,
+  isSameQuery,
 } from 'instantsearch-ui-components';
 import { Fragment, h, render } from 'preact';
 import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
@@ -523,9 +524,8 @@ function AutocompleteWrapper<TItem extends BaseHit>({
       showRecent
         ? autocompleteIndex.hits.filter(
             (suggestionHit) =>
-              !find(
-                storageHits,
-                (storageHit) => storageHit.query === suggestionHit.query
+              !find(storageHits, (storageHit) =>
+                isSameQuery(storageHit.query, suggestionHit.query)
               )
           )
         : autocompleteIndex.hits;

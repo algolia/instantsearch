@@ -15,6 +15,7 @@ import {
   cx,
   getPromptSuggestionHits,
   isPromptSuggestion,
+  isSameQuery,
 } from 'instantsearch-ui-components';
 import { isChatBusy, openChat } from 'instantsearch.js/es/lib/chat';
 import { deprecate, warn } from 'instantsearch.js/es/lib/utils';
@@ -1026,8 +1027,8 @@ function InnerAutocomplete<TItem extends BaseHit = BaseHit>({
           index.indexName === showQuerySuggestions?.indexName && showRecent
             ? index.hits.filter(
                 (suggestionHit) =>
-                  !storageHits.find(
-                    (storageHit) => storageHit.query === suggestionHit.query
+                  !storageHits.find((storageHit) =>
+                    isSameQuery(storageHit.query, suggestionHit.query)
                   )
               )
             : index.hits;
