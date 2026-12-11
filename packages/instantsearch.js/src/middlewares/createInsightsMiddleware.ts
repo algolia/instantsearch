@@ -282,10 +282,14 @@ export function createInsightsMiddleware<
               } else {
                 // A request sent now would repeat the queries still in flight,
                 // as they aren't cached yet. `recommendQueueEmpty` fires before
-                // the last response is cached, hence the microtask.
+                // the last response is cached, hence the microtask. A request
+                // sent in between already carries the token.
                 helper.once('recommendQueueEmpty', () => {
                   Promise.resolve().then(() => {
-                    if (instantSearchInstance.mainHelper === helper) {
+                    if (
+                      instantSearchInstance.mainHelper === helper &&
+                      helper._currentNbRecommendQueries === 0
+                    ) {
                       helper.recommend();
                     }
                   });

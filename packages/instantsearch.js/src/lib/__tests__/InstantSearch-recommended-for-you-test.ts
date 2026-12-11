@@ -301,6 +301,64 @@ describe('recommended-for-you', () => {
     ]);
   });
 
+  test("doesn't repeat the held-back query when a request is sent before the replay", async () => {
+    // Not a literal: the v4 client's response type has no `_automaticInsights`.
+    const automaticInsightsResponse = {
+      _automaticInsights: true,
+      queryID: 'queryID',
+    };
+    const pendingResponses: Array<() => void> = [];
+    const searchClient = createSearchClient({
+      search: jest.fn((requests) =>
+        Promise.resolve(
+          createMultiSearchResponse(
+            ...requests.map(() =>
+              createSingleSearchResponse<any>(automaticInsightsResponse)
+            )
+          )
+        )
+      ),
+      getRecommendations: jest.fn(
+        (requests: Array<{ model: string }>) =>
+          new Promise((resolve) => {
+            pendingResponses.push(() =>
+              resolve({
+                results: requests.map(() => createSingleSearchResponse()),
+              })
+            );
+          })
+        // The v4 client types `getRecommendations` as generic over the hit type.
+      ) as any,
+    }) as RecommendClient;
+    const search = instantsearch({ indexName: 'indexName', searchClient });
+
+    search.addWidgets([
+      virtualSearchBox({}),
+      virtualTrendingItems({}),
+      virtualRecommendedForYou({}),
+    ]);
+    search.start();
+    // Registered before the middleware's listener, so it runs first: a
+    // request sent between the last response and the replay.
+    search.mainHelper!.once('recommendQueueEmpty', () => {
+      search.mainHelper!.recommend();
+    });
+
+    await wait(0);
+    await wait(0);
+    while (pendingResponses.length > 0) {
+      pendingResponses.shift()!();
+      await wait(0);
+      await wait(0);
+    }
+
+    expect(
+      sentModels(searchClient)
+        .flat()
+        .filter((model) => model === 'recommended-for-you')
+    ).toHaveLength(1);
+  });
+
   test.each([undefined, ''])(
     'sends the insights user token when the widget one is %p',
     async (userToken) => {
