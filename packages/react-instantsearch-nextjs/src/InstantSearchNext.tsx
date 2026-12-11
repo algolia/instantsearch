@@ -104,6 +104,9 @@ function ServerOrHydrationProvider({
   const promiseRef = useRef<PromiseWithState<void> | null>(null);
   const resolvePromiseRef = useRef<(() => void) | null>(null);
   const countRef = useRef(0);
+  // `useConnector` hands the n-th Recommend widget the results of the widget
+  // with that id, as `InitializePromise` numbers them from 0 on the server.
+  const recommendIdx = useRef(0);
   // Capture once on first render. Side-effect-free read keeps hydration
   // deterministic across StrictMode double-invocation and React 19 / Next.js
   // metadata streaming re-renders.
@@ -138,6 +141,7 @@ function ServerOrHydrationProvider({
         value={{
           initialResults,
           ssrSearchRef: isServer ? undefined : instance,
+          recommendIdx,
         }}
       >
         {children}
