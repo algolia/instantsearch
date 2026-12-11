@@ -106,7 +106,7 @@ describe('SPA navigation hydration', () => {
 });
 
 describe('Recommend widgets', () => {
-  test('hydrates each widget with its own server results', async () => {
+  beforeEach(() => {
     window[InstantSearchInitialResults] = {
       indexName: {
         state: { index: 'indexName' },
@@ -129,8 +129,10 @@ describe('Recommend widgets', () => {
     } as unknown as InitialResults;
     // A browser assigns Recommend widget ids from 0, like the server did.
     resetWidgetId();
+  });
 
-    const { container } = render(
+  function App() {
+    return (
       <InstantSearchNext searchClient={client} indexName="indexName">
         <TrendingItems itemComponent={({ item }) => <>{item.objectID}</>} />
         <RelatedProducts
@@ -139,10 +141,27 @@ describe('Recommend widgets', () => {
         />
       </InstantSearchNext>
     );
+  }
 
-    await act(async () => {
-      await wait(0);
-    });
+  // The first render is what hydration compares with the server HTML:
+  // InstantSearch renders the widgets again once it starts.
+  test('hydrates each widget with its own server results', () => {
+    const { container } = render(<App />);
+
+    expect(
+      container.querySelector('.ais-TrendingItems-list')!.textContent
+    ).toBe('trending-1');
+    expect(
+      container.querySelector('.ais-RelatedProducts-list')!.textContent
+    ).toBe('related-1');
+  });
+
+  test('hydrates each widget with its own server results in Strict Mode', () => {
+    const { container } = render(
+      <React.StrictMode>
+        <App />
+      </React.StrictMode>
+    );
 
     expect(
       container.querySelector('.ais-TrendingItems-list')!.textContent
