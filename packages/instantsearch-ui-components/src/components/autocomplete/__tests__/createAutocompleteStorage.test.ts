@@ -40,4 +40,16 @@ describe('createStorage', () => {
 
     expect(storage.getSnapshot().getAll()).toEqual(['three', 'two']);
   });
+
+  it('replaces a saved query when its casing differs', () => {
+    const storage = createStorage({ limit: 5 });
+
+    storage.onAdd('Vscan');
+    storage.onAdd('vscan');
+
+    expect(window.localStorage.getItem('autocomplete-recent-searches')).toBe(
+      '["vscan"]'
+    );
+    expect(storage.getSnapshot().getAll()).toEqual(['vscan']);
+  });
 });

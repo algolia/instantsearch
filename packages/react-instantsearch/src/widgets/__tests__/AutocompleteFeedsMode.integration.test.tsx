@@ -448,7 +448,7 @@ describe('Autocomplete feeds-mode (integration)', () => {
       ),
     });
 
-    const { container, getAllByText } = render(
+    const { container, queryAllByText } = render(
       <InstantSearch searchClient={searchClient} compositionID="my-comp">
         <Autocomplete
           feeds={[
@@ -474,7 +474,67 @@ describe('Autocomplete feeds-mode (integration)', () => {
     fireEvent.focus(input);
 
     await waitFor(() => {
-      expect(getAllByText('iphone')).toHaveLength(1);
+      expect(queryAllByText('ipad')).toHaveLength(1);
     });
+
+    expect(queryAllByText('iphone')).toHaveLength(1);
+  });
+
+  test('dedupes suggestions against recent searches regardless of casing in feeds-mode', async () => {
+    window.localStorage.setItem(
+      'autocomplete-recent-searches',
+      JSON.stringify(['iPhone'])
+    );
+
+    const searchClient = createCompositionClient({
+      search: jest.fn(() =>
+        Promise.resolve({
+          results: [
+            createSingleSearchResponse({
+              feedID: 'products',
+              hits: [{ objectID: 'p1', title: 'Product 1' }],
+            } as any),
+            createSingleSearchResponse({
+              feedID: 'suggestions',
+              hits: [
+                { objectID: 's1', query: 'iphone' },
+                { objectID: 's2', query: 'ipad' },
+              ],
+            } as any),
+          ],
+        })
+      ),
+    });
+
+    const { container, queryAllByText } = render(
+      <InstantSearch searchClient={searchClient} compositionID="my-comp">
+        <Autocomplete
+          feeds={[
+            {
+              feedID: 'products',
+              itemComponent: ({ item }) =>
+                React.createElement('div', null, String(item.objectID)),
+            },
+          ]}
+          showRecent
+          showQuerySuggestions={{ feedID: 'suggestions' }}
+        />
+      </InstantSearch>
+    );
+
+    await waitFor(() => {
+      expect(container.querySelector('input[type="search"]')).not.toBeNull();
+    });
+
+    const input = container.querySelector(
+      'input[type="search"]'
+    ) as HTMLInputElement;
+    fireEvent.focus(input);
+
+    await waitFor(() => {
+      expect(queryAllByText('ipad')).toHaveLength(1);
+    });
+
+    expect(queryAllByText(/iphone/i)).toHaveLength(1);
   });
 });

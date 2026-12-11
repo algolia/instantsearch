@@ -16,6 +16,7 @@ import {
   cx,
   getPromptSuggestionHits,
   isPromptSuggestion,
+  isSameQuery,
 } from 'instantsearch-ui-components';
 import { createFeedContainer } from 'instantsearch.js/es/connectors/feeds/FeedContainer';
 import {
@@ -765,9 +766,8 @@ export default {
           autocompleteIndex.indexName === querySuggestionsKey && showRecent
             ? autocompleteIndex.hits.filter(
                 (suggestionHit) =>
-                  !find(
-                    storageHits,
-                    (storageHit) => storageHit.query === suggestionHit.query
+                  !find(storageHits, (storageHit) =>
+                    isSameQuery(storageHit.query, suggestionHit.query)
                   )
               )
             : autocompleteIndex.hits;
