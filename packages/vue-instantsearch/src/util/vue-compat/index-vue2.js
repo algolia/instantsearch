@@ -109,6 +109,19 @@ export function augmentReactCreateElement(createElement) {
           .slice(2, isCapture ? -CAPTURE_SUFFIX.length : undefined)
           .toLowerCase();
         data.on[isCapture ? `!${eventName}` : eventName] = value;
+
+        if (typeof tag !== 'string') {
+          // A component takes React-style callbacks as props, not as listeners
+          // — and every listener name is lower-cased, so `onToggleMaximize`
+          // only ever arrives as a `togglemaximize` listener and a component
+          // declaring the prop receives nothing. Offer it as a prop too. The
+          // props bag (unlike `attrs`) is read only for declared props, so a
+          // callback the child does not declare cannot leak into its `$attrs`
+          // and get rendered as an attribute; the listener stays for children
+          // built on `$listeners`.
+          data.props = data.props || {};
+          data.props[name] = value;
+        }
       } else if (name === 'value' || name === 'checked') {
         // Controlled form fields from shared TSX (e.g. `<input value={query} />`
         // in AutocompleteSearch). In Vue 2, `attrs.value` sets only the initial
@@ -118,6 +131,12 @@ export function augmentReactCreateElement(createElement) {
         // React renders `aria-expanded={false}` as "false"; Vue 2 drops falsy
         // boolean attrs, so stringify to preserve the accessibility contract.
         data.attrs[name] = String(value);
+      } else if (typeof value === 'boolean' && typeof tag === 'string') {
+        // Vue 2 only recognizes lowercase boolean attributes, so React's
+        // `noValidate` / `autoFocus` would render as `novalidate="true"`.
+        // Only native elements: a component's camelCase prop (e.g. the
+        // Carousel's `showNavigation`) must keep its name to match.
+        data.attrs[name.toLowerCase()] = value;
       } else {
         data.attrs[name] = value;
       }
@@ -132,10 +151,20 @@ export function augmentReactCreateElement(createElement) {
 /**
  * Wraps a render function so it receives a React-style `createElement`, the way
  * `renderCompat` provides the Vue-style one.
+ *
+ * The render function also gets that Vue-style `createElement` as its second
+ * argument. Overridable components handed to a widget as Vue component objects
+ * need it: the React-style one maps `onX` props onto Vue's listeners (and
+ * lower-cases their names), so a child declaring `onSuggestionClick` as a prop
+ * never receives the callback — through the Vue-style one it is a real prop.
  */
 export function renderReactCompat(fn) {
   return function (createElement) {
-    return fn.call(this, augmentReactCreateElement(createElement));
+    return fn.call(
+      this,
+      augmentReactCreateElement(createElement),
+      createElement
+    );
   };
 }
 
@@ -240,6 +269,25 @@ export function getDefaultSlot(component) {
 
 export function getScopedSlot(component, name) {
   return (component.$scopedSlots || {})[name];
+}
+/**
+ * Renders a scoped slot, or returns `undefined` when it has no content (or the
+ * component has no such slot), so the caller can render its default content
+ * like `<slot>` does. Vue 2.6 already normalizes an empty slot to `undefined`.
+ */
+export function renderScopedSlot(slot, props) {
+  if (!slot) {
+    return undefined;
+  }
+  const nodes = slot(props);
+  if (
+    nodes === undefined ||
+    nodes === null ||
+    (Array.isArray(nodes) && nodes.every((node) => node && node.isComment))
+  ) {
+    return undefined;
+  }
+  return nodes;
 }
 
 // Vue3-only APIs

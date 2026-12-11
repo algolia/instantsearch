@@ -3,19 +3,315 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
-# [7.56.0](https://github.com/algolia/instantsearch/compare/react-instantsearch@7.55.1...react-instantsearch@7.56.0) (2026-12-08)
+# [8.0.0-beta.1](https://github.com/algolia/instantsearch/compare/react-instantsearch@7.55.1...react-instantsearch@8.0.0-beta.1) (2026-12-04)
 
 
 ### Bug Fixes
 
-* **autocomplete:** navigate to the search page on free-text submission ([#7473](https://github.com/algolia/instantsearch/issues/7473)) ([dd6b60d](https://github.com/algolia/instantsearch/commit/dd6b60defc81db66c1c39bd083fdd02d72001fe7))
+* **chat:** export the tool type constants from the public entry [FX-4166] ([#7429](https://github.com/algolia/instantsearch/issues/7429)) ([0212b46](https://github.com/algolia/instantsearch/commit/0212b46969341afaf7735ca09ca9475f2ff40877))
+
+
+### chore
+
+* introduce instantsearch-core ([#7018](https://github.com/algolia/instantsearch/issues/7018)) ([980ce16](https://github.com/algolia/instantsearch/commit/980ce1658e20a75e7755d122c30a926568cab38c))
+
+
+* refactor(stats)!: render the shared Stats markup in every flavor (#7451) ([9bb4668](https://github.com/algolia/instantsearch/commit/9bb4668e53e5f6f1b230d240a94564b3e0aae960)), closes [#7451](https://github.com/algolia/instantsearch/issues/7451)
+* refactor(hits)!: share the default hit component across flavors (#7411) ([9ad8635](https://github.com/algolia/instantsearch/commit/9ad86357ca91c1ffba1a1ab961d39e82b3090c9b)), closes [#7411](https://github.com/algolia/instantsearch/issues/7411)
+* feat!: drop support for algoliasearch v3 (#7407) ([e62fb2b](https://github.com/algolia/instantsearch/commit/e62fb2bad6f3b38d291c552060827e6b5b3f733c)), closes [#7407](https://github.com/algolia/instantsearch/issues/7407) [#7406](https://github.com/algolia/instantsearch/issues/7406) [#7385](https://github.com/algolia/instantsearch/issues/7385)
+* fix(vue,react)!: finish ais-state-results and remove flavor-only markup [FX-4097] (#7390) ([504f185](https://github.com/algolia/instantsearch/commit/504f18569f5376853e375ff578c1d29452411293)), closes [#7390](https://github.com/algolia/instantsearch/issues/7390) [#6481](https://github.com/algolia/instantsearch/issues/6481) [algolia/vue-instantsearch#1151](https://github.com/algolia/vue-instantsearch/issues/1151) [#6481](https://github.com/algolia/instantsearch/issues/6481)
+* fix(algoliasearch-helper)!: only call client.search for facet values [FX-4100] (#7385) ([8d6b60c](https://github.com/algolia/instantsearch/commit/8d6b60c0f824920e5b81d6b53b01076a6135f3d8)), closes [#7385](https://github.com/algolia/instantsearch/issues/7385) [#6465](https://github.com/algolia/instantsearch/issues/6465)
+* fix(instantsearch)!: remove future.preserveSharedStateOnUnmount ([98ae0ef](https://github.com/algolia/instantsearch/commit/98ae0efebecdbb277a6ddc67ff608ca08fa646ac)), closes [#6488](https://github.com/algolia/instantsearch/issues/6488)
+* fix(connectors)!: update the connector render states for v5 [FX-4096] (#7383) ([8e382fe](https://github.com/algolia/instantsearch/commit/8e382fee8ae62f4bfed848a5655642053470ce05)), closes [#7383](https://github.com/algolia/instantsearch/issues/7383)
+* fix(widgets)!: remove deprecated autocomplete aliases and chat shims ([c491c05](https://github.com/algolia/instantsearch/commit/c491c0552511bbfd9d84abffef607a84272498b0))
+* fix(connectors)!: remove deprecated render state fields ([09c8ea2](https://github.com/algolia/instantsearch/commit/09c8ea2397f152dc4c5d1017203e3c67b410b2a6))
+* fix(widgets)!: remove filter suggestions ([7466eab](https://github.com/algolia/instantsearch/commit/7466eabce62a5b7fd21984aeaec87e891abeb144))
 
 
 ### Features
 
 * **chat:** add a shortcut option to openChat ([#7441](https://github.com/algolia/instantsearch/issues/7441)) ([4717a6e](https://github.com/algolia/instantsearch/commit/4717a6ecbffe457e8cda3ad09eba2ecf86e2757e))
-* **chat:** expose stick-to-bottom scroll options ([#7471](https://github.com/algolia/instantsearch/issues/7471)) ([65658c8](https://github.com/algolia/instantsearch/commit/65658c8e516982215c149203a76931c2146b37fc))
 * **chat:** show queued messages and queue sends while a reply runs ([#7462](https://github.com/algolia/instantsearch/issues/7462)) ([da834a6](https://github.com/algolia/instantsearch/commit/da834a6358b0fd69493ab4289a480b08dfc5898f))
+* **highlighting:** add the missing reverse-snippet and reverse-highlight widgets ([#7425](https://github.com/algolia/instantsearch/issues/7425)) ([70bc0c1](https://github.com/algolia/instantsearch/commit/70bc0c1c3937e723a067a95ee4e39197976caf17))
+* **ui-components:** shared factories for the classic refinement widgets ([#7413](https://github.com/algolia/instantsearch/issues/7413)) ([8fcbf78](https://github.com/algolia/instantsearch/commit/8fcbf78ca058209c2441dfdc2d14be4aad2a2250))
+
+
+### BREAKING CHANGES
+
+* (instantsearch.js) the default `stats` text formats
+`processingTimeMS` with `toLocaleString()`, like React and Vue, so a time
+of 1,000ms or more renders as e.g. "1,234ms" instead of "1234ms".
+* (react-instantsearch) `StatsClassNames` is now the
+shared type from instantsearch-ui-components: it adds `text` and
+`announcement`, and accepts `string | string[]`.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+* fix(stats): render the default content when a Vue slot is empty
+
+An empty or v-if false default slot rendered an empty text instead of the default stats text as in v5.
+
+Adds renderScopedSlot to vue-compat, which treats a slot with no content
+(empty, or only a false v-if) as missing, matching what <slot> does.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* in React InstantSearch, the default placeholder of
+`Hits` and `InfiniteHits` (used when no `hitComponent` is given) now
+renders the full hit as JSON, like InstantSearch.js, instead of the
+first 100 characters wrapped in a `word-break` div.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+* refactor(hits)!: use the shared default hit in Vue InstantSearch
+
+`AisHits` now renders through `renderReactCompat` and only passes an
+`itemComponent` when the `item` slot is provided, so the shared default
+hit from `instantsearch-ui-components` renders otherwise.
+`AisInfiniteHits` uses the shared default hit as the `item` slot
+fallback. The common tests no longer normalize a Vue-specific default.
+* in Vue InstantSearch, the default placeholder of
+`AisHits` and `AisInfiniteHits` (used when no `item` slot is given) now
+renders the full hit as JSON, like the other flavors, instead of
+`objectID: …, index: …`.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* algoliasearch v3 is no longer supported: use algoliasearch v4 or v5. The `algoliasearch` peer dependency range of algoliasearch-helper, instantsearch.js, react-instantsearch-core, react-instantsearch and vue-instantsearch is now `>= 4 < 6`. The `ClientV3_4` type, exported from `algoliasearch-helper/types/algoliasearch`, instantsearch-core and instantsearch.js, is renamed to `ClientV4`.
+
+Co-authored-by: Cursor <cursoragent@cursor.com>
+* the `ais-clear-refinements` button no longer has `type="reset"`, like the JS and React widgets. Update CSS selectors or tests that target it by that attribute. Inside a form, clicking it still only clears the refinements.
+
+FX-4097
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Co-authored-by: Cursor <cursoragent@cursor.com>
+
+* fix(vue)!: stop spreading results at the root of ais-state-results slot props
+
+The default slot now receives only { results, state, status, error }.
+* the default slot of `ais-state-results` only receives `results`, `state`, `status` and `error`, instead of also every key of the results at its root. Read those keys from `results`, for example `v-slot="{ results: { query, hits } }"` instead of `v-slot="{ query, hits }"`.
+
+FX-4097
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Co-authored-by: Cursor <cursoragent@cursor.com>
+
+* fix(vue)!: remove the unused connectStateResults
+
+`ais-state-results` reads the results and the search state itself since
+it started listening to the instance's `render` event
+* `vue-instantsearch/src/connectors/connectStateResults` is removed. Use `ais-state-results` instead.
+
+FX-4097
+
+Co-authored-by: Cursor <cursoragent@cursor.com>
+
+* fix(react)!: remove the noRefinement modifier from the CurrentRefinements list
+
+React InstantSearch was the only flavor to add
+`ais-CurrentRefinements-list--noRefinement` to the list when nothing is
+refined. The InstantSearch.css specs only define the modifier on the
+root, `ais-CurrentRefinements--noRefinement`, which stays. The
+`noRefinementList` key of `classNames` goes with it, and the common
+tests no longer strip the class from React's output.
+* the `CurrentRefinements` list no longer gets `ais-CurrentRefinements-list--noRefinement` when there are no refinements, and the `classNames.noRefinementList` prop is removed. Style the root's `ais-CurrentRefinements--noRefinement`, or pass `classNames.noRefinementRoot`, instead.
+
+FX-4097
+
+Co-authored-by: Cursor <cursoragent@cursor.com>
+* `helper.searchForFacetValues`, used by searchable refinement lists, only calls `client.search` with `type: 'facet'` requests; the `client.searchForFacetValues` and `client.initIndex` fallbacks are removed. Custom search clients must handle facet requests in `search`. algoliasearch v3 clients, whose `search` only forwards `indexName` and `params`, can no longer search for facet values.
+
+FX-4100
+
+Co-authored-by: Cursor <cursoragent@cursor.com>
+* `future.preserveSharedStateOnUnmount` is removed and InstantSearch behaves as if it were `true`: removing a widget keeps the state that remaining widgets with the same attribute use. Remove the option from `instantsearch()`, `<InstantSearch>` and `<ais-instant-search>`.
+
+FX-4094
+* the `hasMapMoveSinceLastRefine` render-state property of
+connectGeoSearch (and useGeoSearch) is renamed to `hasMapMovedSinceLastRefine`.
+The old name is removed without an alias.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+* fix(widgets)!: replace remaining hasRefinements with canRefine [FX-4096]
+* `EXPERIMENTAL_autocomplete` (instantsearch.js) and
+`EXPERIMENTAL_Autocomplete` (React InstantSearch) are removed; use
+`autocomplete` and `Autocomplete`. Chat tool and empty components now only
+receive `context`; the deprecated root props (`status`, `tools`, `onClose`,
+...), `ChatEmptyProps` and the `DisplayResultsToolType` export are removed.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* the following deprecated connector render state fields are removed:
+
+- `hits` from `connectHits` and `connectInfiniteHits` (and `useHits` / `useInfiniteHits`). Use `items`.
+- `hasNoResults` from `connectSortBy`, `connectRatingMenu`, `connectNumericMenu` and `connectHitsPerPage` (and the Vue `has-no-results` slot prop of `ais-sort-by` / `ais-hits-per-page`). Use `canRefine`.
+- `hasRefinements` from `connectClearRefinements`. Use `canRefine`.
+- `isSearchStalled` from `connectSearchBox` (and `useSearchBox`). Use `instantSearchInstance.status === 'stalled'` (`useInstantSearch().status` in React).
+- the `Hits` type. Use `Hit[]`.
+- the `ToggleRefinementConnector` / `ToggleRefinementWidgetDescription` re-exports from `connectors/toggle-refinement/types`. Import them from `connectToggleRefinement`.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* the filterSuggestions widget, connectFilterSuggestions, useFilterSuggestions and FilterSuggestions no longer exist
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+* instantsearch.js no longer exposes the modules that moved to instantsearch-core at their old deep paths (`instantsearch.js/es/connectors/<name>/connect<Name>`, `es/lib/utils/*`, `es/lib/chat`, `es/lib/ai-lite`, `es/lib/tasks`, `es/lib/infiniteHitsCache`, `es/middlewares`, and the type modules under `es/types`). Import them from `instantsearch-core` instead. instantsearch-ui-components no longer re-exports the chat types and helpers that moved to core (`find`, `startsWith`, `addAbsolutePosition`, `collectChatRecords`, `getPromptSuggestionHits`, `UIMessage`, `ChatState`, ...); import them from `instantsearch-core`.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+
+* fix(tests): import core test helper by relative path
+
+instantsearch-core's exports map does not expose test/, so
+instantsearch-core/test/createWidget failed to resolve with
+ERR_PACKAGE_PATH_NOT_EXPORTED and broke every suite that loads
+@instantsearch/testutils.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+
+
+
+
+
+# [8.0.0-beta.0](https://github.com/algolia/instantsearch/compare/react-instantsearch@7.55.1...react-instantsearch@8.0.0-beta.0) (2026-11-19)
+
+
+### Bug Fixes
+
+* **chat:** export the tool type constants from the public entry [FX-4166] ([#7429](https://github.com/algolia/instantsearch/issues/7429)) ([a1f160f](https://github.com/algolia/instantsearch/commit/a1f160f9efac5d9e620690700d8be2504018f251))
+
+
+### chore
+
+* introduce instantsearch-core ([#7018](https://github.com/algolia/instantsearch/issues/7018)) ([22e480b](https://github.com/algolia/instantsearch/commit/22e480b441333d92c6c2091a42b51295c4db9e20))
+
+
+* refactor(hits)!: share the default hit component across flavors (#7411) ([2e651ec](https://github.com/algolia/instantsearch/commit/2e651eca4321a8af42e3c13aae677b937b471d38)), closes [#7411](https://github.com/algolia/instantsearch/issues/7411)
+* feat!: drop support for algoliasearch v3 (#7407) ([37bfc77](https://github.com/algolia/instantsearch/commit/37bfc779b761b73fe41e90c09720d4eb26930638)), closes [#7407](https://github.com/algolia/instantsearch/issues/7407) [#7406](https://github.com/algolia/instantsearch/issues/7406) [#7385](https://github.com/algolia/instantsearch/issues/7385)
+* fix(vue,react)!: finish ais-state-results and remove flavor-only markup [FX-4097] (#7390) ([064848b](https://github.com/algolia/instantsearch/commit/064848b821289e4c7caf7e8dbd0de2a8306be00d)), closes [#7390](https://github.com/algolia/instantsearch/issues/7390) [#6481](https://github.com/algolia/instantsearch/issues/6481) [algolia/vue-instantsearch#1151](https://github.com/algolia/vue-instantsearch/issues/1151) [#6481](https://github.com/algolia/instantsearch/issues/6481)
+* fix(algoliasearch-helper)!: only call client.search for facet values [FX-4100] (#7385) ([aa706e9](https://github.com/algolia/instantsearch/commit/aa706e9ab3ac72471a290f91f07018a9e1004dc3)), closes [#7385](https://github.com/algolia/instantsearch/issues/7385) [#6465](https://github.com/algolia/instantsearch/issues/6465)
+* fix(instantsearch)!: remove future.preserveSharedStateOnUnmount ([a0dfce7](https://github.com/algolia/instantsearch/commit/a0dfce708661c0d60ae56ff0f1ddedf2a08c5375)), closes [#6488](https://github.com/algolia/instantsearch/issues/6488)
+* fix(connectors)!: update the connector render states for v5 [FX-4096] (#7383) ([aa23e68](https://github.com/algolia/instantsearch/commit/aa23e6892f335a13e2af3ed319f35504edfdd197)), closes [#7383](https://github.com/algolia/instantsearch/issues/7383)
+* fix(widgets)!: remove deprecated autocomplete aliases and chat shims ([e71bbc2](https://github.com/algolia/instantsearch/commit/e71bbc2efefb89fd515d47da5c822b497be47d08))
+* fix(connectors)!: remove deprecated render state fields ([0528206](https://github.com/algolia/instantsearch/commit/052820626cb49dfcb500694292c9a340a33ff309))
+* fix(widgets)!: remove filter suggestions ([9100931](https://github.com/algolia/instantsearch/commit/910093119344dbda1aa599f58793e56e6fe907df))
+
+
+### Features
+
+* **highlighting:** add the missing reverse-snippet and reverse-highlight widgets ([#7425](https://github.com/algolia/instantsearch/issues/7425)) ([ab7de71](https://github.com/algolia/instantsearch/commit/ab7de719d19d5946ecdb28f95f1d74df18d8c9f2))
+* **ui-components:** shared factories for the classic refinement widgets ([#7413](https://github.com/algolia/instantsearch/issues/7413)) ([b8a140a](https://github.com/algolia/instantsearch/commit/b8a140a2c6668a25c7449d4c69f75e04c3b6474f))
+
+
+### BREAKING CHANGES
+
+* in React InstantSearch, the default placeholder of
+`Hits` and `InfiniteHits` (used when no `hitComponent` is given) now
+renders the full hit as JSON, like InstantSearch.js, instead of the
+first 100 characters wrapped in a `word-break` div.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+* refactor(hits)!: use the shared default hit in Vue InstantSearch
+
+`AisHits` now renders through `renderReactCompat` and only passes an
+`itemComponent` when the `item` slot is provided, so the shared default
+hit from `instantsearch-ui-components` renders otherwise.
+`AisInfiniteHits` uses the shared default hit as the `item` slot
+fallback. The common tests no longer normalize a Vue-specific default.
+* in Vue InstantSearch, the default placeholder of
+`AisHits` and `AisInfiniteHits` (used when no `item` slot is given) now
+renders the full hit as JSON, like the other flavors, instead of
+`objectID: …, index: …`.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* algoliasearch v3 is no longer supported: use algoliasearch v4 or v5. The `algoliasearch` peer dependency range of algoliasearch-helper, instantsearch.js, react-instantsearch-core, react-instantsearch and vue-instantsearch is now `>= 4 < 6`. The `ClientV3_4` type, exported from `algoliasearch-helper/types/algoliasearch`, instantsearch-core and instantsearch.js, is renamed to `ClientV4`.
+
+Co-authored-by: Cursor <cursoragent@cursor.com>
+* the `ais-clear-refinements` button no longer has `type="reset"`, like the JS and React widgets. Update CSS selectors or tests that target it by that attribute. Inside a form, clicking it still only clears the refinements.
+
+FX-4097
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Co-authored-by: Cursor <cursoragent@cursor.com>
+
+* fix(vue)!: stop spreading results at the root of ais-state-results slot props
+
+The default slot now receives only { results, state, status, error }.
+* the default slot of `ais-state-results` only receives `results`, `state`, `status` and `error`, instead of also every key of the results at its root. Read those keys from `results`, for example `v-slot="{ results: { query, hits } }"` instead of `v-slot="{ query, hits }"`.
+
+FX-4097
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Co-authored-by: Cursor <cursoragent@cursor.com>
+
+* fix(vue)!: remove the unused connectStateResults
+
+`ais-state-results` reads the results and the search state itself since
+it started listening to the instance's `render` event
+* `vue-instantsearch/src/connectors/connectStateResults` is removed. Use `ais-state-results` instead.
+
+FX-4097
+
+Co-authored-by: Cursor <cursoragent@cursor.com>
+
+* fix(react)!: remove the noRefinement modifier from the CurrentRefinements list
+
+React InstantSearch was the only flavor to add
+`ais-CurrentRefinements-list--noRefinement` to the list when nothing is
+refined. The InstantSearch.css specs only define the modifier on the
+root, `ais-CurrentRefinements--noRefinement`, which stays. The
+`noRefinementList` key of `classNames` goes with it, and the common
+tests no longer strip the class from React's output.
+* the `CurrentRefinements` list no longer gets `ais-CurrentRefinements-list--noRefinement` when there are no refinements, and the `classNames.noRefinementList` prop is removed. Style the root's `ais-CurrentRefinements--noRefinement`, or pass `classNames.noRefinementRoot`, instead.
+
+FX-4097
+
+Co-authored-by: Cursor <cursoragent@cursor.com>
+* `helper.searchForFacetValues`, used by searchable refinement lists, only calls `client.search` with `type: 'facet'` requests; the `client.searchForFacetValues` and `client.initIndex` fallbacks are removed. Custom search clients must handle facet requests in `search`. algoliasearch v3 clients, whose `search` only forwards `indexName` and `params`, can no longer search for facet values.
+
+FX-4100
+
+Co-authored-by: Cursor <cursoragent@cursor.com>
+* `future.preserveSharedStateOnUnmount` is removed and InstantSearch behaves as if it were `true`: removing a widget keeps the state that remaining widgets with the same attribute use. Remove the option from `instantsearch()`, `<InstantSearch>` and `<ais-instant-search>`.
+
+FX-4094
+* the `hasMapMoveSinceLastRefine` render-state property of
+connectGeoSearch (and useGeoSearch) is renamed to `hasMapMovedSinceLastRefine`.
+The old name is removed without an alias.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+* fix(widgets)!: replace remaining hasRefinements with canRefine [FX-4096]
+* `EXPERIMENTAL_autocomplete` (instantsearch.js) and
+`EXPERIMENTAL_Autocomplete` (React InstantSearch) are removed; use
+`autocomplete` and `Autocomplete`. Chat tool and empty components now only
+receive `context`; the deprecated root props (`status`, `tools`, `onClose`,
+...), `ChatEmptyProps` and the `DisplayResultsToolType` export are removed.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* the following deprecated connector render state fields are removed:
+
+- `hits` from `connectHits` and `connectInfiniteHits` (and `useHits` / `useInfiniteHits`). Use `items`.
+- `hasNoResults` from `connectSortBy`, `connectRatingMenu`, `connectNumericMenu` and `connectHitsPerPage` (and the Vue `has-no-results` slot prop of `ais-sort-by` / `ais-hits-per-page`). Use `canRefine`.
+- `hasRefinements` from `connectClearRefinements`. Use `canRefine`.
+- `isSearchStalled` from `connectSearchBox` (and `useSearchBox`). Use `instantSearchInstance.status === 'stalled'` (`useInstantSearch().status` in React).
+- the `Hits` type. Use `Hit[]`.
+- the `ToggleRefinementConnector` / `ToggleRefinementWidgetDescription` re-exports from `connectors/toggle-refinement/types`. Import them from `connectToggleRefinement`.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* the filterSuggestions widget, connectFilterSuggestions, useFilterSuggestions and FilterSuggestions no longer exist
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+* instantsearch.js no longer exposes the modules that moved to instantsearch-core at their old deep paths (`instantsearch.js/es/connectors/<name>/connect<Name>`, `es/lib/utils/*`, `es/lib/chat`, `es/lib/ai-lite`, `es/lib/tasks`, `es/lib/infiniteHitsCache`, `es/middlewares`, and the type modules under `es/types`). Import them from `instantsearch-core` instead. instantsearch-ui-components no longer re-exports the chat types and helpers that moved to core (`find`, `startsWith`, `addAbsolutePosition`, `collectChatRecords`, `getPromptSuggestionHits`, `UIMessage`, `ChatState`, ...); import them from `instantsearch-core`.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+
+* fix(tests): import core test helper by relative path
+
+instantsearch-core's exports map does not expose test/, so
+instantsearch-core/test/createWidget failed to resolve with
+ERR_PACKAGE_PATH_NOT_EXPORTED and broke every suite that loads
+@instantsearch/testutils.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 
 
 

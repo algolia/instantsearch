@@ -34,7 +34,6 @@ type OwnedUiProps =
   | 'suggestions'
   | 'isLoading'
   | 'onSuggestionClick'
-  | 'disabled'
   | 'skeletonCount';
 
 export type PromptSuggestionsProps = Omit<
@@ -116,7 +115,6 @@ export function PromptSuggestions({
       suggestions={suggestions}
       isLoading={isLoading}
       onSuggestionClick={handleClick}
-      disabled={isChatBusy}
     />
   );
 }

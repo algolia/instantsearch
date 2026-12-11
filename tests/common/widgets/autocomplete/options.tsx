@@ -6,6 +6,7 @@ import {
 import { wait } from '@instantsearch/testutils';
 import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
+import { Chat } from 'instantsearch-core/internal';
 import React from 'react';
 
 import { skippableTest } from '../../common';
@@ -14,6 +15,7 @@ import { getVueH } from './vue';
 
 import type { AutocompleteWidgetSetup } from '.';
 import type { TestOptions } from '../../common';
+import type { UIMessageChunk } from 'instantsearch.js';
 
 function createMockedSearchClient(
   response: ReturnType<typeof createMultiSearchResponse>
@@ -22,6 +24,31 @@ function createMockedSearchClient(
     // @ts-expect-error - doesn't properly handle multi index, expects all responses to be of the same type
     search: jest.fn(() => Promise.resolve(response)),
   });
+}
+
+/**
+ * A chat whose replies stay open until the test ends, so the send it accepts
+ * leaves it busy for the rest of the test.
+ */
+function createChatWithOpenReply() {
+  const sendMessages = jest.fn(() =>
+    Promise.resolve(
+      new ReadableStream<UIMessageChunk>({
+        start(controller) {
+          controller.enqueue({ type: 'start', messageId: 'assistant-1' });
+        },
+      })
+    )
+  );
+  const chat = new Chat({
+    persistence: false,
+    transport: {
+      sendMessages,
+      reconnectToStream: jest.fn(() => Promise.resolve(null)),
+    },
+  });
+
+  return { chat, sendMessages };
 }
 
 type SearchRequest = {
@@ -654,7 +681,6 @@ export function createOptionsTests(
             ],
             searchParameters: {
               userToken: 'user-123',
-              // @ts-ignore `enableRules` was introduced after algoliasearch v3.
               enableRules: false,
               hitsPerPage: 10,
             },
@@ -675,7 +701,6 @@ export function createOptionsTests(
             ],
             searchParameters: {
               userToken: 'user-123',
-              // @ts-ignore `enableRules` was introduced after algoliasearch v3.
               enableRules: false,
               hitsPerPage: 10,
             },
@@ -1616,7 +1641,7 @@ export function createOptionsTests(
                 query: 'hello',
                 _highlightResult: {
                   query: {
-                    value: '<mark>hell</mark>o',
+                    value: '__ais-highlight__hell__/ais-highlight__o',
                     matchLevel: 'partial',
                     matchedWords: ['hell'],
                   },
@@ -3788,6 +3813,102 @@ export function createOptionsTests(
         expect(
           document.querySelector('.ais-AutocompletePanel--open')
         ).not.toBeInTheDocument();
+      });
+
+      test('leaves the button enabled while the chat is busy, and queues the query instead of refusing it', async () => {
+        const searchClient = createMockedSearchClient(
+          createMultiSearchResponse(
+            createSingleSearchResponse({
+              index: 'indexName',
+              hits: [{ objectID: '1', name: 'Item 1' }],
+            })
+          )
+        );
+        const { chat, sendMessages } = createChatWithOpenReply();
+
+        await setup({
+          instantSearchOptions: {
+            indexName: 'indexName',
+            searchClient,
+            initialUiState: { indexName: { query: 'laptop' } },
+          },
+          widgetParams: {
+            javascript: {
+              aiMode: true,
+              renderChat: true,
+              chat,
+              indices: [
+                {
+                  indexName: 'indexName',
+                  templates: {
+                    item: (props) => props.item.name,
+                  },
+                },
+              ],
+            },
+            react: {
+              aiMode: true,
+              renderChat: true,
+              chat,
+              indices: [
+                {
+                  indexName: 'indexName',
+                  itemComponent: (props) => props.item.name,
+                },
+              ],
+            },
+            vue: {
+              aiMode: true,
+              renderChat: true,
+              chat,
+              indices: [{ indexName: 'indexName' }],
+              slots: {
+                item: ({ item }) => item.name,
+              },
+            },
+          },
+        });
+
+        await act(async () => {
+          await wait(0);
+        });
+
+        // Put the chat mid-reply before interacting, so the AI mode click is
+        // the one that has to queue.
+        await act(async () => {
+          chat.sendMessage({ text: 'warm up' });
+          await wait(0);
+          await wait(0);
+        });
+
+        expect(sendMessages).toHaveBeenCalledTimes(1);
+        expect(chat.status).not.toBe('ready');
+
+        const input = screen.getByRole('combobox', { name: /submit/i });
+        const getAiModeButton = () =>
+          document.querySelector<HTMLButtonElement>('.ais-AiModeButton')!;
+        const getQueuedTexts = () =>
+          Array.from(document.querySelectorAll('.ais-ChatMessage--queued')).map(
+            (bubble) => bubble.textContent
+          );
+
+        await act(async () => {
+          userEvent.click(input);
+          await wait(0);
+        });
+
+        expect(getAiModeButton()).toBeEnabled();
+
+        await act(async () => {
+          userEvent.click(getAiModeButton());
+          await wait(0);
+          await wait(0);
+        });
+
+        // The query was queued rather than sent: the chat was mid-reply.
+        await waitFor(() => expect(getQueuedTexts()).toHaveLength(1));
+        expect(sendMessages).toHaveBeenCalledTimes(1);
+        expect(getQueuedTexts()).toEqual([expect.stringContaining('laptop')]);
       });
     });
 

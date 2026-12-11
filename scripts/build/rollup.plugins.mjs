@@ -70,7 +70,12 @@ export function createSwcPlugin(options = {}) {
       ...jscOverrides,
     },
     env: {
-      targets: 'ie >= 11',
+      targets: [
+        'chrome >= 87',
+        'firefox >= 78',
+        'safari >= 14',
+        'not op_mini all',
+      ],
       // Don't inject polyfills - let consumers handle that
       ...envOverrides,
     },
@@ -173,6 +178,11 @@ export function createWrapWarningsWithDevCheckPlugin() {
  * proven side-effect free by a bundler, so it keeps `fn` (and everything `fn`
  * imports) even when nothing uses the export. Annotating the call lets a
  * consumer's bundler tree-shake it.
+ *
+ * `create<Name>Component(...)` calls are pure for the same reason: they build
+ * a component and return it, so a widget module that only declares one should
+ * not keep the whole widget (and the shared components it imports) alive when
+ * the consumer never uses it.
  * @param {Object} [options]
  * @param {string[]} [options.callees] - Names of the functions whose calls are pure
  * @returns Rollup plugin
@@ -181,14 +191,21 @@ export function createAnnotatePureCallsPlugin({
   callees = ['deprecate'],
 } = {}) {
   const calleeNames = new Set(callees);
-  const mayContainCall = new RegExp(`\\b(?:${callees.join('|')})\\s*\\(`);
+  const componentFactory = /^create[A-Z][A-Za-z0-9]*Component$/;
+  const mayContainCall = new RegExp(
+    `\\b(?:${callees.join('|')}|create[A-Z][A-Za-z0-9]*Component)\\s*\\(`
+  );
   const PURE_ANNOTATION = '/* @__PURE__ */ ';
+
+  function isCallee(name) {
+    return calleeNames.has(name) || componentFactory.test(name);
+  }
 
   function getCall(node) {
     return node &&
       node.type === 'CallExpression' &&
       node.callee.type === 'Identifier' &&
-      calleeNames.has(node.callee.name)
+      isCallee(node.callee.name)
       ? node
       : null;
   }

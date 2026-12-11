@@ -1,30 +1,41 @@
 /** @jsx h */
 
-import { cx } from 'instantsearch-ui-components';
-import { h, render } from 'preact';
-
-import RefinementList from '../../components/RefinementList/RefinementList';
-import connectRefinementList from '../../connectors/refinement-list/connectRefinementList';
-import { component } from '../../lib/suit';
-import { prepareTemplateProps } from '../../lib/templating';
+import { connectRefinementList } from 'instantsearch-core';
 import {
-  getContainerNode,
   createDocumentationMessageGenerator,
-} from '../../lib/utils';
-import searchBoxDefaultTemplates from '../search-box/defaultTemplates';
+  isEqual,
+  suitComponent as component,
+} from 'instantsearch-core/internal';
+import {
+  createRefinementListComponent,
+  createSearchBoxComponent,
+  cx,
+} from 'instantsearch-ui-components';
+import { createRef, Fragment, h, render } from 'preact';
+
+import TemplateComponent from '../../components/Template/Template';
+import { prepareTemplateProps } from '../../lib/templating';
+import { getContainerNode, shouldRefineFromItemClick } from '../../lib/utils';
+import { getSearchBoxTemplateProps } from '../search-box/search-box';
 
 import defaultTemplates from './defaultTemplates';
 
-import type { RefinementListComponentCSSClasses } from '../../components/RefinementList/RefinementList';
-import type { SearchBoxComponentTemplates } from '../../components/SearchBox/SearchBox';
+import type { PreparedTemplateProps } from '../../lib/templating';
+import type { ComponentCSSClasses, Template } from '../../types';
+import type {
+  SearchBoxComponentCSSClasses,
+  SearchBoxTemplates,
+} from '../search-box/search-box';
 import type {
   RefinementListRenderState,
   RefinementListConnectorParams,
   RefinementListWidgetDescription,
-} from '../../connectors/refinement-list/connectRefinementList';
-import type { PreparedTemplateProps } from '../../lib/templating';
-import type { Template, WidgetFactory, Renderer } from '../../types';
-import type { SearchBoxTemplates } from '../search-box/search-box';
+} from 'instantsearch-core';
+import type { WidgetFactory, Renderer } from 'instantsearch-core';
+import type {
+  RefinementListItemComponentProps,
+  SearchBoxProps as SearchBoxUiComponentProps,
+} from 'instantsearch-ui-components';
 
 const withUsage = createDocumentationMessageGenerator({
   name: 'refinement-list',
@@ -194,11 +205,6 @@ export type RefinementListWidgetParams = {
    */
   searchableIsAlwaysActive?: boolean;
   /**
-   * When activated, it will escape the facet values that are returned from Algolia.
-   * In this case, the surrounding tags will always be `<mark></mark>`.
-   */
-  searchableEscapeFacetValues?: boolean;
-  /**
    * When activated, submitting the search box will select the first item in the list.
    * @default true
    */
@@ -217,87 +223,265 @@ export type RefinementListWidgetParams = {
   cssClasses?: RefinementListCSSClasses;
 };
 
-const renderer =
-  ({
-    containerNode,
-    cssClasses,
-    templates,
+type RefinementListComponentCSSClasses =
+  ComponentCSSClasses<RefinementListOwnCSSClasses> & {
+    searchable: Partial<SearchBoxComponentCSSClasses>;
+  };
+
+const RefinementListUiComponent = createRefinementListComponent({
+  createElement: h,
+  Fragment,
+});
+
+const SearchBoxUiComponent = createSearchBoxComponent({
+  createElement: h,
+  Fragment,
+});
+
+type RefinementListRendererState = {
+  templateProps?: PreparedTemplateProps<RefinementListOwnTemplates>;
+};
+
+const renderer = ({
+  containerNode,
+  cssClasses,
+  userCssClasses,
+  templates,
+  searchBoxTemplates,
+  renderState,
+  showMore,
+  showMoreButtonLabel,
+  searchable,
+  searchablePlaceholder,
+  searchableIsAlwaysActive,
+  searchableSelectOnSubmit,
+}: {
+  containerNode: HTMLElement;
+  cssClasses: RefinementListComponentCSSClasses;
+  userCssClasses: RefinementListCSSClasses;
+  renderState: RefinementListRendererState;
+  templates: RefinementListOwnTemplates;
+  searchBoxTemplates: SearchBoxTemplates;
+  showMore?: boolean;
+  showMoreButtonLabel?: string;
+  searchable?: boolean;
+  searchablePlaceholder?: string;
+  searchableIsAlwaysActive?: boolean;
+  searchableSelectOnSubmit?: boolean;
+}): Renderer<RefinementListRenderState, RefinementListConnectorParams> => {
+  const searchInputRef = createRef<HTMLInputElement>();
+  const searchBoxTemplateProps = getSearchBoxTemplateProps(
     searchBoxTemplates,
-    renderState,
-    showMore,
-    showMoreButtonLabel,
-    searchable,
-    searchablePlaceholder,
-    searchableIsAlwaysActive,
-    searchableSelectOnSubmit,
-  }: {
-    containerNode: HTMLElement;
-    cssClasses: RefinementListComponentCSSClasses;
-    renderState: {
-      templateProps?: PreparedTemplateProps<RefinementListComponentTemplates>;
-      searchBoxTemplateProps?: PreparedTemplateProps<SearchBoxComponentTemplates>;
-    };
-    templates: RefinementListOwnTemplates;
-    searchBoxTemplates: SearchBoxTemplates;
-    showMore?: boolean;
-    showMoreButtonLabel?: string;
-    searchable?: boolean;
-    searchablePlaceholder?: string;
-    searchableIsAlwaysActive?: boolean;
-    searchableSelectOnSubmit?: boolean;
-  }): Renderer<RefinementListRenderState, RefinementListConnectorParams> =>
-  (
-    {
-      refine,
+    cssClasses.searchable
+  );
+  let searchQuery = '';
+  let lastRefinedValue: string | undefined = undefined;
+  let lastRenderedState: Partial<RefinementListRenderState> = {};
+
+  // Latest render values, read by the item component so that it keeps the
+  // same identity across renders (a new one would remount every item).
+  let current: RefinementListRenderState;
+
+  const itemComponent = ({
+    item,
+    className,
+    children,
+  }: RefinementListItemComponentProps) => (
+    <li
+      className={className}
+      onClick={(originalEvent) => {
+        if (shouldRefineFromItemClick(originalEvent, item.isRefined)) {
+          lastRefinedValue = item.value;
+          current.refine(item.value);
+        }
+      }}
+    >
+      {templates.item !== undefined ? (
+        <TemplateComponent
+          // Remount when the item changes, so that uncontrolled inputs in
+          // custom templates (e.g. `defaultChecked`) reflect it.
+          key={`${item.isRefined}/${item.count}`}
+          {...renderState.templateProps!}
+          templateKey="item"
+          rootTagName="fragment"
+          data={{
+            ...item,
+            url: current.createURL(item.value),
+            cssClasses,
+            isFromSearch: current.isFromSearch,
+          }}
+        />
+      ) : (
+        children
+      )}
+    </li>
+  );
+
+  const onSearchInput = (event: Event) => {
+    searchQuery = (event.target as HTMLInputElement).value;
+    current.searchForItems(searchQuery);
+    renderList();
+  };
+
+  const searchInputHandlers = {
+    onInput: onSearchInput,
+    // Preact only binds lowercase composition events.
+    oncompositionend: onSearchInput,
+  } as unknown as SearchBoxUiComponentProps['inputProps'];
+
+  function renderList() {
+    const {
       items,
-      createURL,
-      searchForItems,
       isFromSearch,
-      instantSearchInstance,
       toggleShowMore,
       isShowingMore,
       hasExhaustiveItems,
       canToggleShowMore,
-    },
-    isFirstRendering
-  ) => {
-    if (isFirstRendering) {
-      renderState.templateProps = prepareTemplateProps({
-        defaultTemplates,
-        templatesConfig: instantSearchInstance.templatesConfig,
-        templates,
-      });
-      renderState.searchBoxTemplateProps = prepareTemplateProps({
-        defaultTemplates: searchBoxDefaultTemplates,
-        templatesConfig: instantSearchInstance.templatesConfig,
-        templates: searchBoxTemplates,
-      });
-      return;
-    }
+    } = current;
+
+    const shouldDisableSearchBox =
+      searchableIsAlwaysActive !== true &&
+      !(isFromSearch || !hasExhaustiveItems);
 
     render(
-      <RefinementList
-        createURL={createURL}
-        cssClasses={cssClasses}
-        facetValues={items}
-        templateProps={renderState.templateProps!}
-        searchBoxTemplateProps={renderState.searchBoxTemplateProps}
-        toggleRefinement={refine}
-        searchFacetValues={searchable ? searchForItems : undefined}
-        searchPlaceholder={searchablePlaceholder}
-        searchIsAlwaysActive={searchableIsAlwaysActive}
+      <RefinementListUiComponent
+        items={items}
         isFromSearch={isFromSearch}
-        showMore={showMore && !isFromSearch && items.length > 0}
-        showMoreButtonLabel={showMoreButtonLabel}
-        toggleShowMore={toggleShowMore}
-        isShowingMore={isShowingMore}
-        hasExhaustiveItems={hasExhaustiveItems}
+        classNames={userCssClasses}
+        itemComponent={itemComponent}
+        searchBoxComponent={
+          searchable
+            ? () => (
+                <SearchBoxUiComponent
+                  value={searchQuery}
+                  placeholder={searchablePlaceholder}
+                  inputRef={searchInputRef}
+                  inputProps={{
+                    ...searchInputHandlers,
+                    disabled: shouldDisableSearchBox,
+                  }}
+                  onReset={() => {
+                    searchQuery = '';
+                    current.searchForItems('');
+                    renderList();
+                  }}
+                  onSubmit={() => {
+                    if (searchableSelectOnSubmit !== false && items[0]) {
+                      current.refine(items[0].value);
+                    }
+                  }}
+                  {...searchBoxTemplateProps}
+                  translations={{ inputAriaLabel: 'Search for filters' }}
+                  classNames={{
+                    root: userCssClasses.searchableRoot,
+                    form: userCssClasses.searchableForm,
+                    input: userCssClasses.searchableInput,
+                    submit: userCssClasses.searchableSubmit,
+                    submitIcon: userCssClasses.searchableSubmitIcon,
+                    reset: userCssClasses.searchableReset,
+                    resetIcon: userCssClasses.searchableResetIcon,
+                    loadingIndicator: userCssClasses.searchableLoadingIndicator,
+                    loadingIcon: userCssClasses.searchableLoadingIcon,
+                  }}
+                />
+              )
+            : undefined
+        }
+        showNoResults={Boolean(
+          searchable && isFromSearch && items.length === 0
+        )}
+        noResultsComponent={() => (
+          <TemplateComponent
+            {...renderState.templateProps!}
+            templateKey="searchableNoResults"
+            rootTagName="fragment"
+          />
+        )}
+        showMore={showMore}
         canToggleShowMore={canToggleShowMore}
-        searchableSelectOnSubmit={searchableSelectOnSubmit}
+        isShowingMore={isShowingMore}
+        onToggleShowMore={toggleShowMore}
+        showMoreTextComponent={(data) => (
+          <TemplateComponent
+            {...renderState.templateProps!}
+            templateKey="showMoreText"
+            rootTagName="fragment"
+            data={data}
+          />
+        )}
+        translations={{ showMoreButtonLabel }}
       />,
       containerNode
     );
+
+    // Preact doesn't keep the focus on the refined checkbox across renders.
+    // @see https://github.com/preactjs/preact/issues/3242
+    if (lastRefinedValue !== undefined) {
+      const inputs = containerNode.querySelectorAll<HTMLInputElement>(
+        '.ais-RefinementList-list input'
+      );
+      for (let i = 0; i < inputs.length; i++) {
+        if (inputs[i].value === lastRefinedValue) {
+          inputs[i].focus();
+          break;
+        }
+      }
+      lastRefinedValue = undefined;
+    }
+  }
+
+  return (renderOptions, isFirstRendering) => {
+    if (isFirstRendering) {
+      lastRenderedState = {};
+      renderState.templateProps =
+        prepareTemplateProps<RefinementListOwnTemplates>({
+          defaultTemplates,
+          templates,
+        });
+      return;
+    }
+
+    const {
+      items,
+      isShowingMore,
+      canToggleShowMore,
+      isFromSearch,
+      hasExhaustiveItems,
+    } = renderOptions;
+
+    // Updated before the skip below, so the handlers of a skipped render use
+    // the latest callbacks.
+    current = renderOptions;
+
+    // Leaving search mode (e.g. after selecting an item) clears the query
+    // typed in the search box.
+    const shouldClearQuery = !isFromSearch && searchQuery !== '';
+    if (shouldClearQuery) {
+      searchQuery = '';
+    }
+
+    // Skip renders that don't change the list.
+    if (
+      !shouldClearQuery &&
+      isEqual(lastRenderedState.items, items) &&
+      lastRenderedState.isShowingMore === isShowingMore &&
+      lastRenderedState.canToggleShowMore === canToggleShowMore &&
+      lastRenderedState.isFromSearch === isFromSearch &&
+      lastRenderedState.hasExhaustiveItems === hasExhaustiveItems
+    ) {
+      return;
+    }
+    lastRenderedState = {
+      items,
+      isShowingMore,
+      canToggleShowMore,
+      isFromSearch,
+      hasExhaustiveItems,
+    };
+
+    renderList();
   };
+};
 
 export type RefinementListWidget = WidgetFactory<
   RefinementListWidgetDescription & { $$widgetType: 'ais.refinementList' },
@@ -338,7 +522,6 @@ const refinementList: RefinementListWidget = function refinementList(
     showMoreButtonLabel,
     searchable = false,
     searchablePlaceholder = 'Search...',
-    searchableEscapeFacetValues = true,
     searchableIsAlwaysActive = true,
     searchableSelectOnSubmit = true,
     cssClasses: userCssClasses = {},
@@ -350,9 +533,6 @@ const refinementList: RefinementListWidget = function refinementList(
     throw new Error(withUsage('The `container` option is required.'));
   }
 
-  const escapeFacetValues = searchable
-    ? Boolean(searchableEscapeFacetValues)
-    : false;
   const containerNode = getContainerNode(container);
 
   const cssClasses = {
@@ -434,6 +614,7 @@ const refinementList: RefinementListWidget = function refinementList(
       loadingIndicator: templates.searchableLoadingIndicator,
     },
     renderState: {},
+    userCssClasses,
     searchable,
     searchablePlaceholder,
     searchableIsAlwaysActive,
@@ -454,7 +635,6 @@ const refinementList: RefinementListWidget = function refinementList(
       showMore,
       showMoreLimit,
       sortBy,
-      escapeFacetValues,
       transformItems,
     }),
     $$widgetType: 'ais.refinementList',

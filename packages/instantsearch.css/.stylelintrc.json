@@ -17,7 +17,12 @@
     "plugin/no-unsupported-browser-features": [
       true,
       {
-        "browsers": ["defaults", "ie 11"],
+        "browsers": [
+          "chrome >= 87",
+          "firefox >= 78",
+          "safari >= 14",
+          "not op_mini all"
+        ],
         "severity": "warning"
       }
     ]

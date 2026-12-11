@@ -106,6 +106,14 @@ To use InstantSearch.js in a TypeScript environment, depending on your [`algolia
 
 > You still need to import these types even if you don't use InstantSearch.js with [`algoliasearch`](https://github.com/algolia/algoliasearch-client-javascript).
 
+#### `algoliasearch` v5.x
+
+This version includes its own types, so no additional package is needed.
+
+```bash
+yarn add algoliasearch@5
+```
+
 #### `algoliasearch` v4.x
 
 This version uses types provided by both `algoliasearch` and `@algolia/client-search`.
@@ -113,14 +121,6 @@ This version uses types provided by both `algoliasearch` and `@algolia/client-se
 ```bash
 yarn add algoliasearch@4 @algolia/client-search
 ```
-
-#### `algoliasearch` v3.x
-
-```bash
-yarn add @types/algoliasearch@3
-```
-
-> v3.x is deprecated and will soon no longer be supported.
 
 ## Documentation
 
@@ -142,7 +142,7 @@ Start by [adding widgets](https://www.algolia.com/doc/guides/building-search-ui/
 
 ## Browser support
 
-We support the **last two versions of major browsers** (Chrome, Edge, Firefox, Safari).
+We support Chrome 87 or later, Firefox 78 or later, and Safari 14 or later. Edge uses the Chromium version of Chrome.
 
 Please refer to the [browser support](https://www.algolia.com/doc/guides/building-search-ui/installation/js/#browser-support) section in the documentation to use InstantSearch.js on other browsers.
 

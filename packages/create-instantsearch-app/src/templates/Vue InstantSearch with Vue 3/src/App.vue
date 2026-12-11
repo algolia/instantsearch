@@ -16,7 +16,6 @@
       <ais-instant-search
         :search-client="searchClient"
         index-name="{{indexName}}"
-        :future="future"
         {{#if flags.insights}}insights{{/if}}
       >
         <ais-configure :hits-per-page.camel="8" />
@@ -85,13 +84,12 @@
 </template>
 
 <script>
-import algoliasearch from 'algoliasearch/lite';
+import { liteClient as algoliasearch } from 'algoliasearch/lite';
 
 export default {
   data() {
     return {
       searchClient: algoliasearch('{{appId}}', '{{apiKey}}'),
-      future: { preserveSharedStateOnUnmount: true },
     };
   },
 };

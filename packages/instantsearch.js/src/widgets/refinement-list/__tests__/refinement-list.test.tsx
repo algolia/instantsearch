@@ -12,7 +12,8 @@ import { wait } from '@instantsearch/testutils/wait';
 import { fireEvent, within } from '@testing-library/dom';
 import { h } from 'preact';
 
-import instantsearch from '../../../index.es';
+import { instantsearch } from '../../../index.es';
+import configure from '../../configure/configure';
 import refinementList from '../refinement-list';
 
 beforeEach(() => {
@@ -228,84 +229,78 @@ describe('refinementList', () => {
               <li
                 class="ais-RefinementList-item ITEM ais-RefinementList-item--selected SELECTED-ITEM"
               >
-                <div>
-                  <label
-                    class="ais-RefinementList-label LABEL"
+                <label
+                  class="ais-RefinementList-label LABEL"
+                >
+                  <input
+                    class="ais-RefinementList-checkbox CHECKBOX"
+                    type="checkbox"
+                    value="Apple"
+                  />
+                  <span
+                    class="ais-RefinementList-labelText LABEL-TEXT"
                   >
-                    <input
-                      checked=""
-                      class="ais-RefinementList-checkbox CHECKBOX"
-                      type="checkbox"
-                      value="Apple"
-                    />
-                    <span
-                      class="ais-RefinementList-labelText LABEL-TEXT"
-                    >
-                      Apple
-                    </span>
-                    <span
-                      class="ais-RefinementList-count COUNT"
-                    >
-                      746
-                    </span>
-                  </label>
-                </div>
+                    Apple
+                  </span>
+                  <span
+                    class="ais-RefinementList-count COUNT"
+                  >
+                    746
+                  </span>
+                </label>
               </li>
               <li
                 class="ais-RefinementList-item ITEM"
               >
-                <div>
-                  <label
-                    class="ais-RefinementList-label LABEL"
+                <label
+                  class="ais-RefinementList-label LABEL"
+                >
+                  <input
+                    class="ais-RefinementList-checkbox CHECKBOX"
+                    type="checkbox"
+                    value="Samsung"
+                  />
+                  <span
+                    class="ais-RefinementList-labelText LABEL-TEXT"
                   >
-                    <input
-                      class="ais-RefinementList-checkbox CHECKBOX"
-                      type="checkbox"
-                      value="Samsung"
-                    />
-                    <span
-                      class="ais-RefinementList-labelText LABEL-TEXT"
-                    >
-                      Samsung
-                    </span>
-                    <span
-                      class="ais-RefinementList-count COUNT"
-                    >
-                      633
-                    </span>
-                  </label>
-                </div>
+                    Samsung
+                  </span>
+                  <span
+                    class="ais-RefinementList-count COUNT"
+                  >
+                    633
+                  </span>
+                </label>
               </li>
               <li
                 class="ais-RefinementList-item ITEM"
               >
-                <div>
-                  <label
-                    class="ais-RefinementList-label LABEL"
+                <label
+                  class="ais-RefinementList-label LABEL"
+                >
+                  <input
+                    class="ais-RefinementList-checkbox CHECKBOX"
+                    type="checkbox"
+                    value="Metra"
+                  />
+                  <span
+                    class="ais-RefinementList-labelText LABEL-TEXT"
                   >
-                    <input
-                      class="ais-RefinementList-checkbox CHECKBOX"
-                      type="checkbox"
-                      value="Metra"
-                    />
-                    <span
-                      class="ais-RefinementList-labelText LABEL-TEXT"
-                    >
-                      Metra
-                    </span>
-                    <span
-                      class="ais-RefinementList-count COUNT"
-                    >
-                      591
-                    </span>
-                  </label>
-                </div>
+                    Metra
+                  </span>
+                  <span
+                    class="ais-RefinementList-count COUNT"
+                  >
+                    591
+                  </span>
+                </label>
               </li>
             </ul>
             <button
               aria-expanded="false"
               class="ais-RefinementList-showMore SHOW-MORE ais-RefinementList-showMore--disabled DISABLED-SHOW-MORE"
               disabled=""
+              type="button"
             >
               Show more
             </button>
@@ -352,14 +347,7 @@ describe('refinementList', () => {
         }),
       ]);
 
-      // @MAJOR Once Hogan.js and string-based templates are removed,
-      // `search.start()` can be moved to the test body and the following
-      // assertion can go away.
-      expect(async () => {
-        search.start();
-
-        await wait(0);
-      }).not.toWarnDev();
+      search.start();
 
       await wait(0);
 
@@ -480,58 +468,54 @@ describe('refinementList', () => {
               <li
                 class="ais-RefinementList-item ais-RefinementList-item--selected"
               >
-                <div>
-                  <label
-                    class="ais-RefinementList-label"
+                <label
+                  class="ais-RefinementList-label"
+                >
+                  <input
+                    class="ais-RefinementList-checkbox"
+                    type="checkbox"
+                    value="Apple"
+                  />
+                  <span
+                    class="ais-RefinementList-labelText"
                   >
-                    <input
-                      checked=""
-                      class="ais-RefinementList-checkbox"
-                      type="checkbox"
-                      value="Apple"
-                    />
-                    <span
-                      class="ais-RefinementList-labelText"
-                    >
-                      Apple
-                    </span>
-                    <span
-                      class="ais-RefinementList-count"
-                    >
-                      746
-                    </span>
-                  </label>
-                </div>
+                    Apple
+                  </span>
+                  <span
+                    class="ais-RefinementList-count"
+                  >
+                    746
+                  </span>
+                </label>
               </li>
               <li
                 class="ais-RefinementList-item"
               >
-                <div>
-                  <label
-                    class="ais-RefinementList-label"
+                <label
+                  class="ais-RefinementList-label"
+                >
+                  <input
+                    class="ais-RefinementList-checkbox"
+                    type="checkbox"
+                    value="Samsung"
+                  />
+                  <span
+                    class="ais-RefinementList-labelText"
                   >
-                    <input
-                      class="ais-RefinementList-checkbox"
-                      type="checkbox"
-                      value="Samsung"
-                    />
-                    <span
-                      class="ais-RefinementList-labelText"
-                    >
-                      Samsung
-                    </span>
-                    <span
-                      class="ais-RefinementList-count"
-                    >
-                      633
-                    </span>
-                  </label>
-                </div>
+                    Samsung
+                  </span>
+                  <span
+                    class="ais-RefinementList-count"
+                  >
+                    633
+                  </span>
+                </label>
               </li>
             </ul>
             <button
               aria-expanded="false"
               class="ais-RefinementList-showMore"
+              type="button"
             >
               Show more
             </button>
@@ -666,7 +650,7 @@ describe('refinementList', () => {
             <div
               class="ais-RefinementList-noResults"
             >
-              No results
+              No results.
             </div>
           </div>
         </div>
@@ -796,41 +780,38 @@ describe('refinementList', () => {
               <li
                 class="ais-RefinementList-item ais-RefinementList-item--selected"
               >
-                <div>
-                  <a
-                    href="#"
-                    style="font-weight: bold;"
-                  >
-                    <span>
-                      Apple
-                       (
-                      746
-                      )
-                    </span>
-                  </a>
-                </div>
+                <a
+                  href="#"
+                  style="font-weight: bold;"
+                >
+                  <span>
+                    Apple
+                     (
+                    746
+                    )
+                  </span>
+                </a>
               </li>
               <li
                 class="ais-RefinementList-item"
               >
-                <div>
-                  <a
-                    href="#"
-                    style="font-weight: normal;"
-                  >
-                    <span>
-                      Samsung
-                       (
-                      633
-                      )
-                    </span>
-                  </a>
-                </div>
+                <a
+                  href="#"
+                  style="font-weight: normal;"
+                >
+                  <span>
+                    Samsung
+                     (
+                    633
+                    )
+                  </span>
+                </a>
               </li>
             </ul>
             <button
               aria-expanded="false"
               class="ais-RefinementList-showMore"
+              type="button"
             >
               <span>
                 Show more
@@ -1050,41 +1031,38 @@ describe('refinementList', () => {
               <li
                 class="ais-RefinementList-item ais-RefinementList-item--selected"
               >
-                <div>
-                  <a
-                    href="#"
-                    style="font-weight: bold;"
-                  >
-                    <span>
-                      Apple
-                       (
-                      746
-                      )
-                    </span>
-                  </a>
-                </div>
+                <a
+                  href="#"
+                  style="font-weight: bold;"
+                >
+                  <span>
+                    Apple
+                     (
+                    746
+                    )
+                  </span>
+                </a>
               </li>
               <li
                 class="ais-RefinementList-item"
               >
-                <div>
-                  <a
-                    href="#"
-                    style="font-weight: normal;"
-                  >
-                    <span>
-                      Samsung
-                       (
-                      633
-                      )
-                    </span>
-                  </a>
-                </div>
+                <a
+                  href="#"
+                  style="font-weight: normal;"
+                >
+                  <span>
+                    Samsung
+                     (
+                    633
+                    )
+                  </span>
+                </a>
               </li>
             </ul>
             <button
               aria-expanded="false"
               class="ais-RefinementList-showMore"
+              type="button"
             >
               <span>
                 Show more
@@ -1180,6 +1158,184 @@ describe('refinementList', () => {
     });
   });
 
+  describe('item clicks', () => {
+    async function setupWidget(
+      widgetParams: Partial<Parameters<typeof refinementList>[0]> = {}
+    ) {
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+      const searchClient = createMockedSearchClient();
+      const search = instantsearch({ indexName: 'indexName', searchClient });
+
+      search.addWidgets([
+        refinementList({ container, attribute: 'brand', ...widgetParams }),
+      ]);
+      search.start();
+      await wait(0);
+
+      return { container, search };
+    }
+
+    function getRefinements(search: ReturnType<typeof instantsearch>) {
+      return search.getUiState().indexName.refinementList?.brand ?? [];
+    }
+
+    test('refines once when clicking the label of the default item', async () => {
+      const { container, search } = await setupWidget();
+
+      fireEvent.click(
+        container.querySelectorAll('.ais-RefinementList-labelText')[0]
+      );
+      await wait(0);
+
+      expect(getRefinements(search)).toEqual(['Apple']);
+    });
+
+    test('ignores special clicks', async () => {
+      const { container, search } = await setupWidget({
+        templates: {
+          item({ url, label }, { html }) {
+            return html`<a href="${url}">${label}</a>`;
+          },
+        },
+      });
+
+      fireEvent.click(container.querySelectorAll('a')[0], { metaKey: true });
+      await wait(0);
+
+      expect(getRefinements(search)).toEqual([]);
+    });
+
+    test('refines from a link in a custom item without navigating', async () => {
+      const { container, search } = await setupWidget({
+        templates: {
+          item({ url, label }, { html }) {
+            return html`<a href="${url}">${label}</a>`;
+          },
+        },
+      });
+
+      const link = container.querySelectorAll('a')[0];
+      const notPrevented = fireEvent.click(link);
+      await wait(0);
+
+      expect(notPrevented).toBe(false);
+      expect(getRefinements(search)).toEqual(['Apple']);
+      // custom items render without a wrapper element
+      expect(container.querySelectorAll('a')[0].parentElement).toHaveClass(
+        'ais-RefinementList-item'
+      );
+    });
+
+    test('resets the inputs of a custom item when its refinement is cleared', async () => {
+      const { container, search } = await setupWidget({
+        templates: {
+          item: ({ value, isRefined }) => (
+            <input type="checkbox" value={value} defaultChecked={isRefined} />
+          ),
+        },
+      });
+      const getCheckbox = () =>
+        container.querySelector<HTMLInputElement>('input[value="Apple"]')!;
+
+      fireEvent.click(getCheckbox());
+      await wait(0);
+      expect(getRefinements(search)).toEqual(['Apple']);
+      expect(getCheckbox().checked).toBe(true);
+
+      search.setUiState({ indexName: {} });
+      await wait(0);
+
+      expect(getRefinements(search)).toEqual([]);
+      expect(getCheckbox().checked).toBe(false);
+    });
+
+    test('clears the search box query after leaving search mode', async () => {
+      const { container } = await setupWidget({ searchable: true });
+      const input = container.querySelector(
+        '.ais-SearchBox-input'
+      ) as HTMLInputElement;
+
+      fireEvent.input(input, { target: { value: 'app' } });
+      await wait(0);
+      expect(input.value).toBe('app');
+
+      fireEvent.click(container.querySelectorAll('input[type="checkbox"]')[0]);
+      await wait(0);
+
+      expect(input.value).toBe('');
+    });
+  });
+
+  describe('rendering', () => {
+    test('renders empty items for an empty `item` template', async () => {
+      const container = document.createElement('div');
+      const search = instantsearch({
+        indexName: 'indexName',
+        searchClient: createMockedSearchClient(),
+      });
+
+      search.addWidgets([
+        refinementList({
+          container,
+          attribute: 'brand',
+          templates: { item: '' },
+        }),
+      ]);
+      search.start();
+      await wait(0);
+
+      const items = container.querySelectorAll('.ais-RefinementList-item');
+      expect(items).toHaveLength(3);
+      items.forEach((item) => expect(item).toBeEmptyDOMElement());
+    });
+
+    test('enables the search box when the items stop being exhaustive', async () => {
+      const container = document.createElement('div');
+      let brands: Record<string, number> = { Apple: 746, Samsung: 633 };
+      const searchClient = createSearchClient({
+        search: jest.fn((requests) =>
+          Promise.resolve(
+            createMultiSearchResponse(
+              ...requests.map(() =>
+                createSingleSearchResponse({ facets: { brand: brands } })
+              )
+            )
+          )
+        ),
+      });
+      const search = instantsearch({ indexName: 'indexName', searchClient });
+
+      // Another widget asks for more values than the list shows.
+      search.addWidgets([
+        configure({ maxValuesPerFacet: 3 }),
+        refinementList({
+          container,
+          attribute: 'brand',
+          limit: 2,
+          searchable: true,
+          searchableIsAlwaysActive: false,
+        }),
+      ]);
+      search.start();
+      await wait(0);
+
+      const input = () =>
+        container.querySelector('.ais-SearchBox-input') as HTMLInputElement;
+      expect(input()).toBeDisabled();
+
+      // Same visible items, but there are now more values than the limit.
+      brands = { Apple: 746, Samsung: 633, Metra: 591 };
+      search.refresh();
+      await wait(0);
+
+      expect(
+        container.querySelectorAll('.ais-RefinementList-item')
+      ).toHaveLength(2);
+      expect(input()).not.toBeDisabled();
+    });
+  });
+
   describe('showMoreButtonLabel', () => {
     test('sets the aria-label on the show more button', async () => {
       const container = document.createElement('div');
@@ -1217,85 +1373,87 @@ function createMockedSearchClient() {
     search: jest.fn((requests) => {
       return Promise.resolve(
         createMultiSearchResponse(
-          ...requests.map(() =>
-            createSingleSearchResponse({
-              facets: {
-                brand: {
-                  Apple: 746,
-                  Samsung: 633,
-                  Metra: 591,
-                },
-              },
-            })
+          ...requests.map((request) =>
+            request.type === 'facet'
+              ? createSFFVResponse({
+                  facetHits:
+                    request.params.facetQuery === 'query with no results'
+                      ? []
+                      : [
+                          {
+                            value: 'Apple',
+                            highlighted:
+                              '__ais-highlight__App__/ais-highlight__le',
+                            count: 442,
+                          },
+                          {
+                            value: 'Alpine',
+                            highlighted:
+                              '__ais-highlight__Alp__/ais-highlight__ine',
+                            count: 30,
+                          },
+                          {
+                            value: 'APC',
+                            highlighted:
+                              '__ais-highlight__AP__/ais-highlight__C',
+                            count: 24,
+                          },
+                          {
+                            value: 'Amped Wireless',
+                            highlighted:
+                              '__ais-highlight__Amp__/ais-highlight__ed Wireless',
+                            count: 4,
+                          },
+                          {
+                            value: "Applebee's",
+                            highlighted:
+                              "__ais-highlight__App__/ais-highlight__lebee's",
+                            count: 2,
+                          },
+                          {
+                            value: 'Amplicom',
+                            highlighted:
+                              '__ais-highlight__Amp__/ais-highlight__licom',
+                            count: 1,
+                          },
+                          {
+                            value: 'Apollo Enclosures',
+                            highlighted:
+                              '__ais-highlight__Ap__/ais-highlight__ollo Enclosures',
+                            count: 1,
+                          },
+                          {
+                            value: 'Apple®',
+                            highlighted:
+                              '__ais-highlight__App__/ais-highlight__le®',
+                            count: 1,
+                          },
+                          {
+                            value: 'Applica',
+                            highlighted:
+                              '__ais-highlight__App__/ais-highlight__lica',
+                            count: 1,
+                          },
+                          {
+                            value: 'Apricorn',
+                            highlighted:
+                              '__ais-highlight__Ap__/ais-highlight__ricorn',
+                            count: 1,
+                          },
+                        ],
+                })
+              : createSingleSearchResponse({
+                  facets: {
+                    brand: {
+                      Apple: 746,
+                      Samsung: 633,
+                      Metra: 591,
+                    },
+                  },
+                })
           )
         )
       );
-    }),
-    // @ts-ignore v5 does not have this method, but it's easier to have it here. In a future version we can replace this method and its usages with search({ type: 'facet })
-    searchForFacetValues: jest.fn((requests) => {
-      return Promise.resolve([
-        createSFFVResponse({
-          facetHits:
-            // @ts-ignore for v5, which has a different definition of `searchForFacetValues`
-            requests[0].params.facetQuery === 'query with no results'
-              ? []
-              : [
-                  {
-                    value: 'Apple',
-                    highlighted: '__ais-highlight__App__/ais-highlight__le',
-                    count: 442,
-                  },
-                  {
-                    value: 'Alpine',
-                    highlighted: '__ais-highlight__Alp__/ais-highlight__ine',
-                    count: 30,
-                  },
-                  {
-                    value: 'APC',
-                    highlighted: '__ais-highlight__AP__/ais-highlight__C',
-                    count: 24,
-                  },
-                  {
-                    value: 'Amped Wireless',
-                    highlighted:
-                      '__ais-highlight__Amp__/ais-highlight__ed Wireless',
-                    count: 4,
-                  },
-                  {
-                    value: "Applebee's",
-                    highlighted:
-                      "__ais-highlight__App__/ais-highlight__lebee's",
-                    count: 2,
-                  },
-                  {
-                    value: 'Amplicom',
-                    highlighted: '__ais-highlight__Amp__/ais-highlight__licom',
-                    count: 1,
-                  },
-                  {
-                    value: 'Apollo Enclosures',
-                    highlighted:
-                      '__ais-highlight__Ap__/ais-highlight__ollo Enclosures',
-                    count: 1,
-                  },
-                  {
-                    value: 'Apple®',
-                    highlighted: '__ais-highlight__App__/ais-highlight__le®',
-                    count: 1,
-                  },
-                  {
-                    value: 'Applica',
-                    highlighted: '__ais-highlight__App__/ais-highlight__lica',
-                    count: 1,
-                  },
-                  {
-                    value: 'Apricorn',
-                    highlighted: '__ais-highlight__Ap__/ais-highlight__ricorn',
-                    count: 1,
-                  },
-                ],
-        }),
-      ]);
     }),
   });
 }
