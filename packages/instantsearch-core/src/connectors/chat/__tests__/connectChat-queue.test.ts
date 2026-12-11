@@ -941,7 +941,7 @@ describe('connectChat queue for sends made while a reply runs', () => {
     await waitFor(() => expect(sentTexts()).toEqual(['first', 'third']));
   });
 
-  it('takes a handed-off conversation over once the running reply ends, with its follow-up', async () => {
+  it('takes a handed-off conversation over once the running reply ends, then its messages', async () => {
     const {
       getRenderState,
       sendMessages,
@@ -951,34 +951,33 @@ describe('connectChat queue for sends made while a reply runs', () => {
     } = setup();
     await startFirstReply();
 
-    getRenderState().adoptConversation(
-      {
-        id: 'card-conversation',
-        source: 'resultCard',
-        messages: [
-          {
-            id: 'card-question',
-            role: 'user',
-            parts: [{ type: 'text', text: 'card question' }],
-          },
-          {
-            id: 'card-answer',
-            role: 'assistant',
-            parts: [{ type: 'text', text: 'card answer' }],
-          },
-        ],
-      },
-      { message: 'Which one is waterproof?', referer: 'result-card' }
-    );
+    getRenderState().adoptConversation({
+      id: 'card-conversation',
+      source: 'resultCard',
+      messages: [
+        {
+          id: 'card-question',
+          role: 'user',
+          parts: [{ type: 'text', text: 'card question' }],
+        },
+        {
+          id: 'card-answer',
+          role: 'assistant',
+          parts: [{ type: 'text', text: 'card answer' }],
+        },
+      ],
+    });
+    getRenderState().sendMessage({ text: 'Which one is waterproof?' });
     // A message sent while the handoff waits must survive it.
     getRenderState().sendMessage({ text: 'later' });
 
-    // The running reply keeps its conversation, and the handoff is not a
-    // message the log lists.
+    // The running reply keeps its conversation. The handoff is not a message
+    // the log lists; the sends queued behind it are.
     expect(
       getRenderState().messages.map((message) => message.id)
     ).not.toContain('card-answer');
     expect(getRenderState().queuedMessages.map(({ text }) => text)).toEqual([
+      'Which one is waterproof?',
       'later',
     ]);
     expect(sendMessages).toHaveBeenCalledTimes(1);
@@ -998,6 +997,41 @@ describe('connectChat queue for sends made while a reply runs', () => {
 
     await waitFor(() => expect(sendMessages).toHaveBeenCalledTimes(3));
     expect(sentTexts()).toEqual(['first', 'Which one is waterproof?', 'later']);
+  });
+
+  it('applies a handoff queued before Stop, and keeps its message queued', async () => {
+    const { getRenderState, sendMessages, queuedTexts, startFirstReply } =
+      setup();
+    await startFirstReply();
+
+    getRenderState().adoptConversation({
+      id: 'card-conversation',
+      source: 'resultCard',
+      messages: [
+        {
+          id: 'card-question',
+          role: 'user',
+          parts: [{ type: 'text', text: 'card question' }],
+        },
+        {
+          id: 'card-answer',
+          role: 'assistant',
+          parts: [{ type: 'text', text: 'card answer' }],
+        },
+      ],
+    });
+    getRenderState().sendMessage({ text: 'follow-up' });
+
+    await getRenderState().stop();
+
+    // Stop pauses the messages behind the handoff, not the handoff itself.
+    await waitFor(() =>
+      expect(getRenderState().messages.map((message) => message.id)).toContain(
+        'card-answer'
+      )
+    );
+    expect(queuedTexts()).toEqual(['follow-up']);
+    expect(sendMessages).toHaveBeenCalledTimes(1);
   });
 
   it.each([

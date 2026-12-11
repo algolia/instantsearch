@@ -97,8 +97,8 @@ export type ResultCardRenderState<TUiMessage extends UIMessage = UIMessage> = {
   /**
    * Hands the conversation to the `chat` widget on this index and opens it.
    * When `message` is given (e.g. a follow-up suggestion), it is sent as the
-   * next turn. While the chat is busy, the handoff and its follow-up wait in
-   * its send queue until the running reply ends.
+   * next turn. While the chat is busy, the handoff waits for the running reply
+   * to end and the message queues with it, still removable.
    */
   continueInChat: (message?: string) => void;
   /** Whether a long answer shows in full rather than clipped with a scroll. */
@@ -437,13 +437,14 @@ const connectResultCard: ResultCardConnector = function connectResultCard(
           : chatMessage
       );
 
-      // A handoff waits in the chat's send queue when it is mid-generation,
-      // like any other message; the follow-up goes out with it.
-      defaultChat.adoptConversation!(
-        { id: chatState.id, messages, source: RESULT_CARD_SOURCE },
-        { message, referer: RESULT_CARD_REFERER }
-      );
-      openChat(defaultChat);
+      // A handoff waits in the chat's send queue when it is mid-generation;
+      // the follow-up queues behind it and stays removable.
+      defaultChat.adoptConversation!({
+        id: chatState.id,
+        messages,
+        source: RESULT_CARD_SOURCE,
+      });
+      openChat(defaultChat, { message, referer: RESULT_CARD_REFERER });
     };
 
     const getStatus = (

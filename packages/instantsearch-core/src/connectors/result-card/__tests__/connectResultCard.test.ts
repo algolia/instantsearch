@@ -670,20 +670,17 @@ describe('connectResultCard', () => {
 
       renderState.continueInChat();
 
-      expect(chat.adoptConversation).toHaveBeenCalledWith(
-        {
-          id: expect.any(String),
-          messages: [
-            {
-              ...renderState.messages[0],
-              parts: [{ type: 'text', text: 'running shoes' }],
-            },
-            ...renderState.messages.slice(1),
-          ],
-          source: 'resultCard',
-        },
-        { message: undefined, referer: 'result-card' }
-      );
+      expect(chat.adoptConversation).toHaveBeenCalledWith({
+        id: expect.any(String),
+        messages: [
+          {
+            ...renderState.messages[0],
+            parts: [{ type: 'text', text: 'running shoes' }],
+          },
+          ...renderState.messages.slice(1),
+        ],
+        source: 'resultCard',
+      });
       expect(chat.setOpen).toHaveBeenCalledWith(true);
       expect(chat.sendMessage).not.toHaveBeenCalled();
     });
@@ -697,11 +694,13 @@ describe('connectResultCard', () => {
       lastRender(renderFn).continueInChat('Which one is waterproof?');
 
       expect(chat.adoptConversation).toHaveBeenCalledWith(
-        expect.objectContaining({ source: 'resultCard' }),
-        { message: 'Which one is waterproof?', referer: 'result-card' }
+        expect.objectContaining({ source: 'resultCard' })
       );
       expect(chat.setOpen).toHaveBeenCalledWith(true);
-      expect(chat.sendMessage).not.toHaveBeenCalled();
+      expect(chat.sendMessage).toHaveBeenCalledWith(
+        { text: 'Which one is waterproof?' },
+        { headers: { 'x-algolia-referer': 'result-card' } }
+      );
     });
   });
 

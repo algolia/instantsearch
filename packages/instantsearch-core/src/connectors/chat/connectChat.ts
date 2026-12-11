@@ -38,7 +38,6 @@ import type { ChatOnToolCallCallback } from '../../lib/ai-lite';
 import type {
   AbstractChat,
   ChatInit as ChatInitAi,
-  ChatReferer,
   UIMessage,
 } from '../../lib/chat';
 import type { SendEventForHits } from '../../lib/utils';
@@ -108,18 +107,14 @@ export type ChatRenderState<TUiMessage extends UIMessage = UIMessage> = {
    * the exchange to its own conversation. The adopted messages are tagged
    * with `metadata.source` for attribution.
    *
-   * While a reply runs, the handoff waits in the send queue like a message and
-   * takes over once that reply ends. `message`, when given, is sent as the
-   * next turn after the handoff.
+   * While a reply runs, the handoff waits in the send queue and takes over
+   * once that reply ends — including when the reply is stopped.
    */
-  adoptConversation: (
-    conversation: {
-      id: string;
-      messages: TUiMessage[];
-      source: string;
-    },
-    options?: { message?: string; referer?: ChatReferer }
-  ) => void;
+  adoptConversation: (conversation: {
+    id: string;
+    messages: TUiMessage[];
+    source: string;
+  }) => void;
   /**
    * Tools configuration with addToolResult bound, ready to be used by the UI.
    */
@@ -633,16 +628,27 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
 
     // `isUserSend`: the user moving on also ends a turn left on an unanswered
     // tool call, as a direct send would.
-    const drainQueue = (isUserSend = false) => {
-      if (
-        isQueuePaused ||
-        isReplyRunning() ||
-        queue.length === 0 ||
-        (!isUserSend &&
-          unansweredToolCallIds().some(
+    // The front item may run now. A handoff is not a message: it still applies
+    // after Stop or an error, which pause the messages behind it.
+    const canRunNext = (isUserSend: boolean) => {
+      const next = queue[0];
+      if (!next || isReplyRunning()) {
+        return false;
+      }
+      if (!next.isMessage) {
+        return true;
+      }
+      return (
+        !isQueuePaused &&
+        (isUserSend ||
+          !unansweredToolCallIds().some(
             (id) => !releasedToolCallIds.includes(id)
           ))
-      ) {
+      );
+    };
+
+    const drainQueue = (isUserSend = false) => {
+      if (!canRunNext(isUserSend)) {
         return;
       }
       const next = queue.shift()!;
@@ -663,7 +669,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       if (!isReplyRunning()) {
         isPausedTurnSettling = false;
       }
-      if (isQueuePaused || queue.length === 0 || isReplyRunning()) {
+      if (!canRunNext(false)) {
         return;
       }
       clearTimeout(drainTimer);
@@ -841,7 +847,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     };
 
     const adoptConversation: ChatRenderState<TUiMessage>['adoptConversation'] =
-      ({ id, messages, source }, { message, referer } = {}) => {
+      ({ id, messages, source }) => {
         // The drain only runs once no reply is running, so the queued call
         // below takes the immediate path.
         const status = _chatInstance.status;
@@ -852,9 +858,9 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
             run: () => {
               // Adoption clears everything waiting behind it. Keep the entries
               // queued after this handoff — a message sent meanwhile, or
-              // another handoff — and let them run after its follow-up.
+              // another handoff — and let them run after it.
               const waiting = queue.splice(0);
-              adoptConversation({ id, messages, source }, { message, referer });
+              adoptConversation({ id, messages, source });
               queue.unshift(...waiting);
               scheduleDrain();
               return Promise.resolve();
@@ -890,18 +896,6 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           ]);
         }
         _chatInstance.clearError();
-
-        const text = message?.trim();
-        if (text) {
-          sendMessage(
-            ...([
-              { text },
-              referer
-                ? { headers: { 'x-algolia-referer': referer } }
-                : undefined,
-            ] as Parameters<Chat<TUiMessage>['sendMessage']>)
-          );
-        }
       };
 
     const validateEntryPoints = (instantSearchInstance: InstantSearch) => {
