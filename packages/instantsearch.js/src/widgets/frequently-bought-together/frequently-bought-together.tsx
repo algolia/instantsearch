@@ -52,6 +52,12 @@ const renderer =
       templateProps?: PreparedTemplateProps<
         Required<FrequentlyBoughtTogetherTemplates<THit>>
       >;
+      components?: {
+        headerComponent: FrequentlyBoughtTogetherUiProps<Hit>['headerComponent'];
+        itemComponent: FrequentlyBoughtTogetherUiProps<Hit>['itemComponent'];
+        emptyComponent: FrequentlyBoughtTogetherUiProps<Hit>['emptyComponent'];
+        layoutComponent: FrequentlyBoughtTogetherUiProps<Hit<THit>>['layout'];
+      };
     };
     templates: FrequentlyBoughtTogetherTemplates<THit>;
   }): Renderer<
@@ -70,80 +76,94 @@ const renderer =
       return;
     }
 
-    const headerComponent = (
-      templates.header
-        ? (data) => (
-            <TemplateComponent
-              {...renderState.templateProps}
-              templateKey="header"
-              rootTagName="fragment"
-              data={{ cssClasses: data.classNames, items: data.items }}
-            />
-          )
-        : undefined
-    ) as FrequentlyBoughtTogetherUiProps<Hit>['headerComponent'];
-
-    const itemComponent: FrequentlyBoughtTogetherUiProps<Hit>['itemComponent'] =
-      templates.item
-        ? ({ item, sendEvent: _sendEvent, ...rootProps }) => {
-            return (
+    // Created once and reused: new components on each render would remount
+    // the layout, and a carousel would lose its scroll position.
+    if (!renderState.components) {
+      const headerComponent = (
+        templates.header
+          ? (data) => (
               <TemplateComponent
                 {...renderState.templateProps}
-                templateKey="item"
+                templateKey="header"
                 rootTagName="fragment"
-                data={item}
-                sendEvent={_sendEvent}
-                rootProps={{ ...rootProps }}
+                data={{ cssClasses: data.classNames, items: data.items }}
               />
-            );
-          }
-        : undefined;
+            )
+          : undefined
+      ) as FrequentlyBoughtTogetherUiProps<Hit>['headerComponent'];
 
-    const emptyComponent = (
-      templates.empty
-        ? () => (
-            <TemplateComponent
-              {...renderState.templateProps}
-              templateKey="empty"
-              rootTagName="fragment"
-            />
-          )
-        : undefined
-    ) as FrequentlyBoughtTogetherUiProps<Hit>['emptyComponent'];
+      const itemComponent: FrequentlyBoughtTogetherUiProps<Hit>['itemComponent'] =
+        templates.item
+          ? ({ item, sendEvent: _sendEvent, ...rootProps }) => {
+              return (
+                <TemplateComponent
+                  {...renderState.templateProps}
+                  templateKey="item"
+                  rootTagName="fragment"
+                  data={item}
+                  sendEvent={_sendEvent}
+                  rootProps={{ ...rootProps }}
+                />
+              );
+            }
+          : undefined;
 
-    const layoutComponent = (
-      templates.layout
-        ? (data) => (
-            <TemplateComponent
-              {...renderState.templateProps}
-              templateKey="layout"
-              rootTagName="fragment"
-              data={{
-                sendEvent,
-                items: data.items,
-                templates: {
-                  item: templates.item
-                    ? ({ item }: { item: Hit<THit> }) => (
-                        <TemplateComponent
-                          {...renderState.templateProps}
-                          templateKey="item"
-                          rootTagName="fragment"
-                          data={item}
-                          sendEvent={sendEvent}
-                        />
-                      )
-                    : undefined,
-                },
-                cssClasses: {
-                  list: data.classNames.list,
-                  item: data.classNames.item,
-                },
-              }}
-              sendEvent={sendEvent}
-            />
-          )
-        : undefined
-    ) as FrequentlyBoughtTogetherUiProps<Hit<THit>>['layout'];
+      const emptyComponent = (
+        templates.empty
+          ? () => (
+              <TemplateComponent
+                {...renderState.templateProps}
+                templateKey="empty"
+                rootTagName="fragment"
+              />
+            )
+          : undefined
+      ) as FrequentlyBoughtTogetherUiProps<Hit>['emptyComponent'];
+
+      const layoutComponent = (
+        templates.layout
+          ? (data) => (
+              <TemplateComponent
+                {...renderState.templateProps}
+                templateKey="layout"
+                rootTagName="fragment"
+                data={{
+                  sendEvent,
+                  items: data.items,
+                  templates: {
+                    item: templates.item
+                      ? ({ item }: { item: Hit<THit> }) => (
+                          <TemplateComponent
+                            {...renderState.templateProps}
+                            templateKey="item"
+                            rootTagName="fragment"
+                            data={item}
+                            sendEvent={sendEvent}
+                          />
+                        )
+                      : undefined,
+                  },
+                  cssClasses: {
+                    list: data.classNames.list,
+                    item: data.classNames.item,
+                  },
+                }}
+                sendEvent={sendEvent}
+              />
+            )
+          : undefined
+      ) as FrequentlyBoughtTogetherUiProps<Hit<THit>>['layout'];
+
+      renderState.components = {
+        headerComponent,
+        itemComponent,
+        emptyComponent,
+        layoutComponent,
+      };
+    }
+
+    const { headerComponent, itemComponent, emptyComponent, layoutComponent } =
+      renderState.components;
 
     render(
       <FrequentlyBoughtTogether

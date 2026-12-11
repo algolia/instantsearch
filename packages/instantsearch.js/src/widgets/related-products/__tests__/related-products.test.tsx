@@ -311,6 +311,32 @@ describe('relatedProducts', () => {
       `);
     });
 
+    test('keeps the layout mounted across renders', async () => {
+      const container = document.createElement('div');
+      const searchClient = createRecommendSearchClient();
+      const search = instantsearch({ indexName: 'indexName', searchClient });
+
+      search.addWidgets([
+        relatedProducts({
+          container,
+          objectIDs: ['1'],
+          templates: { layout: carousel() },
+        }),
+      ]);
+      search.start();
+
+      await wait(0);
+
+      const list = container.querySelector('.ais-Carousel-list');
+      expect(list).not.toBeNull();
+
+      // A search renders every widget again.
+      search.mainHelper!.setQuery('query').search();
+      await wait(0);
+
+      expect(container.querySelector('.ais-Carousel-list')).toBe(list);
+    });
+
     test('renders with a carousel layout without options using `html`', async () => {
       const container = document.createElement('div');
       const searchClient = createRecommendSearchClient();
