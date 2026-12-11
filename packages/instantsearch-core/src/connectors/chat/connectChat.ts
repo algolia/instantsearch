@@ -783,6 +783,9 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       if (index !== -1) {
         queue.splice(index, 1)[0].resolve?.();
         renderQueue();
+        // The removed message may have been holding back a handoff, which
+        // still runs while the messages behind it are paused.
+        scheduleDrain();
       }
     };
 
@@ -849,9 +852,10 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     const adoptConversation: ChatRenderState<TUiMessage>['adoptConversation'] =
       ({ id, messages, source }) => {
         // The drain only runs once no reply is running, so the queued call
-        // below takes the immediate path.
-        const status = _chatInstance.status;
-        if (status === 'submitted' || status === 'streaming') {
+        // below takes the immediate path. `isReplyRunning` rather than the
+        // status alone: a turn still deciding whether to continue reads as
+        // `ready`, and the handoff has to wait for it too.
+        if (isReplyRunning()) {
           queue.push({
             id: `queued-${nextQueuedId++}`,
             isMessage: false,
