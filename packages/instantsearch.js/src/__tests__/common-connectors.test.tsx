@@ -527,12 +527,7 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
     });
 
     const search = instantsearch(instantSearchOptions)
-      .addWidgets([
-        customRecommendedForYou({
-          container: document.body.appendChild(document.createElement('div')),
-          ...widgetParams,
-        }),
-      ])
+      .addWidgets([widget])
       .on('error', () => {
         /*
          * prevent rethrowing InstantSearch errors, so tests can be asserted.
