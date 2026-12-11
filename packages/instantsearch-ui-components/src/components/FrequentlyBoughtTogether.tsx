@@ -58,7 +58,11 @@ export function createFrequentlyBoughtTogetherComponent({
     };
 
     const cssClasses: RecommendClassNames = {
-      root: cx('ais-FrequentlyBoughtTogether', classNames.root),
+      root: cx(
+        'ais-FrequentlyBoughtTogether',
+        classNames.root,
+        props.className
+      ),
       emptyRoot: cx(
         'ais-FrequentlyBoughtTogether',
         classNames.root,

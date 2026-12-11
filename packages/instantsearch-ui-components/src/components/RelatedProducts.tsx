@@ -58,7 +58,7 @@ export function createRelatedProductsComponent({
     };
 
     const cssClasses: RecommendClassNames = {
-      root: cx('ais-RelatedProducts', classNames.root),
+      root: cx('ais-RelatedProducts', classNames.root, props.className),
       emptyRoot: cx(
         'ais-RelatedProducts',
         classNames.root,

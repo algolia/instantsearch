@@ -287,6 +287,22 @@ describe('FrequentlyBoughtTogether', () => {
     `);
   });
 
+  test('keeps a custom `className` on the root element with items', () => {
+    const { container } = render(
+      <FrequentlyBoughtTogether
+        status="idle"
+        items={[{ objectID: '1', __position: 1 }]}
+        className="custom"
+        itemComponent={ItemComponent}
+        sendEvent={jest.fn()}
+      />
+    );
+
+    expect(
+      container.querySelector('.ais-FrequentlyBoughtTogether')
+    ).toHaveClass('custom');
+  });
+
   test('forwards `div` props to the root element', () => {
     const { container } = render(
       <FrequentlyBoughtTogether

@@ -58,7 +58,7 @@ export function createRecommendedForYouComponent({
     };
 
     const cssClasses: RecommendClassNames = {
-      root: cx('ais-RecommendedForYou', classNames.root),
+      root: cx('ais-RecommendedForYou', classNames.root, props.className),
       emptyRoot: cx(
         'ais-RecommendedForYou',
         classNames.root,

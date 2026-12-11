@@ -58,7 +58,7 @@ export function createTrendingItemsComponent({
     };
 
     const cssClasses: RecommendClassNames = {
-      root: cx('ais-TrendingItems', classNames.root),
+      root: cx('ais-TrendingItems', classNames.root, props.className),
       emptyRoot: cx(
         'ais-TrendingItems',
         classNames.root,

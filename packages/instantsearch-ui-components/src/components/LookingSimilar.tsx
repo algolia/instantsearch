@@ -58,7 +58,7 @@ export function createLookingSimilarComponent({
     };
 
     const cssClasses: RecommendClassNames = {
-      root: cx('ais-LookingSimilar', classNames.root),
+      root: cx('ais-LookingSimilar', classNames.root, props.className),
       emptyRoot: cx(
         'ais-LookingSimilar',
         classNames.root,
