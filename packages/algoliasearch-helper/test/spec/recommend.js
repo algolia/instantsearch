@@ -99,6 +99,43 @@ describe('recommend()', () => {
     expect(client.getRecommendations).not.toHaveBeenCalled();
   });
 
+  test('sends a recommended-for-you query with its parameters unchanged', () => {
+    var client = {
+      getRecommendations: jest.fn().mockImplementationOnce(() => {
+        return Promise.resolve({ results: [{ hits: [] }] });
+      }),
+    };
+
+    var helper = algoliasearchHelper(client, 'indexName', {});
+    helper.addRecommendedForYou({
+      $$id: 1,
+      maxRecommendations: 5,
+      queryParameters: {
+        userToken: 'user-1',
+        clickAnalytics: true,
+        facetFilters: ['brand:Apple'],
+        ruleContexts: ['home'],
+      },
+    });
+    helper.recommend();
+
+    expect(client.getRecommendations).toHaveBeenCalledTimes(1);
+    expect(client.getRecommendations).toHaveBeenCalledWith([
+      {
+        indexName: 'indexName',
+        model: 'recommended-for-you',
+        threshold: 0,
+        maxRecommendations: 5,
+        queryParameters: {
+          userToken: 'user-1',
+          clickAnalytics: true,
+          facetFilters: ['brand:Apple'],
+          ruleContexts: ['home'],
+        },
+      },
+    ]);
+  });
+
   test('warns if the client is not compatible with recommend', () => {
     var message =
       'Please update algoliasearch/lite to the latest version in order to use recommend widgets.';
@@ -131,6 +168,8 @@ describe('recommend()', () => {
     helper.removeTrendingFacets(4);
     helper.addLookingSimilar({ $$id: 5 });
     helper.removeLookingSimilar(5);
+    helper.addRecommendedForYou({ $$id: 7 });
+    helper.removeRecommendedForYou(7);
 
     expect(client.getRecommendations).not.toHaveBeenCalled();
 

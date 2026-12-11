@@ -859,6 +859,22 @@ AlgoliaSearchHelper.prototype.addLookingSimilar = function (params) {
 };
 
 /**
+ * Adds a "recommended for you" recommendation query.
+ *
+ * @param {RecommendedForYouQuery} params the parameters for the recommendation
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ */
+AlgoliaSearchHelper.prototype.addRecommendedForYou = function (params) {
+  this._recommendChange({
+    state: this.recommendState.addRecommendedForYou(params),
+  });
+
+  return this;
+};
+
+/**
  * Removes an numeric filter to an attribute with the `operator` and `value` provided. If the
  * filter is not set, it doesn't change the filters.
  *
@@ -1100,6 +1116,22 @@ AlgoliaSearchHelper.prototype.removeTrendingFacets = function (id) {
  * @chainable
  */
 AlgoliaSearchHelper.prototype.removeLookingSimilar = function (id) {
+  this._recommendChange({
+    state: this.recommendState.removeParams(id),
+  });
+
+  return this;
+};
+
+/**
+ * Removes a "recommended for you" recommendation query.
+ *
+ * @param {number} id identifier of the recommendation widget
+ * @returns {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ */
+AlgoliaSearchHelper.prototype.removeRecommendedForYou = function (id) {
   this._recommendChange({
     state: this.recommendState.removeParams(id),
   });
