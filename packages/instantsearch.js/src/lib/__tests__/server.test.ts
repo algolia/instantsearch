@@ -9,6 +9,7 @@ import { SearchParameters } from 'algoliasearch-helper';
 import {
   connectConfigure,
   connectHierarchicalMenu,
+  connectRecommendedForYou,
   connectSearchBox,
 } from '../../connectors';
 import instantsearch from '../../index.es';
@@ -34,6 +35,31 @@ describe('waitForResults', () => {
     search.start();
 
     await expect(waitForResults(search)).resolves.toEqual([]);
+  });
+
+  test('resolves when every Recommend query is held back', async () => {
+    const searchClient = createSearchClient();
+    const search = instantsearch({ indexName: 'indexName', searchClient });
+
+    search.addWidgets([connectRecommendedForYou(() => {})({})]);
+    search.start();
+
+    await expect(waitForResults(search)).resolves.toEqual([]);
+    expect(searchClient.getRecommendations).not.toHaveBeenCalled();
+  });
+
+  test('waits for search only when every Recommend query is held back', async () => {
+    const searchClient = createSearchClient();
+    const search = instantsearch({ indexName: 'indexName', searchClient });
+
+    search.addWidgets([
+      connectSearchBox(() => {})({}),
+      connectRecommendedForYou(() => {})({}),
+    ]);
+    search.start();
+
+    await expect(waitForResults(search)).resolves.toHaveLength(1);
+    expect(searchClient.getRecommendations).not.toHaveBeenCalled();
   });
 
   test('waits for the results from the search instance', async () => {
