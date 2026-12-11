@@ -1846,13 +1846,36 @@ AlgoliaSearchHelper.prototype._recommend = function () {
     return;
   }
 
+  // The response is matched to the ids sent, in the order of the queries: the
+  // cache can change while the request is in flight.
+  var sentIds = Array.prototype.concat.apply(
+    [],
+    states.map(function (s) {
+      return s.state.params
+        .filter(function (param) {
+          return cache[param.$$id] === undefined;
+        })
+        .map(function (param) {
+          return param.$$id;
+        });
+    })
+  );
+
   var queryId = this._recommendQueryId++;
   this._currentNbRecommendQueries++;
 
   try {
     this.client
       .getRecommendations(queries)
-      .then(this._dispatchRecommendResponse.bind(this, queryId, states, ids))
+      .then(
+        this._dispatchRecommendResponse.bind(
+          this,
+          queryId,
+          states,
+          ids,
+          sentIds
+        )
+      )
       .catch(this._dispatchRecommendError.bind(this, queryId));
   } catch (error) {
     // If we reach this part, we're in an internal error state
@@ -1953,6 +1976,7 @@ AlgoliaSearchHelper.prototype._dispatchRecommendResponse = function (
   queryId,
   states,
   ids,
+  sentIds,
   content
 ) {
   // @TODO remove the number of outdated queries discarded instead of just one
@@ -1971,15 +1995,11 @@ AlgoliaSearchHelper.prototype._dispatchRecommendResponse = function (
   var cache = this._recommendCache;
 
   var idsMap = {};
-  ids
-    .filter(function (id) {
-      return cache[id] === undefined;
-    })
-    .forEach(function (id, index) {
-      if (!idsMap[id]) idsMap[id] = [];
+  sentIds.forEach(function (id, index) {
+    if (!idsMap[id]) idsMap[id] = [];
 
-      idsMap[id].push(index);
-    });
+    idsMap[id].push(index);
+  });
 
   Object.keys(idsMap).forEach(function (id) {
     var indices = idsMap[id];
