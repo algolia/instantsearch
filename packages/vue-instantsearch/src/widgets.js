@@ -29,6 +29,7 @@ export { default as AisResultCard } from './components/ResultCard';
 export { default as AisRelatedProducts } from './components/RelatedProducts';
 export { default as AisFrequentlyBoughtTogether } from './components/FrequentlyBoughtTogether';
 export { default as AisLookingSimilar } from './components/LookingSimilar';
+export { default as AisRecommendedForYou } from './components/RecommendedForYou';
 export { default as AisTrendingItems } from './components/TrendingItems';
 export { default as AisTrendingFacets } from './components/TrendingFacets';
 export { default as AisRefinementList } from './components/RefinementList.vue';
