@@ -192,11 +192,14 @@ describe('recommend()', () => {
     var resolvers = [];
     var client = {
       getRecommendations: jest.fn((requests) => {
+        var requestNumber = resolvers.length + 1;
         return new Promise((resolve) => {
           resolvers.push(() => {
             resolve({
               results: requests.map((request) => {
-                return { hits: [{ objectID: request.model + '-hit' }] };
+                return {
+                  hits: [{ objectID: request.model + '-' + requestNumber }],
+                };
               }),
             });
           });
@@ -213,6 +216,9 @@ describe('recommend()', () => {
 
     resolvers[0]();
     await new Promise(setImmediate);
+    expect(helper.lastRecommendResults[1].hits).toEqual([
+      { objectID: 'trending-items-1' },
+    ]);
     resolvers[1]();
     await new Promise(setImmediate);
 
@@ -222,10 +228,10 @@ describe('recommend()', () => {
       })
     ).toEqual([['trending-items'], ['trending-items', 'related-products']]);
     expect(helper.lastRecommendResults[1].hits).toEqual([
-      { objectID: 'trending-items-hit' },
+      { objectID: 'trending-items-2' },
     ]);
     expect(helper.lastRecommendResults[2].hits).toEqual([
-      { objectID: 'related-products-hit' },
+      { objectID: 'related-products-2' },
     ]);
   });
 
