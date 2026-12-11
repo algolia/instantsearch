@@ -20,6 +20,7 @@ import {
   useSearchBox,
 } from 'react-instantsearch-core';
 
+import { Hits } from '../Hits';
 import { RecommendedForYou } from '../RecommendedForYou';
 import { TrendingItems } from '../TrendingItems';
 
@@ -68,10 +69,12 @@ function createApp({
   searchClient,
   insights,
   withTrendingItems = false,
+  withHits = false,
 }: {
   searchClient: InstantSearchProps['searchClient'];
   insights?: InstantSearchProps['insights'];
   withTrendingItems?: boolean;
+  withHits?: boolean;
 }) {
   return function App({
     serverState,
@@ -89,6 +92,9 @@ function createApp({
             itemComponent={({ item }) => <span>{item.objectID}</span>}
             emptyComponent={() => <p>No recommendations</p>}
           />
+          {withHits && (
+            <Hits hitComponent={({ hit }) => <span>{hit.objectID}</span>} />
+          )}
           {withTrendingItems && (
             <TrendingItems
               itemComponent={({ item }) => <span>{item.objectID}</span>}
@@ -151,6 +157,37 @@ describe('RecommendedForYou server-side rendering', () => {
     expect(getRecommendations).not.toHaveBeenCalled();
     expect(html).toContain('ais-RecommendedForYou--empty');
     expect(html).toContain('No recommendations');
+  });
+
+  test('renders the empty state, not the search hits, next to a search widget', async () => {
+    const { searchClient, getRecommendations } = createRecommendClient();
+    searchClient.search = jest.fn((requests: unknown[]) =>
+      Promise.resolve({
+        results: requests.map(() =>
+          createSingleSearchResponse({ hits: [{ objectID: 'search-1' }] })
+        ),
+      })
+    ) as any;
+    const App = createApp({ searchClient, withHits: true });
+
+    const serverResult = await renderOnServer(App);
+    const serverContainer = document.createElement('div');
+    serverContainer.innerHTML = serverResult.html;
+
+    expect(getRecommendations).not.toHaveBeenCalled();
+    expect(serverContainer.querySelector('.ais-Hits')!.textContent).toBe(
+      'search-1'
+    );
+    expect(
+      serverContainer.querySelector('.ais-RecommendedForYou')!.textContent
+    ).toBe('No recommendations');
+
+    const container = await hydrate(App, serverResult);
+
+    expect(getRecommendations).not.toHaveBeenCalled();
+    expect(container.querySelector('.ais-RecommendedForYou')!.textContent).toBe(
+      'No recommendations'
+    );
   });
 
   describe('without insights', () => {

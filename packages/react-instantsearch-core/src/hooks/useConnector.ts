@@ -137,11 +137,16 @@ export function useConnector<
         helper,
         parent: parentIndex,
         instantSearchInstance: search,
+        // Without Recommend results, a Recommend widget gets none rather than
+        // the search results: a RecommendedForYou query held back for lack of
+        // a user token would otherwise render the search hits.
         results:
-          widget.dependsOn === 'recommend' && recommendResults && ssrContext
-            ? (recommendResults[
-                recommendIdxRef.current!
-              ] as unknown as SearchResults)
+          widget.dependsOn === 'recommend'
+            ? recommendResults && ssrContext
+              ? (recommendResults[
+                  recommendIdxRef.current!
+                ] as unknown as SearchResults)
+              : null
             : results,
         scopedResults,
         state: helper.state,
