@@ -301,6 +301,30 @@ describe('RecommendedForYou', () => {
     );
   });
 
+  test('keeps the default layout mounted across renders', () => {
+    const { container, rerender } = render(
+      <RecommendedForYou
+        status="idle"
+        items={[{ objectID: '1', __position: 1 }]}
+        sendEvent={jest.fn()}
+      />
+    );
+    const list = container.querySelector('.ais-RecommendedForYou-list');
+
+    rerender(
+      <RecommendedForYou
+        status="idle"
+        items={[
+          { objectID: '1', __position: 1 },
+          { objectID: '2', __position: 2 },
+        ]}
+        sendEvent={jest.fn()}
+      />
+    );
+
+    expect(container.querySelector('.ais-RecommendedForYou-list')).toBe(list);
+  });
+
   test('forwards `div` props to the root element', () => {
     const { container } = render(
       <RecommendedForYou
