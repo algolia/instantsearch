@@ -296,7 +296,8 @@ export type RecommendOptions =
       TrendingItemsQuery & { indexName: string; model: 'trending-items' },
       'threshold' | 'indexName' | 'model'
     >
-  // Entries without a user token are never sent, so the token is required here.
+  // InstantSearch holds back entries without a user token, so the token is
+  // required here. Direct helper calls must set it themselves.
   | _RequiredKeys<
       RecommendedForYouQuery & {
         indexName: string;
