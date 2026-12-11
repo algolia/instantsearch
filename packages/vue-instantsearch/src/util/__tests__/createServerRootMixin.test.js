@@ -1250,6 +1250,69 @@ See documentation: https://www.algolia.com/doc/api-reference/widgets/instantsear
       expect(renderArgs.scopedResults[0].results).toEqual(results);
     });
 
+    it('renders Recommend widgets with their own results', () => {
+      let instantSearchInstance;
+      mount({
+        mixins: [
+          createServerRootMixin({
+            searchClient: createFakeClient(),
+            indexName: 'lol',
+          }),
+        ],
+        created() {
+          instantSearchInstance = this.instantsearch;
+        },
+        render() {},
+      });
+
+      const recommendWidget = {
+        $$id: 0,
+        dependsOn: 'recommend',
+        init: jest.fn(),
+        render: jest.fn(),
+      };
+      const heldBackWidget = {
+        $$id: 1,
+        dependsOn: 'recommend',
+        init: jest.fn(),
+        render: jest.fn(),
+      };
+      const recommendHits = [{ objectID: 'recommended' }];
+
+      instantSearchInstance.hydrate({
+        lol: {
+          ...createSerializedState(),
+          recommendResults: {
+            params: [
+              {
+                $$id: 0,
+                indexName: 'lol',
+                model: 'recommended-for-you',
+                threshold: 0,
+              },
+            ],
+            results: { 0: { hits: recommendHits } },
+          },
+        },
+      });
+
+      instantSearchInstance.__forceRender(
+        recommendWidget,
+        instantSearchInstance.mainIndex
+      );
+      instantSearchInstance.__forceRender(
+        heldBackWidget,
+        instantSearchInstance.mainIndex
+      );
+
+      expect(recommendWidget.render.mock.calls[0][0].results.hits).toEqual(
+        recommendHits
+      );
+      // A query that was never sent, e.g. recommended-for-you without a user
+      // token, gets no results rather than the search hits.
+      expect(heldBackWidget.render.mock.calls[0][0].results).toBeUndefined();
+    });
+
     describe('createURL', () => {
       it('returns # if instantsearch has no routing', () => {
         let instantSearchInstance;
