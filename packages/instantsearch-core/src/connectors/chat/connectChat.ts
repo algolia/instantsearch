@@ -858,10 +858,14 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
             run: () => {
               // Adoption clears everything waiting behind it. Keep the entries
               // queued after this handoff — a message sent meanwhile, or
-              // another handoff — and let them run after it.
+              // another handoff — even if it throws, so a failure pauses the
+              // queue without losing its contents.
               const waiting = queue.splice(0);
-              adoptConversation({ id, messages, source });
-              queue.unshift(...waiting);
+              try {
+                adoptConversation({ id, messages, source });
+              } finally {
+                queue.unshift(...waiting);
+              }
               scheduleDrain();
               return Promise.resolve();
             },

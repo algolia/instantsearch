@@ -1034,6 +1034,46 @@ describe('connectChat queue for sends made while a reply runs', () => {
     expect(sendMessages).toHaveBeenCalledTimes(1);
   });
 
+  it('pauses without losing the entries behind a handoff that throws', async () => {
+    const {
+      chat,
+      getRenderState,
+      sendMessages,
+      queuedTexts,
+      finishReply,
+      startFirstReply,
+    } = setup();
+    await startFirstReply();
+
+    getRenderState().adoptConversation({
+      id: 'card-conversation',
+      source: 'resultCard',
+      messages: [
+        {
+          id: 'card-question',
+          role: 'user',
+          parts: [{ type: 'text', text: 'card question' }],
+        },
+        {
+          id: 'card-answer',
+          role: 'assistant',
+          parts: [{ type: 'text', text: 'card answer' }],
+        },
+      ],
+    });
+    getRenderState().sendMessage({ text: 'follow-up' });
+
+    jest.spyOn(chat, 'clearError').mockImplementationOnce(() => {
+      throw new Error('adoption failed');
+    });
+
+    await finishReply(0);
+    await tick();
+
+    expect(queuedTexts()).toEqual(['follow-up']);
+    expect(sendMessages).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     [
       'appends to the conversation',
