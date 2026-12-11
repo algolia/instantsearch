@@ -23,6 +23,7 @@ export * from './frequently-bought-together';
 export * from './trending-items';
 export * from './trending-facets';
 export * from './looking-similar';
+export * from './recommended-for-you';
 export * from './powered-by';
 export * from './menu-select';
 export * from './chat';
