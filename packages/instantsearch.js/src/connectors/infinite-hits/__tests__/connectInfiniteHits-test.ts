@@ -1502,8 +1502,7 @@ See documentation: https://www.algolia.com/doc/api-reference/widgets/infinite-hi
         createSingleSearchResponse({
           hits,
           queryID: 'theQueryID',
-          // @TODO: remove once algoliasearch js client has been updated
-          // @ts-expect-error
+          // @ts-ignore v4 client types have no banner widgets in renderingContent
           renderingContent,
         }),
       ]);

@@ -51,8 +51,7 @@ function getSearchClient(withBannerWidget = false) {
               createSingleSearchResponse<AlgoliaHit<CustomRecord>>({
                 hits,
                 index: request.indexName,
-                // @TODO: remove once algoliasearch js client has been updated
-                // @ts-expect-error
+                // @ts-ignore v4 client types have no banner widgets in renderingContent
                 renderingContent: withBannerWidget
                   ? bannerWidgetRenderingContent
                   : undefined,

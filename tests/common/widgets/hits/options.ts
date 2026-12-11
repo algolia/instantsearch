@@ -175,8 +175,7 @@ export function createOptionsTests(
     test('renders default banner element with banner widget renderingContent', async () => {
       const searchClient = createMockedSearchClient({
         renderingContent: {
-          // @TODO: remove once algoliasearch js client has been updated
-          // @ts-expect-error
+          // @ts-ignore v4 client types have no banner widgets in renderingContent
           widgets: {
             banners: [
               {
