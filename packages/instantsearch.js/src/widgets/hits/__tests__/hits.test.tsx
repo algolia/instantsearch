@@ -66,8 +66,7 @@ See documentation: https://www.algolia.com/doc/api-reference/widgets/hits/js/"
     test('adds custom CSS classes', async () => {
       const container = document.createElement('div');
       const searchClient = createMockedSearchClient({
-        // @TODO: remove once algoliasearch js client has been updated
-        // @ts-expect-error
+        // @ts-ignore v4 client types have no banner widgets in renderingContent
         renderingContent: bannerWidgetRenderingContent,
       });
 
@@ -308,8 +307,7 @@ See documentation: https://www.algolia.com/doc/api-reference/widgets/hits/js/"
       const container = document.createElement('div');
       const searchBoxContainer = document.createElement('div');
       const searchClient = createMockedSearchClient({
-        // @TODO: remove once algoliasearch js client has been updated
-        // @ts-expect-error
+        // @ts-ignore v4 client types have no banner widgets in renderingContent
         renderingContent: bannerWidgetRenderingContent,
       });
 
@@ -552,8 +550,7 @@ See documentation: https://www.algolia.com/doc/api-reference/widgets/hits/js/"
       const container = document.createElement('div');
       const searchBoxContainer = document.createElement('div');
       const searchClient = createMockedSearchClient({
-        // @TODO: remove once algoliasearch js client has been updated
-        // @ts-expect-error
+        // @ts-ignore v4 client types have no banner widgets in renderingContent
         renderingContent: bannerWidgetRenderingContent,
       });
 
