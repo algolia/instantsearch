@@ -521,7 +521,7 @@ describe('recommendedForYou', () => {
               class="ais-Carousel ROOT"
             >
               <button
-                aria-controls="ais-Carousel-1"
+                aria-controls="ais-Carousel-0"
                 aria-label="Previous"
                 class="ais-Carousel-navigation NAVIGATION ais-Carousel-navigation--previous NAVIGATION_PREVIOUS"
                 hidden=""
@@ -536,7 +536,7 @@ describe('recommendedForYou', () => {
                 aria-live="polite"
                 aria-roledescription="carousel"
                 class="ais-Carousel-list LIST ais-RecommendedForYou-list"
-                id="ais-Carousel-1"
+                id="ais-Carousel-0"
                 tabindex="0"
               >
                 <li
@@ -559,7 +559,7 @@ describe('recommendedForYou', () => {
                 </li>
               </ol>
               <button
-                aria-controls="ais-Carousel-1"
+                aria-controls="ais-Carousel-0"
                 aria-label="Next"
                 class="ais-Carousel-navigation NAVIGATION ais-Carousel-navigation--next NAVIGATION_NEXT"
                 title="Next"
@@ -761,7 +761,7 @@ describe('recommendedForYou', () => {
               class="ais-Carousel"
             >
               <button
-                aria-controls="ais-Carousel-2"
+                aria-controls="ais-Carousel-0"
                 aria-label="Previous"
                 class="ais-Carousel-navigation ais-Carousel-navigation--previous"
                 hidden=""
@@ -786,7 +786,7 @@ describe('recommendedForYou', () => {
                 aria-live="polite"
                 aria-roledescription="carousel"
                 class="ais-Carousel-list ais-RecommendedForYou-list"
-                id="ais-Carousel-2"
+                id="ais-Carousel-0"
                 tabindex="0"
               >
                 <li
@@ -809,7 +809,7 @@ describe('recommendedForYou', () => {
                 </li>
               </ol>
               <button
-                aria-controls="ais-Carousel-2"
+                aria-controls="ais-Carousel-0"
                 aria-label="Next"
                 class="ais-Carousel-navigation ais-Carousel-navigation--next"
                 title="Next"
@@ -887,7 +887,7 @@ describe('recommendedForYou', () => {
               class="ais-Carousel ROOT"
             >
               <button
-                aria-controls="ais-Carousel-3"
+                aria-controls="ais-Carousel-0"
                 aria-label="Previous"
                 class="ais-Carousel-navigation NAVIGATION ais-Carousel-navigation--previous NAVIGATION_PREVIOUS"
                 hidden=""
@@ -902,7 +902,7 @@ describe('recommendedForYou', () => {
                 aria-live="polite"
                 aria-roledescription="carousel"
                 class="ais-Carousel-list LIST ais-RecommendedForYou-list"
-                id="ais-Carousel-3"
+                id="ais-Carousel-0"
                 tabindex="0"
               >
                 <li
@@ -925,7 +925,7 @@ describe('recommendedForYou', () => {
                 </li>
               </ol>
               <button
-                aria-controls="ais-Carousel-3"
+                aria-controls="ais-Carousel-0"
                 aria-label="Next"
                 class="ais-Carousel-navigation NAVIGATION ais-Carousel-navigation--next NAVIGATION_NEXT"
                 title="Next"
