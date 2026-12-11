@@ -24,6 +24,7 @@ import {
   useRelatedProducts,
   useFrequentlyBoughtTogether,
   useTrendingItems,
+  useRecommendedForYou,
   useTrendingFacets,
   useLookingSimilar,
   useFilterSuggestions,
@@ -43,6 +44,7 @@ import type {
   UseRelatedProductsProps,
   UseFrequentlyBoughtTogetherProps,
   UseTrendingItemsProps,
+  UseRecommendedForYouProps,
   UseTrendingFacetsProps,
   UseLookingSimilarProps,
   UseFilterSuggestionsProps,
@@ -414,8 +416,34 @@ const testSetups: TestSetupsMap<TestSuites, 'react'> = {
 
     render(<App />);
   },
-  // The hook comes with the React widget.
-  createRecommendedForYouConnectorTests: () => {},
+  createRecommendedForYouConnectorTests: ({
+    instantSearchOptions,
+    widgetParams,
+  }) => {
+    function CustomRecommendedForYou(props: UseRecommendedForYouProps) {
+      const { items } = useRecommendedForYou(props);
+
+      return (
+        <ul>
+          {items.map((item) => (
+            <li key={item.objectID}>{item.objectID}</li>
+          ))}
+        </ul>
+      );
+    }
+
+    function App() {
+      const [visible, setVisible] = useState(true);
+      return (
+        <InstantSearch {...instantSearchOptions}>
+          {visible && <CustomRecommendedForYou {...widgetParams} />}
+          <button onClick={() => setVisible(!visible)}>toggle</button>
+        </InstantSearch>
+      );
+    }
+
+    render(<App />);
+  },
   createTrendingFacetsConnectorTests: ({
     instantSearchOptions,
     widgetParams,
@@ -610,10 +638,7 @@ const testOptions: TestOptionsMap<TestSuites> = {
   createTrendingItemsConnectorTests: { act },
   createTrendingFacetsConnectorTests: { act },
   createLookingSimilarConnectorTests: { act },
-  createRecommendedForYouConnectorTests: {
-    act,
-    skippedTests: { options: true, state: true },
-  },
+  createRecommendedForYouConnectorTests: { act },
   createChatConnectorTests: { act, skippedTests: { options: true } },
   createFilterSuggestionsConnectorTests: { act },
   createCompareConnectorTests: { act },
