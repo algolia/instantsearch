@@ -22,7 +22,6 @@ import type {
   WidgetFactory,
   Renderer,
   BaseHit,
-  RecommendResponse,
   Hit,
   TemplateWithBindEvent,
 } from '../../types';
@@ -59,7 +58,7 @@ function createRenderer<THit extends NonNullable<object> = BaseHit>({
   Partial<TrendingItemsWidgetParams>
 > {
   return function renderer(
-    { items, results, instantSearchInstance, sendEvent },
+    { items, instantSearchInstance, sendEvent },
     isFirstRendering
   ) {
     if (isFirstRendering) {
@@ -113,7 +112,6 @@ function createRenderer<THit extends NonNullable<object> = BaseHit>({
               {...renderState.templateProps}
               templateKey="empty"
               rootTagName="fragment"
-              data={results}
             />
           )
         : undefined
@@ -176,7 +174,7 @@ export type TrendingItemsTemplates<THit extends NonNullable<object> = BaseHit> =
     /**
      * Template to use when there are no results.
      */
-    empty: Template<RecommendResponse<Hit<THit>>>;
+    empty: Template;
 
     /**
      * Template to use for the header of the widget.

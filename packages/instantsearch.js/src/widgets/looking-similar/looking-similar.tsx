@@ -22,7 +22,6 @@ import type {
   WidgetFactory,
   Renderer,
   BaseHit,
-  RecommendResponse,
   Hit,
   TemplateWithBindEvent,
 } from '../../types';
@@ -55,10 +54,7 @@ function createRenderer<THit extends NonNullable<object> = BaseHit>({
   };
   templates: LookingSimilarTemplates<THit>;
 }): Renderer<LookingSimilarRenderState, Partial<LookingSimilarWidgetParams>> {
-  return (
-    { items, results, instantSearchInstance, sendEvent },
-    isFirstRendering
-  ) => {
+  return ({ items, instantSearchInstance, sendEvent }, isFirstRendering) => {
     if (isFirstRendering) {
       renderState.templateProps = prepareTemplateProps({
         defaultTemplates: {} as unknown as Required<
@@ -106,7 +102,6 @@ function createRenderer<THit extends NonNullable<object> = BaseHit>({
               {...renderState.templateProps}
               templateKey="empty"
               rootTagName="fragment"
-              data={results}
             />
           )
         : undefined
@@ -170,7 +165,7 @@ export type LookingSimilarTemplates<
   /**
    * Template to use when there are no results.
    */
-  empty: Template<RecommendResponse<Hit<THit>>>;
+  empty: Template;
 
   /**
    * Template to use for the header of the widget.

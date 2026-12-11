@@ -22,7 +22,6 @@ import type {
   WidgetFactory,
   Renderer,
   BaseHit,
-  RecommendResponse,
   Hit,
   TemplateWithBindEvent,
 } from '../../types';
@@ -59,7 +58,7 @@ const renderer =
     FrequentlyBoughtTogetherRenderState,
     Partial<FrequentlyBoughtTogetherWidgetParams>
   > =>
-  ({ items, results, instantSearchInstance, sendEvent }, isFirstRendering) => {
+  ({ items, instantSearchInstance, sendEvent }, isFirstRendering) => {
     if (isFirstRendering) {
       renderState.templateProps = prepareTemplateProps({
         defaultTemplates: {} as unknown as Required<
@@ -107,7 +106,6 @@ const renderer =
               {...renderState.templateProps}
               templateKey="empty"
               rootTagName="fragment"
-              data={results}
             />
           )
         : undefined
@@ -170,7 +168,7 @@ export type FrequentlyBoughtTogetherTemplates<
   /**
    * Template to use when there are no results.
    */
-  empty: Template<RecommendResponse<Hit<THit>>>;
+  empty: Template;
 
   /**
    * Template to use for the header of the widget.

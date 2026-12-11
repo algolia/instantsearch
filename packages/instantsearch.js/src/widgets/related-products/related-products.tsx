@@ -23,7 +23,6 @@ import type {
   Hit,
   Renderer,
   BaseHit,
-  RecommendResponse,
   TemplateWithBindEvent,
 } from '../../types';
 import type {
@@ -59,7 +58,7 @@ function createRenderer<THit extends NonNullable<object> = BaseHit>({
   Partial<RelatedProductsWidgetParams>
 > {
   return function renderer(
-    { items, results, instantSearchInstance, sendEvent },
+    { items, instantSearchInstance, sendEvent },
     isFirstRendering
   ) {
     if (isFirstRendering) {
@@ -113,7 +112,6 @@ function createRenderer<THit extends NonNullable<object> = BaseHit>({
               {...renderState.templateProps}
               templateKey="empty"
               rootTagName="fragment"
-              data={results}
             />
           )
         : undefined
@@ -177,7 +175,7 @@ export type RelatedProductsTemplates<
   /**
    * Template to use when there are no results.
    */
-  empty: Template<RecommendResponse<Hit<THit>>>;
+  empty: Template;
 
   /**
    * Template to use for the header of the widget.
