@@ -240,6 +240,38 @@ export type TrendingItemsQuery = PickForClient<{
   >;
 }>;
 
+// `queryParameters.userToken` is optional because InstantSearch fills it in
+// from the insights user token, and holds the query back when there is none.
+export type RecommendedForYouQuery = PickForClient<{
+  v3: any;
+  // @ts-ignore
+  v4: Omit<
+    // @ts-ignore
+    RecommendClient.RecommendedForYouQuery,
+    'indexName' | 'model' | 'queryParameters' | 'fallbackParameters'
+  > & {
+    queryParameters?: _OptionalKeys<
+      // @ts-ignore
+      RecommendClient.RecommendedForYouQuery['queryParameters'],
+      'userToken'
+    >;
+  };
+  v5: Omit<
+    _OptionalKeys<
+      // @ts-ignore
+      Omit<AlgoliaSearch.RecommendedForYouQuery, 'model' | 'indexName'>,
+      'threshold'
+    >,
+    'queryParameters'
+  > & {
+    queryParameters?: _OptionalKeys<
+      // @ts-ignore
+      AlgoliaSearch.RecommendedForYouQueryParameters,
+      'userToken'
+    >;
+  };
+}>;
+
 export type RecommendOptions =
   | _RequiredKeys<
       FrequentlyBoughtTogetherQuery & {
@@ -263,6 +295,15 @@ export type RecommendOptions =
   | _RequiredKeys<
       TrendingItemsQuery & { indexName: string; model: 'trending-items' },
       'threshold' | 'indexName' | 'model'
+    >
+  // Entries without a user token are never sent, so the token is required here.
+  | _RequiredKeys<
+      RecommendedForYouQuery & {
+        indexName: string;
+        model: 'recommended-for-you';
+        queryParameters: { userToken: string };
+      },
+      'threshold' | 'indexName' | 'model' | 'queryParameters'
     >;
 
 export type PlainRecommendParameters =
@@ -270,7 +311,8 @@ export type PlainRecommendParameters =
   | LookingSimilarQuery
   | RelatedProductsQuery
   | TrendingFacetsQuery
-  | TrendingItemsQuery;
+  | TrendingItemsQuery
+  | RecommendedForYouQuery;
 
 export type SearchForFacetValuesResponse = PickForClient<{
   // @ts-ignore
