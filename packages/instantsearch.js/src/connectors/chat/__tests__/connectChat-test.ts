@@ -3647,33 +3647,31 @@ data: [DONE]`,
       expect(followUp[0].metadata).toEqual({ turnContext });
     });
 
-    it('removes a hidden shortcut message the agent declines with a 422', async () => {
-      const onError = jest.fn();
-      const fetchMock = jest.fn().mockResolvedValue(
-        new Response(
-          JSON.stringify({ message: 'prompt_shortcut_unavailable' }),
-          {
+    it.each(['prompt_shortcut_unavailable', 'prompt_shortcut_missing_value'])(
+      'removes a hidden shortcut message the agent declines with a 422 (%s)',
+      async (declineCode) => {
+        const onError = jest.fn();
+        const fetchMock = jest.fn().mockResolvedValue(
+          new Response(JSON.stringify({ message: declineCode }), {
             status: 422,
-          }
-        )
-      );
-      const { widget, getRenderState } = getInitializedWidget({
-        agentId: undefined,
-        transport: { fetch: fetchMock },
-        persistence: false,
-        onError,
-      });
+          })
+        );
+        const { widget, getRenderState } = getInitializedWidget({
+          agentId: undefined,
+          transport: { fetch: fetchMock },
+          persistence: false,
+          onError,
+        });
 
-      openChat(getRenderState(), { shortcut: { id: 'size_guide' } });
-      await wait(0);
+        openChat(getRenderState(), { shortcut: { id: 'size_guide' } });
+        await wait(0);
 
-      expect(widget.chatInstance.messages).toEqual([]);
-      expect(widget.chatInstance.status).toBe('error');
-      expect(widget.chatInstance.error?.message).toBe(
-        'prompt_shortcut_unavailable'
-      );
-      expect(onError).toHaveBeenCalledTimes(1);
-    });
+        expect(widget.chatInstance.messages).toEqual([]);
+        expect(widget.chatInstance.status).toBe('error');
+        expect(widget.chatInstance.error?.message).toBe(declineCode);
+        expect(onError).toHaveBeenCalledTimes(1);
+      }
+    );
 
     it('does not restore a declined shortcut message after a reload', async () => {
       sessionStorage.clear();
@@ -3747,6 +3745,30 @@ data: [DONE]`,
       const fetchMock = jest.fn().mockResolvedValue(
         new Response(JSON.stringify({ message: 'Server error' }), {
           status: 500,
+        })
+      );
+      const { widget, getRenderState } = getInitializedWidget({
+        agentId: undefined,
+        transport: { fetch: fetchMock },
+        persistence: false,
+      });
+
+      openChat(getRenderState(), { shortcut: { id: 'size_guide' } });
+      await wait(0);
+
+      expect(widget.chatInstance.status).toBe('error');
+      expect(widget.chatInstance.messages).toEqual([
+        expect.objectContaining({
+          role: 'user',
+          parts: [{ type: 'text', text: '__SHORTCUT_size_guide__' }],
+        }),
+      ]);
+    });
+
+    it('keeps a hidden shortcut message when the agent returns an unrelated 422', async () => {
+      const fetchMock = jest.fn().mockResolvedValue(
+        new Response(JSON.stringify({ message: 'invalid_request' }), {
+          status: 422,
         })
       );
       const { widget, getRenderState } = getInitializedWidget({
