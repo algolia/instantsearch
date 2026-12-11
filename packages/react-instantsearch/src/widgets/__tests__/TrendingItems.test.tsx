@@ -134,6 +134,44 @@ describe('TrendingItems', () => {
     });
   });
 
+  test('keeps a custom layout mounted across renders', async () => {
+    const client = createRecommendSearchClient({
+      minimal: true,
+    });
+    const itemComponent = ({ item }: { item: { objectID: string } }) => (
+      <p>{item.objectID}</p>
+    );
+    const { container, rerender } = render(
+      <InstantSearchTestWrapper searchClient={client}>
+        <TrendingItems
+          itemComponent={itemComponent}
+          layoutComponent={Carousel}
+          translations={{ title: 'First' }}
+        />
+      </InstantSearchTestWrapper>
+    );
+
+    await waitFor(() => {
+      expect(container.querySelector('.ais-Carousel')).not.toBeNull();
+    });
+    const carousel = container.querySelector('.ais-Carousel');
+
+    rerender(
+      <InstantSearchTestWrapper searchClient={client}>
+        <TrendingItems
+          itemComponent={itemComponent}
+          layoutComponent={Carousel}
+          translations={{ title: 'Second' }}
+        />
+      </InstantSearchTestWrapper>
+    );
+
+    expect(
+      container.querySelector('.ais-TrendingItems-title')
+    ).toHaveTextContent('Second');
+    expect(container.querySelector('.ais-Carousel')).toBe(carousel);
+  });
+
   test('renders Carousel as a layout component', async () => {
     const client = createRecommendSearchClient({
       minimal: true,

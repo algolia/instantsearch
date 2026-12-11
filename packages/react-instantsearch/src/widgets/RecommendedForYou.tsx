@@ -63,16 +63,22 @@ export function RecommendedForYou<TItem extends BaseHit = BaseHit>({
     { $$widgetType: 'ais.recommendedForYou' }
   );
 
-  const layout: typeof layoutComponent = layoutComponent
-    ? (layoutProps) =>
-        layoutComponent({
-          ...layoutProps,
-          classNames: {
-            list: layoutProps.classNames.list,
-            item: layoutProps.classNames.item,
-          },
-        })
-    : undefined;
+  // Memoized: a new function each render would be a new component type, and
+  // React would remount the layout, losing a carousel's scroll position.
+  const layout: typeof layoutComponent = useMemo(
+    () =>
+      layoutComponent
+        ? (layoutProps) =>
+            layoutComponent({
+              ...layoutProps,
+              classNames: {
+                list: layoutProps.classNames.list,
+                item: layoutProps.classNames.item,
+              },
+            })
+        : undefined,
+    [layoutComponent]
+  );
 
   const _itemComponent: typeof itemComponent = useMemo(
     () =>
