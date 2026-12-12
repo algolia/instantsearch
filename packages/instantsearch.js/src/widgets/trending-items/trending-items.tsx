@@ -22,7 +22,6 @@ import type {
   WidgetFactory,
   Renderer,
   BaseHit,
-  RecommendResponse,
   Hit,
   TemplateWithBindEvent,
 } from '../../types';
@@ -45,6 +44,12 @@ type CreateRendererProps<THit extends NonNullable<object> = BaseHit> = {
   cssClasses: TrendingItemsCSSClasses;
   renderState: {
     templateProps?: PreparedTemplateProps<TrendingItemsTemplates<THit>>;
+    components?: {
+      headerComponent: TrendingItemsUiProps<Hit>['headerComponent'];
+      itemComponent: TrendingItemsUiProps<Hit>['itemComponent'];
+      emptyComponent: TrendingItemsUiProps<Hit>['emptyComponent'];
+      layoutComponent: TrendingItemsUiProps<Hit<THit>>['layout'];
+    };
   };
   templates: TrendingItemsTemplates<THit>;
 };
@@ -59,7 +64,7 @@ function createRenderer<THit extends NonNullable<object> = BaseHit>({
   Partial<TrendingItemsWidgetParams>
 > {
   return function renderer(
-    { items, results, instantSearchInstance, sendEvent },
+    { items, instantSearchInstance, sendEvent },
     isFirstRendering
   ) {
     if (isFirstRendering) {
@@ -74,84 +79,99 @@ function createRenderer<THit extends NonNullable<object> = BaseHit>({
       return;
     }
 
-    const headerComponent = (
-      templates.header
-        ? (data) => (
-            <TemplateComponent
-              {...renderState.templateProps}
-              templateKey="header"
-              rootTagName="fragment"
-              data={{
-                cssClasses: data.classNames,
-                items: data.items,
-              }}
-            />
-          )
-        : undefined
-    ) as TrendingItemsUiProps<Hit>['headerComponent'];
-
-    const itemComponent: TrendingItemsUiProps<Hit>['itemComponent'] =
-      templates.item
-        ? ({ item, sendEvent: _sendEvent, ...rootProps }) => {
-            return (
+    // Created once and reused: new components on each render would remount
+    // the layout, and a carousel would lose its scroll position.
+    if (!renderState.components) {
+      const headerComponent = (
+        templates.header
+          ? (data) => (
               <TemplateComponent
                 {...renderState.templateProps}
-                templateKey="item"
+                templateKey="header"
                 rootTagName="fragment"
-                data={item}
-                sendEvent={_sendEvent}
-                rootProps={{ ...rootProps }}
+                data={{
+                  cssClasses: data.classNames,
+                  items: data.items,
+                }}
               />
-            );
-          }
-        : undefined;
+            )
+          : undefined
+      ) as TrendingItemsUiProps<Hit>['headerComponent'];
 
-    const emptyComponent = (
-      templates.empty
-        ? () => (
+      const itemComponent: TrendingItemsUiProps<Hit>['itemComponent'] =
+        templates.item
+          ? ({ item, sendEvent: _sendEvent, ...rootProps }) => {
+              return (
+                <TemplateComponent
+                  {...renderState.templateProps}
+                  templateKey="item"
+                  rootTagName="fragment"
+                  data={item}
+                  sendEvent={_sendEvent}
+                  rootProps={{ ...rootProps }}
+                />
+              );
+            }
+          : undefined;
+
+      const emptyComponent = (
+        templates.empty
+          ? () => (
+              <TemplateComponent
+                {...renderState.templateProps}
+                templateKey="empty"
+                rootTagName="fragment"
+              />
+            )
+          : undefined
+      ) as TrendingItemsUiProps<Hit>['emptyComponent'];
+
+      // The layout renders this as a component, so it needs the same identity
+      // on every render to keep the items mounted.
+      const layoutItemComponent = templates.item
+        ? ({ item }: { item: Hit<THit> }) => (
             <TemplateComponent
               {...renderState.templateProps}
-              templateKey="empty"
+              templateKey="item"
               rootTagName="fragment"
-              data={results}
-            />
-          )
-        : undefined
-    ) as TrendingItemsUiProps<Hit>['emptyComponent'];
-
-    const layoutComponent = (
-      templates.layout
-        ? (data) => (
-            <TemplateComponent
-              {...renderState.templateProps}
-              templateKey="layout"
-              rootTagName="fragment"
-              data={{
-                sendEvent,
-                items: data.items,
-                templates: {
-                  item: templates.item
-                    ? ({ item }: { item: Hit<THit> }) => (
-                        <TemplateComponent
-                          {...renderState.templateProps}
-                          templateKey="item"
-                          rootTagName="fragment"
-                          data={item}
-                          sendEvent={sendEvent}
-                        />
-                      )
-                    : undefined,
-                },
-                cssClasses: {
-                  list: data.classNames.list,
-                  item: data.classNames.item,
-                },
-              }}
+              data={item}
               sendEvent={sendEvent}
             />
           )
-        : undefined
-    ) as TrendingItemsUiProps<Hit<THit>>['layout'];
+        : undefined;
+
+      const layoutComponent = (
+        templates.layout
+          ? (data) => (
+              <TemplateComponent
+                {...renderState.templateProps}
+                templateKey="layout"
+                rootTagName="fragment"
+                data={{
+                  sendEvent,
+                  items: data.items,
+                  templates: { item: layoutItemComponent },
+                  cssClasses: {
+                    list: data.classNames.list,
+                    item: data.classNames.item,
+                  },
+                }}
+                sendEvent={sendEvent}
+              />
+            )
+          : undefined
+      ) as TrendingItemsUiProps<Hit<THit>>['layout'];
+
+      renderState.components = {
+        headerComponent,
+        itemComponent,
+        emptyComponent,
+        layoutComponent,
+      };
+    }
+
+    const { headerComponent, itemComponent, emptyComponent, layoutComponent } =
+      renderState.components;
 
     render(
       <TrendingItems
@@ -176,7 +196,7 @@ export type TrendingItemsTemplates<THit extends NonNullable<object> = BaseHit> =
     /**
      * Template to use when there are no results.
      */
-    empty: Template<RecommendResponse<Hit<THit>>>;
+    empty: Template;
 
     /**
      * Template to use for the header of the widget.

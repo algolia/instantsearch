@@ -26,24 +26,25 @@ export function createLookingSimilarComponent({
   createElement,
   Fragment,
 }: Renderer) {
+  // Created once, so that renders reuse the same components instead of
+  // remounting them.
+  const DefaultEmpty = createDefaultEmptyComponent({ createElement, Fragment });
+  const DefaultHeader = createDefaultHeaderComponent({
+    createElement,
+    Fragment,
+  });
+  const DefaultItem = createDefaultItemComponent({ createElement, Fragment });
+  const DefaultLayout = createListComponent({ createElement, Fragment });
+
   return function LookingSimilar<TObject>(
     userProps: LookingSimilarProps<TObject>
   ) {
     const {
       classNames = {},
-      emptyComponent: EmptyComponent = createDefaultEmptyComponent({
-        createElement,
-        Fragment,
-      }),
-      headerComponent: HeaderComponent = createDefaultHeaderComponent({
-        createElement,
-        Fragment,
-      }),
-      itemComponent: ItemComponent = createDefaultItemComponent({
-        createElement,
-        Fragment,
-      }),
-      layout: Layout = createListComponent({ createElement, Fragment }),
+      emptyComponent: EmptyComponent = DefaultEmpty,
+      headerComponent: HeaderComponent = DefaultHeader,
+      itemComponent: ItemComponent = DefaultItem,
+      layout: Layout = DefaultLayout,
       items,
       status,
       translations: userTranslations,
@@ -53,12 +54,11 @@ export function createLookingSimilarComponent({
 
     const translations: Required<RecommendTranslations> = {
       title: 'Looking similar',
-      sliderLabel: 'Looking similar',
       ...userTranslations,
     };
 
     const cssClasses: RecommendClassNames = {
-      root: cx('ais-LookingSimilar', classNames.root),
+      root: cx('ais-LookingSimilar', classNames.root, props.className),
       emptyRoot: cx(
         'ais-LookingSimilar',
         classNames.root,

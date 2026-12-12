@@ -26,24 +26,25 @@ export function createRelatedProductsComponent({
   createElement,
   Fragment,
 }: Renderer) {
+  // Created once, so that renders reuse the same components instead of
+  // remounting them.
+  const DefaultEmpty = createDefaultEmptyComponent({ createElement, Fragment });
+  const DefaultHeader = createDefaultHeaderComponent({
+    createElement,
+    Fragment,
+  });
+  const DefaultItem = createDefaultItemComponent({ createElement, Fragment });
+  const DefaultLayout = createListComponent({ createElement, Fragment });
+
   return function RelatedProducts<TObject>(
     userProps: RelatedProductsProps<TObject>
   ) {
     const {
       classNames = {},
-      emptyComponent: EmptyComponent = createDefaultEmptyComponent({
-        createElement,
-        Fragment,
-      }),
-      headerComponent: HeaderComponent = createDefaultHeaderComponent({
-        createElement,
-        Fragment,
-      }),
-      itemComponent: ItemComponent = createDefaultItemComponent({
-        createElement,
-        Fragment,
-      }),
-      layout: Layout = createListComponent({ createElement, Fragment }),
+      emptyComponent: EmptyComponent = DefaultEmpty,
+      headerComponent: HeaderComponent = DefaultHeader,
+      itemComponent: ItemComponent = DefaultItem,
+      layout: Layout = DefaultLayout,
       items,
       status,
       translations: userTranslations,
@@ -53,12 +54,11 @@ export function createRelatedProductsComponent({
 
     const translations: Required<RecommendTranslations> = {
       title: 'Related products',
-      sliderLabel: 'Related products',
       ...userTranslations,
     };
 
     const cssClasses: RecommendClassNames = {
-      root: cx('ais-RelatedProducts', classNames.root),
+      root: cx('ais-RelatedProducts', classNames.root, props.className),
       emptyRoot: cx(
         'ais-RelatedProducts',
         classNames.root,

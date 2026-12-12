@@ -26,24 +26,25 @@ export function createFrequentlyBoughtTogetherComponent({
   createElement,
   Fragment,
 }: Renderer) {
+  // Created once, so that renders reuse the same components instead of
+  // remounting them.
+  const DefaultEmpty = createDefaultEmptyComponent({ createElement, Fragment });
+  const DefaultHeader = createDefaultHeaderComponent({
+    createElement,
+    Fragment,
+  });
+  const DefaultItem = createDefaultItemComponent({ createElement, Fragment });
+  const DefaultLayout = createListComponent({ createElement, Fragment });
+
   return function FrequentlyBoughtTogether<TObject>(
     userProps: FrequentlyBoughtTogetherProps<TObject>
   ) {
     const {
       classNames = {},
-      emptyComponent: EmptyComponent = createDefaultEmptyComponent({
-        createElement,
-        Fragment,
-      }),
-      headerComponent: HeaderComponent = createDefaultHeaderComponent({
-        createElement,
-        Fragment,
-      }),
-      itemComponent: ItemComponent = createDefaultItemComponent({
-        createElement,
-        Fragment,
-      }),
-      layout: Layout = createListComponent({ createElement, Fragment }),
+      emptyComponent: EmptyComponent = DefaultEmpty,
+      headerComponent: HeaderComponent = DefaultHeader,
+      itemComponent: ItemComponent = DefaultItem,
+      layout: Layout = DefaultLayout,
       items,
       status,
       translations: userTranslations,
@@ -53,12 +54,15 @@ export function createFrequentlyBoughtTogetherComponent({
 
     const translations: Required<RecommendTranslations> = {
       title: 'Frequently bought together',
-      sliderLabel: 'Frequently bought together products',
       ...userTranslations,
     };
 
     const cssClasses: RecommendClassNames = {
-      root: cx('ais-FrequentlyBoughtTogether', classNames.root),
+      root: cx(
+        'ais-FrequentlyBoughtTogether',
+        classNames.root,
+        props.className
+      ),
       emptyRoot: cx(
         'ais-FrequentlyBoughtTogether',
         classNames.root,
