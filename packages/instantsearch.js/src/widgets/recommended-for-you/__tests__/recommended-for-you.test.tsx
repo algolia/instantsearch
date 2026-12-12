@@ -359,7 +359,7 @@ describe('recommendedForYou', () => {
       `);
     });
 
-    test('keeps the layout mounted across renders', async () => {
+    test('keeps the layout and its items mounted across renders', async () => {
       const container = document.createElement('div');
       const searchClient = createRecommendSearchClient();
       const search = instantsearch({ indexName: 'indexName', searchClient });
@@ -368,7 +368,10 @@ describe('recommendedForYou', () => {
         recommendedForYou({
           container,
           queryParameters: { userToken: 'user-1' },
-          templates: { layout: carousel() },
+          templates: {
+            item: (hit, { html }) => html`<p>${hit.objectID}</p>`,
+            layout: carousel(),
+          },
         }),
       ]);
       search.start();
@@ -376,13 +379,16 @@ describe('recommendedForYou', () => {
       await wait(0);
 
       const list = container.querySelector('.ais-Carousel-list');
+      const item = container.querySelector('.ais-Carousel-item p');
       expect(list).not.toBeNull();
+      expect(item).not.toBeNull();
 
       // A search renders every widget again.
       search.mainHelper!.setQuery('query').search();
       await wait(0);
 
       expect(container.querySelector('.ais-Carousel-list')).toBe(list);
+      expect(container.querySelector('.ais-Carousel-item p')).toBe(item);
     });
 
     test('renders with a carousel layout without options using `html`', async () => {

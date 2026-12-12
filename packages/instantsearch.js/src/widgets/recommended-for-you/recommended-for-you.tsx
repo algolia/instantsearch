@@ -126,6 +126,20 @@ function createRenderer<THit extends NonNullable<object> = BaseHit>({
           : undefined
       ) as RecommendedForYouUiProps<Hit>['emptyComponent'];
 
+      // The layout renders this as a component, so it needs the same identity
+      // on every render to keep the items mounted.
+      const layoutItemComponent = templates.item
+        ? ({ item }: { item: Hit<THit> }) => (
+            <TemplateComponent
+              {...renderState.templateProps}
+              templateKey="item"
+              rootTagName="fragment"
+              data={item}
+              sendEvent={sendEvent}
+            />
+          )
+        : undefined;
+
       const layoutComponent = (
         templates.layout
           ? (data) => (
@@ -136,19 +150,7 @@ function createRenderer<THit extends NonNullable<object> = BaseHit>({
                 data={{
                   sendEvent,
                   items: data.items,
-                  templates: {
-                    item: templates.item
-                      ? ({ item }: { item: Hit<THit> }) => (
-                          <TemplateComponent
-                            {...renderState.templateProps}
-                            templateKey="item"
-                            rootTagName="fragment"
-                            data={item}
-                            sendEvent={sendEvent}
-                          />
-                        )
-                      : undefined,
-                  },
+                  templates: { item: layoutItemComponent },
                   cssClasses: {
                     list: data.classNames.list,
                     item: data.classNames.item,
