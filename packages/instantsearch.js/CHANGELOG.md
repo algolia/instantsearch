@@ -3,14 +3,35 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
-# [5.0.0-beta.2](https://github.com/algolia/instantsearch/compare/instantsearch.js@4.125.0...instantsearch.js@5.0.0-beta.2) (2026-12-14)
+# [5.0.0](https://github.com/algolia/instantsearch/compare/instantsearch.js@4.125.0...instantsearch.js@5.0.0) (2026-12-14)
 
 
 ### Bug Fixes
 
-* **chat:** export the tool type constants from the public entry [FX-4166] ([#7429](https://github.com/algolia/instantsearch/issues/7429)) ([5c653e1](https://github.com/algolia/instantsearch/commit/5c653e141b0336de26d06e849ef51b6e609004e8))
+* **chat:** export the tool type constants from the public entry ([#7429](https://github.com/algolia/instantsearch/issues/7429)) ([5c653e1](https://github.com/algolia/instantsearch/commit/5c653e141b0336de26d06e849ef51b6e609004e8))
 * **chat:** queue entry-point messages while a reply runs ([#7482](https://github.com/algolia/instantsearch/issues/7482)) ([72dedce](https://github.com/algolia/instantsearch/commit/72dedce66369b30ce84da43ca97829f0b499caa6))
 * **insights:** report the flavor version in usage events ([#7358](https://github.com/algolia/instantsearch/issues/7358)) ([d7b72f6](https://github.com/algolia/instantsearch/commit/d7b72f68cb55188a4b2c5c762a26664c528d7dc5))
+* **range-slider, geo-search:** fix markup inconsistencies ([#7452](https://github.com/algolia/instantsearch/issues/7452)) ([25d954f](https://github.com/algolia/instantsearch/commit/25d954fee2b009dbaf06be6e063da865a63f1a5d)), closes [#7452](https://github.com/algolia/instantsearch/issues/7452)
+* **instantsearch:** remove the legacy insightsClient ([#7394](https://github.com/algolia/instantsearch/issues/7394)) ([28020ee](https://github.com/algolia/instantsearch/commit/28020eedda49addb4154a380a3a548712a6ae24b)), closes [#7394](https://github.com/algolia/instantsearch/issues/7394) [#6403](https://github.com/algolia/instantsearch/issues/6403) [#6462](https://github.com/algolia/instantsearch/issues/6462)
+* **instantsearch:** make search.helper the helper that sends the requests ([#7392](https://github.com/algolia/instantsearch/issues/7392)) ([8328ec9](https://github.com/algolia/instantsearch/commit/8328ec9884e56878e91475ca9769e33253b35966)), closes [#7392](https://github.com/algolia/instantsearch/issues/7392) [#6516](https://github.com/algolia/instantsearch/issues/6516)
+* **routing:** replace qs with a built-in query string codec ([#7401](https://github.com/algolia/instantsearch/issues/7401)) ([1a7a74a](https://github.com/algolia/instantsearch/commit/1a7a74a55b07d8db526d08125ca0df31970b3b66)), closes [#7401](https://github.com/algolia/instantsearch/issues/7401)
+* **algoliasearch-helper:** only call client.search for facet values ([#7385](https://github.com/algolia/instantsearch/issues/7385)) ([6d4fee6](https://github.com/algolia/instantsearch/commit/6d4fee61a093551cb02f83f62e89d71b493437bd)), closes [#7385](https://github.com/algolia/instantsearch/issues/7385) [#6465](https://github.com/algolia/instantsearch/issues/6465)
+* **errors:** emit errors directly ([ff99281](https://github.com/algolia/instantsearch/commit/ff9928195774eb6e09031b0f3c31014135b1d2a9)), closes [#6472](https://github.com/algolia/instantsearch/issues/6472)
+* **algoliasearch-helper:** always persist the hierarchical root count ([950fb11](https://github.com/algolia/instantsearch/commit/950fb119d637662c6568d2223f587848905c5555)), closes [#6478](https://github.com/algolia/instantsearch/issues/6478)
+* **instantsearch:** remove future.preserveSharedStateOnUnmount ([054faa0](https://github.com/algolia/instantsearch/commit/054faa03fbeeeaecd40a64eda15903aca0dcd239)), closes [#6488](https://github.com/algolia/instantsearch/issues/6488)
+* **insights:** remove the insights helper and the hits click listener ([900094b](https://github.com/algolia/instantsearch/commit/900094bebb021b11bbbace522a4fb950e7bd438b))
+* **insights:** remove bindEvent ([964f79a](https://github.com/algolia/instantsearch/commit/964f79a890b2980766fb783ebcfedc7895e36422))
+* **instantsearch:** remove templatesConfig and numberLocale ([10814ea](https://github.com/algolia/instantsearch/commit/10814eac23b6b1104ffc440fe30b23b6cfe00c77))
+* **templates:** remove Hogan.js ([c1096dd](https://github.com/algolia/instantsearch/commit/c1096dd7ce5fc94185aa4f88dabe87d72c42e683))
+* **connectors:** update the connector render states for v5 ([#7383](https://github.com/algolia/instantsearch/issues/7383)) ([b9f0610](https://github.com/algolia/instantsearch/commit/b9f06103036cc5e5de03b04542a6d0996b851208)), closes [#7383](https://github.com/algolia/instantsearch/issues/7383)
+* **widgets:** remove deprecated autocomplete aliases and chat shims ([1560e90](https://github.com/algolia/instantsearch/commit/1560e90a5595492a3d1047beee9ba19704694981))
+* **connectors:** remove deprecated render state fields ([6ebed60](https://github.com/algolia/instantsearch/commit/6ebed60f0d95fa07240c53a563597dfb7df757c4))
+* **instantsearch:** remove deprecated instance and index APIs ([2729a03](https://github.com/algolia/instantsearch/commit/2729a0344840ac1681a4a65741027552036dd193))
+* **widgets:** remove filter suggestions ([4f485cb](https://github.com/algolia/instantsearch/commit/4f485cb3081ecef2f9724ee88156702e72112721))
+* **widgets:** remove experimental widgets ([7fd5b34](https://github.com/algolia/instantsearch/commit/7fd5b34cd8e6a632eee636deae614f8f4bb11e12))
+* **widgets:** remove answers widget ([471a94a](https://github.com/algolia/instantsearch/commit/471a94a70eaba101fbf163a4827aec7bb33284e4))
+* **widgets:** remove analytics widget ([3bf2c27](https://github.com/algolia/instantsearch/commit/3bf2c27223e3f832139d751eea928d49086decf1))
+* **widgets:** remove places widget ([075e2ca](https://github.com/algolia/instantsearch/commit/075e2cab4d0a8b884bd5d8b86d7de2acfef3f6ff))
 
 
 ### chore
@@ -21,38 +42,15 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 ### Code Refactoring
 
 * **core:** move highlight/snippet helpers and suit to core ([#7342](https://github.com/algolia/instantsearch/issues/7342)) ([d55b1e0](https://github.com/algolia/instantsearch/commit/d55b1e066c6fd64a924032a1722516bc1e0d11bc))
-
-
-* fix(range-slider, geo-search)!: fix markup inconsistencies (#7452) ([25d954f](https://github.com/algolia/instantsearch/commit/25d954fee2b009dbaf06be6e063da865a63f1a5d)), closes [#7452](https://github.com/algolia/instantsearch/issues/7452)
-* refactor(stats)!: render the shared Stats markup in every flavor (#7451) ([08cb7d6](https://github.com/algolia/instantsearch/commit/08cb7d6fb02bc3a8784b873f04a322aa37b35037)), closes [#7451](https://github.com/algolia/instantsearch/issues/7451)
-* refactor(hits,infinite-hits)!: remove the deprecated __hitIndex (#7419) ([bddbbeb](https://github.com/algolia/instantsearch/commit/bddbbeb42f95c2f8aa07dd35a26f4310ada112cb)), closes [#7419](https://github.com/algolia/instantsearch/issues/7419) [#5495](https://github.com/algolia/instantsearch/issues/5495)
-* refactor(hits)!: share the default hit component across flavors (#7411) ([3a254ba](https://github.com/algolia/instantsearch/commit/3a254ba6518710bb1e4bcd7d265e6f75cee0ac91)), closes [#7411](https://github.com/algolia/instantsearch/issues/7411)
-* refactor(core)!: replace IE11 polyfills with native methods (#7399) ([55e383d](https://github.com/algolia/instantsearch/commit/55e383df70a2b4d408de0b03f242674055ed8e92)), closes [#7399](https://github.com/algolia/instantsearch/issues/7399)
-* feat!: drop support for algoliasearch v3 (#7407) ([2492b8b](https://github.com/algolia/instantsearch/commit/2492b8b1240c25f2e6fa57370549fce6dee809c6)), closes [#7407](https://github.com/algolia/instantsearch/issues/7407) [#7406](https://github.com/algolia/instantsearch/issues/7406)
-* fix(instantsearch)!: remove the legacy insightsClient [FX-4099] (#7394) ([28020ee](https://github.com/algolia/instantsearch/commit/28020eedda49addb4154a380a3a548712a6ae24b)), closes [#7394](https://github.com/algolia/instantsearch/issues/7394) [#6403](https://github.com/algolia/instantsearch/issues/6403) [#6462](https://github.com/algolia/instantsearch/issues/6462)
-* fix(instantsearch)!: make search.helper the helper that sends the requests [FX-4097] (#7392) ([8328ec9](https://github.com/algolia/instantsearch/commit/8328ec9884e56878e91475ca9769e33253b35966)), closes [#7392](https://github.com/algolia/instantsearch/issues/7392) [#6516](https://github.com/algolia/instantsearch/issues/6516)
-* fix(routing)!: replace qs with a built-in query string codec (#7401) ([1a7a74a](https://github.com/algolia/instantsearch/commit/1a7a74a55b07d8db526d08125ca0df31970b3b66)), closes [#7401](https://github.com/algolia/instantsearch/issues/7401)
-* fix(algoliasearch-helper)!: only call client.search for facet values [FX-4100] (#7385) ([6d4fee6](https://github.com/algolia/instantsearch/commit/6d4fee61a093551cb02f83f62e89d71b493437bd)), closes [#7385](https://github.com/algolia/instantsearch/issues/7385) [#6465](https://github.com/algolia/instantsearch/issues/6465)
-* fix(errors)!: emit errors directly ([ff99281](https://github.com/algolia/instantsearch/commit/ff9928195774eb6e09031b0f3c31014135b1d2a9)), closes [#6472](https://github.com/algolia/instantsearch/issues/6472)
-* fix(algoliasearch-helper)!: always persist the hierarchical root count ([950fb11](https://github.com/algolia/instantsearch/commit/950fb119d637662c6568d2223f587848905c5555)), closes [#6478](https://github.com/algolia/instantsearch/issues/6478)
-* fix(instantsearch)!: remove future.preserveSharedStateOnUnmount ([054faa0](https://github.com/algolia/instantsearch/commit/054faa03fbeeeaecd40a64eda15903aca0dcd239)), closes [#6488](https://github.com/algolia/instantsearch/issues/6488)
-* fix(insights)!: remove the insights helper and the hits click listener ([900094b](https://github.com/algolia/instantsearch/commit/900094bebb021b11bbbace522a4fb950e7bd438b))
-* fix(insights)!: remove bindEvent ([964f79a](https://github.com/algolia/instantsearch/commit/964f79a890b2980766fb783ebcfedc7895e36422))
-* fix(instantsearch)!: remove templatesConfig and numberLocale ([10814ea](https://github.com/algolia/instantsearch/commit/10814eac23b6b1104ffc440fe30b23b6cfe00c77))
-* fix(templates)!: remove Hogan.js ([c1096dd](https://github.com/algolia/instantsearch/commit/c1096dd7ce5fc94185aa4f88dabe87d72c42e683))
-* fix(connectors)!: update the connector render states for v5 [FX-4096] (#7383) ([b9f0610](https://github.com/algolia/instantsearch/commit/b9f06103036cc5e5de03b04542a6d0996b851208)), closes [#7383](https://github.com/algolia/instantsearch/issues/7383)
-* fix(widgets)!: remove deprecated autocomplete aliases and chat shims ([1560e90](https://github.com/algolia/instantsearch/commit/1560e90a5595492a3d1047beee9ba19704694981))
-* fix(connectors)!: remove deprecated render state fields ([6ebed60](https://github.com/algolia/instantsearch/commit/6ebed60f0d95fa07240c53a563597dfb7df757c4))
-* fix(instantsearch)!: remove deprecated instance and index APIs ([2729a03](https://github.com/algolia/instantsearch/commit/2729a0344840ac1681a4a65741027552036dd193))
-* fix(widgets)!: remove filter suggestions ([4f485cb](https://github.com/algolia/instantsearch/commit/4f485cb3081ecef2f9724ee88156702e72112721))
-* fix(widgets)!: remove experimental widgets ([7fd5b34](https://github.com/algolia/instantsearch/commit/7fd5b34cd8e6a632eee636deae614f8f4bb11e12))
-* fix(widgets)!: remove answers widget ([471a94a](https://github.com/algolia/instantsearch/commit/471a94a70eaba101fbf163a4827aec7bb33284e4))
-* fix(widgets)!: remove analytics widget ([3bf2c27](https://github.com/algolia/instantsearch/commit/3bf2c27223e3f832139d751eea928d49086decf1))
-* fix(widgets)!: remove places widget ([075e2ca](https://github.com/algolia/instantsearch/commit/075e2cab4d0a8b884bd5d8b86d7de2acfef3f6ff))
+* **stats:** render the shared Stats markup in every flavor ([#7451](https://github.com/algolia/instantsearch/issues/7451)) ([08cb7d6](https://github.com/algolia/instantsearch/commit/08cb7d6fb02bc3a8784b873f04a322aa37b35037)), closes [#7451](https://github.com/algolia/instantsearch/issues/7451)
+* **hits,infinite-hits:** remove the deprecated __hitIndex ([#7419](https://github.com/algolia/instantsearch/issues/7419)) ([bddbbeb](https://github.com/algolia/instantsearch/commit/bddbbeb42f95c2f8aa07dd35a26f4310ada112cb)), closes [#7419](https://github.com/algolia/instantsearch/issues/7419) [#5495](https://github.com/algolia/instantsearch/issues/5495)
+* **hits:** share the default hit component across flavors ([#7411](https://github.com/algolia/instantsearch/issues/7411)) ([3a254ba](https://github.com/algolia/instantsearch/commit/3a254ba6518710bb1e4bcd7d265e6f75cee0ac91)), closes [#7411](https://github.com/algolia/instantsearch/issues/7411)
+* **core:** replace IE11 polyfills with native methods ([#7399](https://github.com/algolia/instantsearch/issues/7399)) ([55e383d](https://github.com/algolia/instantsearch/commit/55e383df70a2b4d408de0b03f242674055ed8e92)), closes [#7399](https://github.com/algolia/instantsearch/issues/7399)
 
 
 ### Features
 
+* drop support for algoliasearch v3 ([#7407](https://github.com/algolia/instantsearch/issues/7407)) ([2492b8b](https://github.com/algolia/instantsearch/commit/2492b8b1240c25f2e6fa57370549fce6dee809c6)), closes [#7407](https://github.com/algolia/instantsearch/issues/7407) [#7406](https://github.com/algolia/instantsearch/issues/7406)
 * drop ie11 support ([#7113](https://github.com/algolia/instantsearch/issues/7113)) ([a616450](https://github.com/algolia/instantsearch/commit/a616450eccd621665b17c844c1972570e07e0d8d))
 * **ui-components:** shared factories for the classic refinement widgets ([#7413](https://github.com/algolia/instantsearch/issues/7413)) ([da4efad](https://github.com/algolia/instantsearch/commit/da4efad02c2fd3618eb9d07e96a89d49df28235e))
 
@@ -68,247 +66,98 @@ old class names must be updated. The algolia theme no longer ships the
 unused `.ais-RangeSlider-handle`, `-tooltip`, `-marker` and `-value`
 rules.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
-* fix(geo-search)!: give the buttons type="button" and drop the extra wrapper
+* the `geoSearch` redo and reset buttons now have `type="button"`, and `.ais-GeoSearch-control` and `.ais-GeoSearch-reset` are direct children of `.ais-GeoSearch-tree`. Update CSS selectors that relied on the unclassed wrapper, such as `.ais-GeoSearch-tree > div`.
 
-The redo and reset buttons had no `type`, so they submitted any form
-wrapping the widget. They now render `type="button"`.
+* the default markup of `refinementList`, `menu`, `hierarchicalMenu`, `numericMenu`, `ratingMenu`, `rangeInput`, `pagination` and `searchBox` changes to match React and Vue. For example, refinement and menu items no longer wrap their content in a `div`, and the Show more buttons use `type="button"`. Update custom CSS and test selectors.
 
-The controls were wrapped in an unclassed `<div>` inside
-`.ais-GeoSearch-tree`, which already groups them; the wrapper is gone.
-`.ais-GeoSearch-tree` stays (it is the Preact render target) and is now
-documented in the spec, along with the `<span>` the templates render
-into and the button types.
-* `.ais-GeoSearch-control` and `.ais-GeoSearch-reset` are
-now direct children of `.ais-GeoSearch-tree`. Custom CSS or selectors
-that relied on the unclassed wrapper (for example
-`.ais-GeoSearch-tree > div`) must be updated.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 * (instantsearch.js) the default `stats` text formats
 `processingTimeMS` with `toLocaleString()`, like React and Vue, so a time
 of 1,000ms or more renders as e.g. "1,234ms" instead of "1234ms".
-* (react-instantsearch) `StatsClassNames` is now the
-shared type from instantsearch-ui-components: it adds `text` and
-`announcement`, and accepts `string | string[]`.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
-* fix(stats): render the default content when a Vue slot is empty
+* the `item` template of `hits` and `infiniteHits` no longer receives `__hitIndex`. Use `__position`, the position of the hit across pages, starting at 1. `__position` is set before `transformItems`, so it differs from the old `__hitIndex` when `transformItems` filters or reorders hits.
 
-An empty or v-if false default slot rendered an empty text instead of the default stats text as in v5.
-
-Adds renderScopedSlot to vue-compat, which treats a slot with no content
-(empty, or only a false v-if) as missing, matching what <slot> does.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-* the `item` template of `hits` and `infiniteHits` no
-longer receives `__hitIndex`. Use `__position`, the position of the hit
-across pages, starting at 1.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* feat(codemods): rewrite __hitIndex to __position - 1
-
-Instead of leaving a TODO, the is-v4-to-v5 codemod now rewrites
-`hit.__hitIndex` to `hit.__position - 1`, and `hit.__hitIndex + 1` to
-`hit.__position`. `__position` starts at 1 and counts across pages, so
-the values match on the first page of `hits`, and in `infiniteHits`
-lists that start at the first page.
-
-Where `__hitIndex` can't be rewritten in place, like when it is
-destructured, the codemod still leaves a TODO, which now says
-`__position - 1`.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* test(hits,infinite-hits): drop the tests checking for no __hitIndex
-
-They only checked that the item templates don't get `__hitIndex`
-anymore. `__position` stays covered by the insights payload
-expectations of both widgets.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* fix(codemods): rewrite bracket access to __hitIndex too
-
-`hit['__hitIndex']` was neither rewritten nor flagged with a TODO. It is
-now rewritten like `hit.__hitIndex`, to `hit['__position'] - 1`.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* docs(codemods): mention transformItems in the __hitIndex caveat
-
-`__position` is set before `transformItems` runs, so `__position - 1`
-also differs from the old `__hitIndex` when `transformItems` filters or
-reorders the hits, not only after the first page of `hits`.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* fix(codemods): leave optional __hitIndex accesses as TODOs
-
-Rewriting `hit?.__hitIndex` to `hit?.__position - 1` turned a missing
-hit into `NaN`, so a fallback like `hit?.__hitIndex ?? 0` stopped
-working. Accesses in an optional chain, including `hit?.['__hitIndex']`,
-now get the TODO comment instead.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-* in React InstantSearch, the default placeholder of
-`Hits` and `InfiniteHits` (used when no `hitComponent` is given) now
-renders the full hit as JSON, like InstantSearch.js, instead of the
-first 100 characters wrapped in a `word-break` div.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-
-* refactor(hits)!: use the shared default hit in Vue InstantSearch
-
-`AisHits` now renders through `renderReactCompat` and only passes an
-`itemComponent` when the `item` slot is provided, so the shared default
-hit from `instantsearch-ui-components` renders otherwise.
-`AisInfiniteHits` uses the shared default hit as the `item` slot
-fallback. The common tests no longer normalize a Vue-specific default.
-* in Vue InstantSearch, the default placeholder of
-`AisHits` and `AisInfiniteHits` (used when no `item` slot is given) now
-renders the full hit as JSON, like the other flavors, instead of
-`objectID: …, index: …`.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 * `find`, `findIndex` and `isFiniteNumber` are no longer exported from `instantsearch-core`. Use `Array.prototype.find`, `Array.prototype.findIndex` and `Number.isFinite` instead.
 
-- algoliasearch-helper: remove the internal `find`, `findIndex` and `flat` functions in favor of `Array.prototype.find`, `findIndex` and `flat`
-- instantsearch-core: remove the `find`, `findIndex` and `isFiniteNumber` utils and update all call sites across packages
-- instantsearch-core: use `Object.assign` in `hydrateRecommendCache`
+* algoliasearch v3 is no longer supported: use algoliasearch v4 or v5. The `algoliasearch` peer dependency range of algoliasearch-helper, instantsearch.js, react-instantsearch-core, react-instantsearch and vue-instantsearch is now `>= 4 < 6`. InstantSearch also stops reading the `applicationID` property of the search client: use `appId`. The `ClientV3_4` type is renamed to `ClientV4`.
 
-Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
-* algoliasearch v3 is no longer supported: use algoliasearch v4 or v5. The `algoliasearch` peer dependency range of algoliasearch-helper, instantsearch.js, react-instantsearch-core, react-instantsearch and vue-instantsearch is now `>= 4 < 6`. The `ClientV3_4` type, exported from `algoliasearch-helper/types/algoliasearch`, instantsearch-core and instantsearch.js, is renamed to `ClientV4`.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
 * `withInsights`, `inferInsightsPayload`, `connectHitsWithInsights` and `connectInfiniteHitsWithInsights` are removed from `instantsearch-core` and `instantsearch.js`, and the slots of Vue's `ais-hits` and `ais-infinite-hits` no longer receive `insights`. Use the `insights` option of InstantSearch and the `sendEvent` function from the render state or the slot instead.
 
-FX-4099
 
-Co-authored-by: Cursor <cursoragent@cursor.com>
 
-* fix(instantsearch)!: remove the insightsClient option
-
-The `insightsClient` option of InstantSearch only fed the `insights()`
-render state function that `withInsights` added, and it was deprecated
-in favor of the `insights` option. InstantSearch no longer reads it or
-exposes `search.insightsClient`, and Vue's `ais-instant-search` drops
-the `insights-client` prop. The `insightsClient` of the insights
-middleware, passed through the `insights` option, is unchanged. The
-usage events no longer list the removed option among the ones they
-leave out.
 * the `insightsClient` option of InstantSearch, `search.insightsClient` and the `insights-client` prop of Vue's `ais-instant-search` are removed. Pass the client to the insights middleware instead, with `insights: { insightsClient }`.
 
-FX-4099
 
-Co-authored-by: Cursor <cursoragent@cursor.com>
 * `search.mainHelper` is removed, and `search.helper` is now the helper that sends the requests, which `search.mainHelper` was. Replace `search.mainHelper` with `search.helper`, and use `search.mainIndex.getHelper()` where you read the state or the results of the main index from `search.helper`.
 
-FX-4097
 
-Co-authored-by: Cursor <cursoragent@cursor.com>
 * `instantsearch-core` and `instantsearch.js` no longer depend on `qs` and `@types/qs`. If your code imports `qs`, add it to your own dependencies.
 
-Co-authored-by: Cursor <cursoragent@cursor.com>
 
-* test(routing): check that v5 writes and reads the URLs of v4
-
-The history router tests now use a URL that the v4.122.0 router wrote
-with `qs`. For the same route state, v5 writes the same URL. It reads
-that URL, and the same URL with raw brackets, `+` for spaces and
-lowercase escapes, to the same state as v4 does.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* chore(routing): credit qs in the query string codec
-
-The codec writes the qs@6.17.1 format, and its parsing is ported from
-qs. The file now says so and keeps the BSD 3-Clause notice of qs, which
-derived source has to retain. It's a regular comment, so minified
-bundles don't grow.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* fix(routing): pass the codec to createURL and parseURL as qsModule
-
-Custom `createURL` and `parseURL` functions get `qsModule` again, now
-backed by the codec, so they keep working without importing `qs`. Its
-`stringify` supports the `addQueryPrefix` and `arrayFormat` (`indices`,
-`brackets`, `repeat`) options of `qs`, and its `parse` supports
-`ignoreQueryPrefix` and `arrayLimit`, which defaults to 99 (100 items).
-Other options are a TypeScript error and warn in development.
-
-The e-commerce examples use `qsModule` again, with the same URLs.
 * `qsModule` in the `createURL` and `parseURL` functions of the history router is a built-in codec instead of `qs`. It supports the `addQueryPrefix` and `arrayFormat` (`indices`, `brackets`, `repeat`) options of `stringify`, and `ignoreQueryPrefix` and `arrayLimit` of `parse`. For any other `qs` option, import `qs` yourself.
 
-Co-authored-by: Cursor <cursoragent@cursor.com>
+* the history router's `cleanUrlOnDispose` option now defaults to `false` (set it to `true` to keep the v4 behavior), `getLocation` is renamed to `getCurrentURL` and returns a `URL` object, and `createURL` and `parseURL` receive `currentURL` instead of `location`.
+
 * `helper.searchForFacetValues`, used by searchable refinement lists, only calls `client.search` with `type: 'facet'` requests; the `client.searchForFacetValues` and `client.initIndex` fallbacks are removed. Custom search clients must handle facet requests in `search`. algoliasearch v3 clients, whose `search` only forwards `indexName` and `params`, can no longer search for facet values.
 
-FX-4100
 
-Co-authored-by: Cursor <cursoragent@cursor.com>
 * `error` listeners receive the `Error` directly. On the helper, replace `helper.on('error', ({ error }) => {})` with `helper.on('error', (error) => {})`. On the InstantSearch instance, read the error itself instead of `error.error`.
 
-FX-4094
+* the helper removes its deprecated methods `nextPage`, `previousPage`, `setCurrentPage`, `getCurrentPage`, `addRefine`, `removeRefine`, `toggleRefine`, `addDisjunctiveRefine`, `removeDisjunctiveRefine`, `addExclude`, `removeExclude`, `toggleExclude`, `toggleRefinement`, `isDisjunctiveRefined`, `isTagRefined`, `containsRefinement`, `getRefinements`, `hasRefinements`, `SearchResults#getRefinements` and `SearchResults#getFacetByName`, and the `searchOnce()` callback. See the algoliasearch-helper changelog for replacements. The `@algolia/events` package is replaced with a minimal event emitter.
+
 * `future.persistHierarchicalRootCount` and the helper's `persistHierarchicalRootCount` search results option are removed. The root level of a hierarchical facet always keeps its own count, as with `persistHierarchicalRootCount: true`.
 
-FX-4094
 * `future.preserveSharedStateOnUnmount` is removed and InstantSearch behaves as if it were `true`: removing a widget keeps the state that remaining widgets with the same attribute use. Remove the option from `instantsearch()`, `<InstantSearch>` and `<ais-instant-search>`.
 
-FX-4094
 * `instantsearch.insights()` is removed, along with
 `readDataAttributes`, `writeDataAttributes`, `serializePayload`,
 `deserializePayload` and `withInsightsListener`,
-and `data-insights-method` attributes are no longer read. Use `sendEvent`
+and the `data-insights-event`, `data-insights-method` and `data-insights-payload` attributes are no longer read. Use `sendEvent`
 in templates, or the `insights` middleware.
 
-FX-4085
+* `getInsightsAnonymousUserToken` is removed. If you use the `insights` option, the middleware already sends the anonymous `userToken`; otherwise call `aa('getUserToken', ...)` or read the `_ALGOLIA` cookie on the server.
+
 * `bindEvent` is removed from the `hits` and `infiniteHits`
 render state and from template params; use `sendEvent` instead. The
 `TemplateWithBindEvent` type is renamed to `TemplateWithSendEvent`.
 
-FX-4085
 * the `numberLocale` option and the `templatesConfig`
 property of the InstantSearch instance are removed, and `templatesConfig`
 is no longer part of widgets' init and render options.
 
-FX-4085
 * Hogan.js templates are removed. String templates and
 strings returned by function templates are rendered as text, not HTML;
 use the `html` function or JSX for markup. The `templatesConfig` option
 of `prepareTemplateProps` and the `HoganHelpers` type are removed.
 
-FX-4085
-* the `hasMapMoveSinceLastRefine` render-state property of
-connectGeoSearch (and useGeoSearch) is renamed to `hasMapMovedSinceLastRefine`.
-The old name is removed without an alias.
+* the `hasMapMoveSinceLastRefine` render-state property of `connectGeoSearch` is renamed to `hasMapMovedSinceLastRefine`. The old name is removed without an alias.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
-* fix(widgets)!: replace remaining hasRefinements with canRefine [FX-4096]
-* **core:** `instantsearch.js/es/helpers/highlight`, `es/helpers/reverseHighlight`, `es/helpers/snippet`, `es/helpers/reverseSnippet` and `es/lib/suit` are removed. Import `highlight`, `snippet`, `reverseHighlight` and `reverseSnippet` from `instantsearch.js/es/helpers` or from `instantsearch-core`.
+* **core:** `instantsearch.js/es/helpers/highlight`, `es/helpers/reverseHighlight`, `es/helpers/snippet`, `es/helpers/reverseSnippet` and `es/lib/suit` are removed. The string helpers `highlight`, `snippet`, `reverseHighlight` and `reverseSnippet` no longer exist, including on the global. Use the `Highlight`, `Snippet`, `ReverseHighlight` and `ReverseSnippet` components from `instantsearch.js` instead, for example from the `components` argument of function templates. `lib/suit` isn't public API: copy the code if you need it.
 
-Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+* `escapeHTML`, `searchableEscapeFacetValues` and `escapeFacetValues` are removed, and the `_highlightResult` and `_snippetResult` values and the `highlighted` value of refinement list items now contain `__ais-highlight__` placeholders instead of `<mark>` tags. Use the `Highlight`, `Snippet`, `ReverseHighlight` and `ReverseSnippet` components to replace the placeholders with highlight tags. These values aren't HTML-escaped, so don't insert them as raw HTML.
+
 * `EXPERIMENTAL_autocomplete` (instantsearch.js) and
 `EXPERIMENTAL_Autocomplete` (React InstantSearch) are removed; use
-`autocomplete` and `Autocomplete`. Chat tool and empty components now only
-receive `context`; the deprecated root props (`status`, `tools`, `onClose`,
-...), `ChatEmptyProps` and the `DisplayResultsToolType` export are removed.
+`autocomplete` and `Autocomplete`. Chat tool `layout` templates and the
+`empty` template now only receive a `context` object; the deprecated root
+props (`message`, `status`, `onClose`, `sendMessage`, `setInput`),
+`ChatEmptyProps` and the `DisplayResultsToolType` export are removed.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* the `dispose` function of a widget no longer returns a search state and only receives `{ parent }`; the parent index recomputes the search parameters from the remaining widgets. The `configure` widget no longer adds its parameters to the UI state or the URL.
+
 * the following deprecated connector render state fields are removed:
 
-- `hits` from `connectHits` and `connectInfiniteHits` (and `useHits` / `useInfiniteHits`). Use `items`.
-- `hasNoResults` from `connectSortBy`, `connectRatingMenu`, `connectNumericMenu` and `connectHitsPerPage` (and the Vue `has-no-results` slot prop of `ais-sort-by` / `ais-hits-per-page`). Use `canRefine`.
+- `hits` from `connectHits` and `connectInfiniteHits`. Use `items`.
+- `hasNoResults` from `connectSortBy`, `connectRatingMenu`, `connectNumericMenu` and `connectHitsPerPage`. Use `!canRefine`; for `connectSortBy`, `connectNumericMenu` and `connectRatingMenu`, it isn't always the exact opposite, so check the condition.
 - `hasRefinements` from `connectClearRefinements`. Use `canRefine`.
-- `isSearchStalled` from `connectSearchBox` (and `useSearchBox`). Use `instantSearchInstance.status === 'stalled'` (`useInstantSearch().status` in React).
+- `isSearchStalled` from `connectSearchBox`. Use `instantSearchInstance.status === 'stalled'`.
 - the `Hits` type. Use `Hit[]`.
-- the `ToggleRefinementConnector` / `ToggleRefinementWidgetDescription` re-exports from `connectors/toggle-refinement/types`. Import them from `connectToggleRefinement`.
+- the `ToggleRefinementConnector` / `ToggleRefinementWidgetDescription` re-exports from `connectors/toggle-refinement/types`. Import them from `instantsearch.js`.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* these render state fields also change: `connectRefinementList` `canRefine` is `true` only when the list has items; `connectRange` replaces `start` with `currentRefinement`, an object with `min` and `max` (`refine` takes an object, and the `RangeBoundaries` type is removed); `clearRefinements` exposes `canRefine` instead of `hasRefinements` in the `resetLabel` template data.
+
 * the following deprecated APIs are removed:
 
 - `searchFunction` option (and the React/Vue `searchFunction` / `search-function` props). Use `onStateChange` instead.
@@ -320,713 +169,26 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 - `searchMetadata` in widget init/render options. Use `status`.
 - the `searchParameters` option warning (the option itself was removed in v4). Use the `configure` widget.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-* the filterSuggestions widget, connectFilterSuggestions, useFilterSuggestions and FilterSuggestions no longer exist
+* the `BuiltinTypes`, `BuiltinWidgetTypes` and `EscapedHits` types are removed. Use `Widget['$$widgetType']` or `string`, and `Hit[]`.
 
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-* experimental configure related items is replaced with related products
-* experimental dynamic widgets is replaced with dynamic widgets
+* the filterSuggestions widget, connectFilterSuggestions, useFilterSuggestions and FilterSuggestions no longer exist, with no replacement. If you use TypeScript, also remove the `FilterSuggestions*` and `Suggestion` types.
 
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-* the answers widget no longer exists
-* the findAnswers in the helper no longer exists
+* `EXPERIMENTAL_configureRelatedItems` is replaced with `relatedProducts`, which uses Algolia Recommend and takes different options.
+* `EXPERIMENTAL_dynamicWidgets` is replaced with `dynamicWidgets`, which takes the same options.
 
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-* the analytics widget no longer exists
+* the `EXPERIMENTAL_answers` widget and `EXPERIMENTAL_connectAnswers` connector no longer exist; remove them, or copy their v4 source if you need them.
+* the helper's `findAnswers` method no longer exists.
 
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-* the places widget no longer exists
+* the `analytics` widget no longer exists; use the `insights` middleware instead. Its `onEvent` option doesn't receive searches, so it isn't a one-to-one replacement.
 
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-* instantsearch.js no longer exposes the modules that moved to instantsearch-core at their old deep paths (`instantsearch.js/es/connectors/<name>/connect<Name>`, `es/lib/utils/*`, `es/lib/chat`, `es/lib/ai-lite`, `es/lib/tasks`, `es/lib/infiniteHitsCache`, `es/middlewares`, and the type modules under `es/types`). Import them from `instantsearch-core` instead. instantsearch-ui-components no longer re-exports the chat types and helpers that moved to core (`find`, `startsWith`, `addAbsolutePosition`, `collectChatRecords`, `getPromptSuggestionHits`, `UIMessage`, `ChatState`, ...); import them from `instantsearch-core`.
+* the `places` widget no longer exists. If you need it, copy its v4 source into your project.
 
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+* instantsearch.js no longer exposes the modules that moved to instantsearch-core at their old deep paths (`instantsearch.js/es/connectors/<name>/connect<Name>`, `es/lib/utils/*`, `es/lib/chat`, `es/lib/ai-lite`, `es/lib/tasks`, `es/lib/infiniteHitsCache`, `es/middlewares`, and the type modules under `es/types`). Import them from `instantsearch.js` instead. instantsearch-ui-components no longer re-exports the chat types and helpers that moved to core (`find`, `startsWith`, `addAbsolutePosition`, `collectChatRecords`, `getPromptSuggestionHits`, `ChatState`, ...). These helpers aren't public API in v5: copy their code into your project. `UIMessage` is still exported as a type from `instantsearch.js`.
 
-* fix(tests): import core test helper by relative path
 
-instantsearch-core's exports map does not expose test/, so
-instantsearch-core/test/createWidget failed to resolve with
-ERR_PACKAGE_PATH_NOT_EXPORTED and broke every suite that loads
-@instantsearch/testutils.
+* browser support is now Chrome 87+, Firefox 78+ and Safari 14+; Internet Explorer 11 and Opera Mini are no longer supported. If you need to support older browsers, compile InstantSearch.js with your build tooling and target those browsers.
 
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-* browser support is now: "chrome >= 60, firefox >= 55, safari >= 12.2, not op_mini all". If you need any lower browser support, ensure you run the package through a bundler and/or transformer.
 
-Co-authored-by: Haroen Viaene <hello@haroen.me>
-Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
-
-
-
-
-
-# [5.0.0-beta.1](https://github.com/algolia/instantsearch/compare/instantsearch.js@4.123.1...instantsearch.js@5.0.0-beta.1) (2026-12-04)
-
-
-### Bug Fixes
-
-* **breadcrumb:** keep the hierarchicalMenu showParentLevel ([#7448](https://github.com/algolia/instantsearch/issues/7448)) ([3200aea](https://github.com/algolia/instantsearch/commit/3200aeabba0be051d7b02adc55f7671703a1564c)), closes [#3325](https://github.com/algolia/instantsearch/issues/3325)
-* **chat:** export the tool type constants from the public entry [FX-4166] ([#7429](https://github.com/algolia/instantsearch/issues/7429)) ([0212b46](https://github.com/algolia/instantsearch/commit/0212b46969341afaf7735ca09ca9475f2ff40877))
-* **current-refinements:** unescape conjunctive and hierarchical refinements ([#7454](https://github.com/algolia/instantsearch/issues/7454)) ([6608c30](https://github.com/algolia/instantsearch/commit/6608c30be1ac552622515125ae9e1c024e21f906)), closes [#7420](https://github.com/algolia/instantsearch/issues/7420)
-* **insights:** report the flavor version in usage events ([#7358](https://github.com/algolia/instantsearch/issues/7358)) ([43fab88](https://github.com/algolia/instantsearch/commit/43fab88fcd1c3bbcf4c40ea115fb01f732dbaa2c))
-* **numericMenu:** keep 0 bounds in the UI state ([#7465](https://github.com/algolia/instantsearch/issues/7465)) ([6456d82](https://github.com/algolia/instantsearch/commit/6456d8238fc9a27237c65e74fc194f7bfdbc696e)), closes [#6156](https://github.com/algolia/instantsearch/issues/6156)
-* **rating-menu:** stop sending invalid clickedFilters event ([#7455](https://github.com/algolia/instantsearch/issues/7455)) ([5eeedb8](https://github.com/algolia/instantsearch/commit/5eeedb82503f2c47659cea8c75ffdb786656bd3d)), closes [#5085](https://github.com/algolia/instantsearch/issues/5085)
-
-
-### chore
-
-* introduce instantsearch-core ([#7018](https://github.com/algolia/instantsearch/issues/7018)) ([980ce16](https://github.com/algolia/instantsearch/commit/980ce1658e20a75e7755d122c30a926568cab38c))
-
-
-### Code Refactoring
-
-* **core:** move highlight/snippet helpers and suit to core ([#7342](https://github.com/algolia/instantsearch/issues/7342)) ([84dce9f](https://github.com/algolia/instantsearch/commit/84dce9f7e42edd6d19dcde61a24b746fe0ee775a))
-
-
-* fix(range-slider, geo-search)!: fix markup inconsistencies (#7452) ([ae099a2](https://github.com/algolia/instantsearch/commit/ae099a29614338f8d6948ccfe80cfa3b39ca5c95)), closes [#7452](https://github.com/algolia/instantsearch/issues/7452)
-* refactor(stats)!: render the shared Stats markup in every flavor (#7451) ([9bb4668](https://github.com/algolia/instantsearch/commit/9bb4668e53e5f6f1b230d240a94564b3e0aae960)), closes [#7451](https://github.com/algolia/instantsearch/issues/7451)
-* refactor(hits,infinite-hits)!: remove the deprecated __hitIndex (#7419) ([7039734](https://github.com/algolia/instantsearch/commit/7039734c4969c81b40720c66e9fbf7df9023955e)), closes [#7419](https://github.com/algolia/instantsearch/issues/7419) [#5495](https://github.com/algolia/instantsearch/issues/5495)
-* refactor(hits)!: share the default hit component across flavors (#7411) ([9ad8635](https://github.com/algolia/instantsearch/commit/9ad86357ca91c1ffba1a1ab961d39e82b3090c9b)), closes [#7411](https://github.com/algolia/instantsearch/issues/7411)
-* refactor(core)!: replace IE11 polyfills with native methods (#7399) ([325e7eb](https://github.com/algolia/instantsearch/commit/325e7ebfc2295f3a7877919d813b993e83334044)), closes [#7399](https://github.com/algolia/instantsearch/issues/7399)
-* feat!: drop support for algoliasearch v3 (#7407) ([e62fb2b](https://github.com/algolia/instantsearch/commit/e62fb2bad6f3b38d291c552060827e6b5b3f733c)), closes [#7407](https://github.com/algolia/instantsearch/issues/7407) [#7406](https://github.com/algolia/instantsearch/issues/7406) [#7385](https://github.com/algolia/instantsearch/issues/7385)
-* fix(instantsearch)!: remove the legacy insightsClient [FX-4099] (#7394) ([306b50b](https://github.com/algolia/instantsearch/commit/306b50bd2ad32245e1e643a50dfff08f738987c5)), closes [#7394](https://github.com/algolia/instantsearch/issues/7394) [#6403](https://github.com/algolia/instantsearch/issues/6403) [#6462](https://github.com/algolia/instantsearch/issues/6462)
-* fix(instantsearch)!: make search.helper the helper that sends the requests [FX-4097] (#7392) ([e71da78](https://github.com/algolia/instantsearch/commit/e71da78e341c3e65431e781969714773ae362f79)), closes [#7392](https://github.com/algolia/instantsearch/issues/7392) [#6516](https://github.com/algolia/instantsearch/issues/6516)
-* fix(routing)!: replace qs with a built-in query string codec (#7401) ([911b91e](https://github.com/algolia/instantsearch/commit/911b91eb6f588f4b15dedaa1f07ad3694f9bc249)), closes [#7401](https://github.com/algolia/instantsearch/issues/7401)
-* fix(algoliasearch-helper)!: only call client.search for facet values [FX-4100] (#7385) ([8d6b60c](https://github.com/algolia/instantsearch/commit/8d6b60c0f824920e5b81d6b53b01076a6135f3d8)), closes [#7385](https://github.com/algolia/instantsearch/issues/7385) [#6465](https://github.com/algolia/instantsearch/issues/6465)
-* fix(errors)!: emit errors directly ([dc93f6b](https://github.com/algolia/instantsearch/commit/dc93f6be9f996f34582365ee8e620d3b05f28065)), closes [#6472](https://github.com/algolia/instantsearch/issues/6472)
-* fix(algoliasearch-helper)!: always persist the hierarchical root count ([ce5cb0b](https://github.com/algolia/instantsearch/commit/ce5cb0bba02a69b4621d077ddec1d65d71f9cb64)), closes [#6478](https://github.com/algolia/instantsearch/issues/6478)
-* fix(instantsearch)!: remove future.preserveSharedStateOnUnmount ([98ae0ef](https://github.com/algolia/instantsearch/commit/98ae0efebecdbb277a6ddc67ff608ca08fa646ac)), closes [#6488](https://github.com/algolia/instantsearch/issues/6488)
-* fix(insights)!: remove the insights helper and the hits click listener ([6af0fd0](https://github.com/algolia/instantsearch/commit/6af0fd08973779b05d917cd38e185be9391840f8))
-* fix(insights)!: remove bindEvent ([4ff812d](https://github.com/algolia/instantsearch/commit/4ff812df73c7343df063bca228b39be75dc1ff2b))
-* fix(instantsearch)!: remove templatesConfig and numberLocale ([d140190](https://github.com/algolia/instantsearch/commit/d14019033f36756020cda93d115e54ac0091efd6))
-* fix(templates)!: remove Hogan.js ([3545192](https://github.com/algolia/instantsearch/commit/3545192b1b1158b482bfe05f8c92c360485d2a83))
-* fix(connectors)!: update the connector render states for v5 [FX-4096] (#7383) ([8e382fe](https://github.com/algolia/instantsearch/commit/8e382fee8ae62f4bfed848a5655642053470ce05)), closes [#7383](https://github.com/algolia/instantsearch/issues/7383)
-* fix(widgets)!: remove deprecated autocomplete aliases and chat shims ([c491c05](https://github.com/algolia/instantsearch/commit/c491c0552511bbfd9d84abffef607a84272498b0))
-* fix(connectors)!: remove deprecated render state fields ([09c8ea2](https://github.com/algolia/instantsearch/commit/09c8ea2397f152dc4c5d1017203e3c67b410b2a6))
-* fix(instantsearch)!: remove deprecated instance and index APIs ([4454113](https://github.com/algolia/instantsearch/commit/4454113af9e6c44f736153585d3ddfdd256a4099))
-* fix(widgets)!: remove filter suggestions ([7466eab](https://github.com/algolia/instantsearch/commit/7466eabce62a5b7fd21984aeaec87e891abeb144))
-* fix(widgets)!: remove experimental widgets ([79d3c7d](https://github.com/algolia/instantsearch/commit/79d3c7dea67bafc0118f9ed45d3362f792e9cd01))
-* fix(widgets)!: remove answers widget ([03c32d6](https://github.com/algolia/instantsearch/commit/03c32d6f6068651ccffb89302237e548956bb016))
-* fix(widgets)!: remove analytics widget ([bace717](https://github.com/algolia/instantsearch/commit/bace717985f12d6ae6f7d0ad3568cf54ce925122))
-* fix(widgets)!: remove places widget ([8f11494](https://github.com/algolia/instantsearch/commit/8f11494eac37432ae712a45fb48db9b5a0db9ca3))
-
-
-### Features
-
-* **chat:** add a shortcut option to openChat ([#7441](https://github.com/algolia/instantsearch/issues/7441)) ([4717a6e](https://github.com/algolia/instantsearch/commit/4717a6ecbffe457e8cda3ad09eba2ecf86e2757e))
-* **chat:** forward userToken to Agent Studio requests ([#7464](https://github.com/algolia/instantsearch/issues/7464)) ([b2874a9](https://github.com/algolia/instantsearch/commit/b2874a98284318908da0416d4621328b862f98a2))
-* **chat:** queue messages sent while a reply runs ([#7461](https://github.com/algolia/instantsearch/issues/7461)) ([910c9a2](https://github.com/algolia/instantsearch/commit/910c9a2d2d7622e1cfbd6e66d5b36a72626247b8))
-* **chat:** show a declined shortcut in the chat ([#7466](https://github.com/algolia/instantsearch/issues/7466)) ([a000c0d](https://github.com/algolia/instantsearch/commit/a000c0d2632b49749895d394c651f485dfef441e))
-* **chat:** show queued messages and queue sends while a reply runs ([#7462](https://github.com/algolia/instantsearch/issues/7462)) ([da834a6](https://github.com/algolia/instantsearch/commit/da834a6358b0fd69493ab4289a480b08dfc5898f))
-* drop ie11 support ([#7113](https://github.com/algolia/instantsearch/issues/7113)) ([090d590](https://github.com/algolia/instantsearch/commit/090d5901f9773ab7f169377710185745071092a6))
-* **ui-components:** shared factories for the classic refinement widgets ([#7413](https://github.com/algolia/instantsearch/issues/7413)) ([8fcbf78](https://github.com/algolia/instantsearch/commit/8fcbf78ca058209c2441dfdc2d14be4aad2a2250))
-
-
-### BREAKING CHANGES
-
-* the RangeSlider handles use `rheostat-handle--lower`
-and `rheostat-handle--upper` instead of `rheostat-handle-lower` and
-`rheostat-handle-upper`, large markers use `rheostat-marker--large`
-instead of `rheostat-marker-large`, and markers no longer have
-`rheostat-marker-horizontal`. Custom CSS or test selectors targeting the
-old class names must be updated. The algolia theme no longer ships the
-unused `.ais-RangeSlider-handle`, `-tooltip`, `-marker` and `-value`
-rules.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-
-* fix(geo-search)!: give the buttons type="button" and drop the extra wrapper
-
-The redo and reset buttons had no `type`, so they submitted any form
-wrapping the widget. They now render `type="button"`.
-
-The controls were wrapped in an unclassed `<div>` inside
-`.ais-GeoSearch-tree`, which already groups them; the wrapper is gone.
-`.ais-GeoSearch-tree` stays (it is the Preact render target) and is now
-documented in the spec, along with the `<span>` the templates render
-into and the button types.
-* `.ais-GeoSearch-control` and `.ais-GeoSearch-reset` are
-now direct children of `.ais-GeoSearch-tree`. Custom CSS or selectors
-that relied on the unclassed wrapper (for example
-`.ais-GeoSearch-tree > div`) must be updated.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-* (instantsearch.js) the default `stats` text formats
-`processingTimeMS` with `toLocaleString()`, like React and Vue, so a time
-of 1,000ms or more renders as e.g. "1,234ms" instead of "1234ms".
-* (react-instantsearch) `StatsClassNames` is now the
-shared type from instantsearch-ui-components: it adds `text` and
-`announcement`, and accepts `string | string[]`.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-
-* fix(stats): render the default content when a Vue slot is empty
-
-An empty or v-if false default slot rendered an empty text instead of the default stats text as in v5.
-
-Adds renderScopedSlot to vue-compat, which treats a slot with no content
-(empty, or only a false v-if) as missing, matching what <slot> does.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-* the `item` template of `hits` and `infiniteHits` no
-longer receives `__hitIndex`. Use `__position`, the position of the hit
-across pages, starting at 1.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* feat(codemods): rewrite __hitIndex to __position - 1
-
-Instead of leaving a TODO, the is-v4-to-v5 codemod now rewrites
-`hit.__hitIndex` to `hit.__position - 1`, and `hit.__hitIndex + 1` to
-`hit.__position`. `__position` starts at 1 and counts across pages, so
-the values match on the first page of `hits`, and in `infiniteHits`
-lists that start at the first page.
-
-Where `__hitIndex` can't be rewritten in place, like when it is
-destructured, the codemod still leaves a TODO, which now says
-`__position - 1`.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* test(hits,infinite-hits): drop the tests checking for no __hitIndex
-
-They only checked that the item templates don't get `__hitIndex`
-anymore. `__position` stays covered by the insights payload
-expectations of both widgets.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* fix(codemods): rewrite bracket access to __hitIndex too
-
-`hit['__hitIndex']` was neither rewritten nor flagged with a TODO. It is
-now rewritten like `hit.__hitIndex`, to `hit['__position'] - 1`.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* docs(codemods): mention transformItems in the __hitIndex caveat
-
-`__position` is set before `transformItems` runs, so `__position - 1`
-also differs from the old `__hitIndex` when `transformItems` filters or
-reorders the hits, not only after the first page of `hits`.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* fix(codemods): leave optional __hitIndex accesses as TODOs
-
-Rewriting `hit?.__hitIndex` to `hit?.__position - 1` turned a missing
-hit into `NaN`, so a fallback like `hit?.__hitIndex ?? 0` stopped
-working. Accesses in an optional chain, including `hit?.['__hitIndex']`,
-now get the TODO comment instead.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-* in React InstantSearch, the default placeholder of
-`Hits` and `InfiniteHits` (used when no `hitComponent` is given) now
-renders the full hit as JSON, like InstantSearch.js, instead of the
-first 100 characters wrapped in a `word-break` div.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-
-* refactor(hits)!: use the shared default hit in Vue InstantSearch
-
-`AisHits` now renders through `renderReactCompat` and only passes an
-`itemComponent` when the `item` slot is provided, so the shared default
-hit from `instantsearch-ui-components` renders otherwise.
-`AisInfiniteHits` uses the shared default hit as the `item` slot
-fallback. The common tests no longer normalize a Vue-specific default.
-* in Vue InstantSearch, the default placeholder of
-`AisHits` and `AisInfiniteHits` (used when no `item` slot is given) now
-renders the full hit as JSON, like the other flavors, instead of
-`objectID: …, index: …`.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-* `find`, `findIndex` and `isFiniteNumber` are no longer exported from `instantsearch-core`. Use `Array.prototype.find`, `Array.prototype.findIndex` and `Number.isFinite` instead.
-
-- algoliasearch-helper: remove the internal `find`, `findIndex` and `flat` functions in favor of `Array.prototype.find`, `findIndex` and `flat`
-- instantsearch-core: remove the `find`, `findIndex` and `isFiniteNumber` utils and update all call sites across packages
-- instantsearch-core: use `Object.assign` in `hydrateRecommendCache`
-
-Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
-* algoliasearch v3 is no longer supported: use algoliasearch v4 or v5. The `algoliasearch` peer dependency range of algoliasearch-helper, instantsearch.js, react-instantsearch-core, react-instantsearch and vue-instantsearch is now `>= 4 < 6`. The `ClientV3_4` type, exported from `algoliasearch-helper/types/algoliasearch`, instantsearch-core and instantsearch.js, is renamed to `ClientV4`.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-* `withInsights`, `inferInsightsPayload`, `connectHitsWithInsights` and `connectInfiniteHitsWithInsights` are removed from `instantsearch-core` and `instantsearch.js`, and the slots of Vue's `ais-hits` and `ais-infinite-hits` no longer receive `insights`. Use the `insights` option of InstantSearch and the `sendEvent` function from the render state or the slot instead.
-
-FX-4099
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* fix(instantsearch)!: remove the insightsClient option
-
-The `insightsClient` option of InstantSearch only fed the `insights()`
-render state function that `withInsights` added, and it was deprecated
-in favor of the `insights` option. InstantSearch no longer reads it or
-exposes `search.insightsClient`, and Vue's `ais-instant-search` drops
-the `insights-client` prop. The `insightsClient` of the insights
-middleware, passed through the `insights` option, is unchanged. The
-usage events no longer list the removed option among the ones they
-leave out.
-* the `insightsClient` option of InstantSearch, `search.insightsClient` and the `insights-client` prop of Vue's `ais-instant-search` are removed. Pass the client to the insights middleware instead, with `insights: { insightsClient }`.
-
-FX-4099
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-* `search.mainHelper` is removed, and `search.helper` is now the helper that sends the requests, which `search.mainHelper` was. Replace `search.mainHelper` with `search.helper`, and use `search.mainIndex.getHelper()` where you read the state or the results of the main index from `search.helper`.
-
-FX-4097
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-* `instantsearch-core` and `instantsearch.js` no longer depend on `qs` and `@types/qs`. If your code imports `qs`, add it to your own dependencies.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* test(routing): check that v5 writes and reads the URLs of v4
-
-The history router tests now use a URL that the v4.122.0 router wrote
-with `qs`. For the same route state, v5 writes the same URL. It reads
-that URL, and the same URL with raw brackets, `+` for spaces and
-lowercase escapes, to the same state as v4 does.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* chore(routing): credit qs in the query string codec
-
-The codec writes the qs@6.17.1 format, and its parsing is ported from
-qs. The file now says so and keeps the BSD 3-Clause notice of qs, which
-derived source has to retain. It's a regular comment, so minified
-bundles don't grow.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* fix(routing): pass the codec to createURL and parseURL as qsModule
-
-Custom `createURL` and `parseURL` functions get `qsModule` again, now
-backed by the codec, so they keep working without importing `qs`. Its
-`stringify` supports the `addQueryPrefix` and `arrayFormat` (`indices`,
-`brackets`, `repeat`) options of `qs`, and its `parse` supports
-`ignoreQueryPrefix` and `arrayLimit`, which defaults to 99 (100 items).
-Other options are a TypeScript error and warn in development.
-
-The e-commerce examples use `qsModule` again, with the same URLs.
-* `qsModule` in the `createURL` and `parseURL` functions of the history router is a built-in codec instead of `qs`. It supports the `addQueryPrefix` and `arrayFormat` (`indices`, `brackets`, `repeat`) options of `stringify`, and `ignoreQueryPrefix` and `arrayLimit` of `parse`. For any other `qs` option, import `qs` yourself.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-* `helper.searchForFacetValues`, used by searchable refinement lists, only calls `client.search` with `type: 'facet'` requests; the `client.searchForFacetValues` and `client.initIndex` fallbacks are removed. Custom search clients must handle facet requests in `search`. algoliasearch v3 clients, whose `search` only forwards `indexName` and `params`, can no longer search for facet values.
-
-FX-4100
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-* `error` listeners receive the `Error` directly. On the helper, replace `helper.on('error', ({ error }) => {})` with `helper.on('error', (error) => {})`. On the InstantSearch instance, read the error itself instead of `error.error`.
-
-FX-4094
-* `future.persistHierarchicalRootCount` and the helper's `persistHierarchicalRootCount` search results option are removed. The root level of a hierarchical facet always keeps its own count, as with `persistHierarchicalRootCount: true`.
-
-FX-4094
-* `future.preserveSharedStateOnUnmount` is removed and InstantSearch behaves as if it were `true`: removing a widget keeps the state that remaining widgets with the same attribute use. Remove the option from `instantsearch()`, `<InstantSearch>` and `<ais-instant-search>`.
-
-FX-4094
-* `instantsearch.insights()` is removed, along with
-`readDataAttributes`, `writeDataAttributes`, `serializePayload`,
-`deserializePayload` and `withInsightsListener`,
-and `data-insights-method` attributes are no longer read. Use `sendEvent`
-in templates, or the `insights` middleware.
-
-FX-4085
-* `bindEvent` is removed from the `hits` and `infiniteHits`
-render state and from template params; use `sendEvent` instead. The
-`TemplateWithBindEvent` type is renamed to `TemplateWithSendEvent`.
-
-FX-4085
-* the `numberLocale` option and the `templatesConfig`
-property of the InstantSearch instance are removed, and `templatesConfig`
-is no longer part of widgets' init and render options.
-
-FX-4085
-* Hogan.js templates are removed. String templates and
-strings returned by function templates are rendered as text, not HTML;
-use the `html` function or JSX for markup. The `templatesConfig` option
-of `prepareTemplateProps` and the `HoganHelpers` type are removed.
-
-FX-4085
-* the `hasMapMoveSinceLastRefine` render-state property of
-connectGeoSearch (and useGeoSearch) is renamed to `hasMapMovedSinceLastRefine`.
-The old name is removed without an alias.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-
-* fix(widgets)!: replace remaining hasRefinements with canRefine [FX-4096]
-* **core:** `instantsearch.js/es/helpers/highlight`, `es/helpers/reverseHighlight`, `es/helpers/snippet`, `es/helpers/reverseSnippet` and `es/lib/suit` are removed. Import `highlight`, `snippet`, `reverseHighlight` and `reverseSnippet` from `instantsearch.js/es/helpers` or from `instantsearch-core`.
-
-Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
-* `EXPERIMENTAL_autocomplete` (instantsearch.js) and
-`EXPERIMENTAL_Autocomplete` (React InstantSearch) are removed; use
-`autocomplete` and `Autocomplete`. Chat tool and empty components now only
-receive `context`; the deprecated root props (`status`, `tools`, `onClose`,
-...), `ChatEmptyProps` and the `DisplayResultsToolType` export are removed.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-* the following deprecated connector render state fields are removed:
-
-- `hits` from `connectHits` and `connectInfiniteHits` (and `useHits` / `useInfiniteHits`). Use `items`.
-- `hasNoResults` from `connectSortBy`, `connectRatingMenu`, `connectNumericMenu` and `connectHitsPerPage` (and the Vue `has-no-results` slot prop of `ais-sort-by` / `ais-hits-per-page`). Use `canRefine`.
-- `hasRefinements` from `connectClearRefinements`. Use `canRefine`.
-- `isSearchStalled` from `connectSearchBox` (and `useSearchBox`). Use `instantSearchInstance.status === 'stalled'` (`useInstantSearch().status` in React).
-- the `Hits` type. Use `Hit[]`.
-- the `ToggleRefinementConnector` / `ToggleRefinementWidgetDescription` re-exports from `connectors/toggle-refinement/types`. Import them from `connectToggleRefinement`.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-* the following deprecated APIs are removed:
-
-- `searchFunction` option (and the React/Vue `searchFunction` / `search-function` props). Use `onStateChange` instead.
-- `addWidget()` / `removeWidget()`. Use `addWidgets([widget])` / `removeWidgets([widget])`.
-- `EXPERIMENTAL_use()`. Use `use()`.
-- `_isSearchStalled`. Use `status === 'stalled'`.
-- `EXPERIMENTAL_isolated` on the `index` widget. Use `isolated`.
-- `getWidgetState` (on the `index` widget and as a widget lifecycle hook). Use `getWidgetUiState`.
-- `searchMetadata` in widget init/render options. Use `status`.
-- the `searchParameters` option warning (the option itself was removed in v4). Use the `configure` widget.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-* the filterSuggestions widget, connectFilterSuggestions, useFilterSuggestions and FilterSuggestions no longer exist
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-* experimental configure related items is replaced with related products
-* experimental dynamic widgets is replaced with dynamic widgets
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-* the answers widget no longer exists
-* the findAnswers in the helper no longer exists
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-* the analytics widget no longer exists
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-* the places widget no longer exists
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-* instantsearch.js no longer exposes the modules that moved to instantsearch-core at their old deep paths (`instantsearch.js/es/connectors/<name>/connect<Name>`, `es/lib/utils/*`, `es/lib/chat`, `es/lib/ai-lite`, `es/lib/tasks`, `es/lib/infiniteHitsCache`, `es/middlewares`, and the type modules under `es/types`). Import them from `instantsearch-core` instead. instantsearch-ui-components no longer re-exports the chat types and helpers that moved to core (`find`, `startsWith`, `addAbsolutePosition`, `collectChatRecords`, `getPromptSuggestionHits`, `UIMessage`, `ChatState`, ...); import them from `instantsearch-core`.
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-
-* fix(tests): import core test helper by relative path
-
-instantsearch-core's exports map does not expose test/, so
-instantsearch-core/test/createWidget failed to resolve with
-ERR_PACKAGE_PATH_NOT_EXPORTED and broke every suite that loads
-@instantsearch/testutils.
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-* browser support is now: "chrome >= 60, firefox >= 55, safari >= 12.2, not op_mini all". If you need any lower browser support, ensure you run the package through a bundler and/or transformer.
-
-Co-authored-by: Haroen Viaene <hello@haroen.me>
-Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
-
-
-
-
-
-# [5.0.0-beta.0](https://github.com/algolia/instantsearch/compare/instantsearch.js@4.123.1...instantsearch.js@5.0.0-beta.0) (2026-11-19)
-
-
-### Bug Fixes
-
-* **chat:** export the tool type constants from the public entry [FX-4166] ([#7429](https://github.com/algolia/instantsearch/issues/7429)) ([a1f160f](https://github.com/algolia/instantsearch/commit/a1f160f9efac5d9e620690700d8be2504018f251))
-* **insights:** report the flavor version in usage events ([#7358](https://github.com/algolia/instantsearch/issues/7358)) ([8918638](https://github.com/algolia/instantsearch/commit/89186381ded867a539d5436d4e20c2d05774626e))
-
-
-### chore
-
-* introduce instantsearch-core ([#7018](https://github.com/algolia/instantsearch/issues/7018)) ([22e480b](https://github.com/algolia/instantsearch/commit/22e480b441333d92c6c2091a42b51295c4db9e20))
-
-
-### Code Refactoring
-
-* **core:** move highlight/snippet helpers and suit to core ([#7342](https://github.com/algolia/instantsearch/issues/7342)) ([b1b895a](https://github.com/algolia/instantsearch/commit/b1b895a4c1539c153bf2e2f48753628711882d34))
-
-
-* refactor(hits,infinite-hits)!: remove the deprecated __hitIndex (#7419) ([f9b890d](https://github.com/algolia/instantsearch/commit/f9b890d212d5ae6c5cedd1463e1d102adb188055)), closes [#7419](https://github.com/algolia/instantsearch/issues/7419) [#5495](https://github.com/algolia/instantsearch/issues/5495)
-* refactor(hits)!: share the default hit component across flavors (#7411) ([2e651ec](https://github.com/algolia/instantsearch/commit/2e651eca4321a8af42e3c13aae677b937b471d38)), closes [#7411](https://github.com/algolia/instantsearch/issues/7411)
-* refactor(core)!: replace IE11 polyfills with native methods (#7399) ([3f8400c](https://github.com/algolia/instantsearch/commit/3f8400c0aecb795e387d38290d8f34113beaf2f4)), closes [#7399](https://github.com/algolia/instantsearch/issues/7399)
-* feat!: drop support for algoliasearch v3 (#7407) ([37bfc77](https://github.com/algolia/instantsearch/commit/37bfc779b761b73fe41e90c09720d4eb26930638)), closes [#7407](https://github.com/algolia/instantsearch/issues/7407) [#7406](https://github.com/algolia/instantsearch/issues/7406) [#7385](https://github.com/algolia/instantsearch/issues/7385)
-* fix(instantsearch)!: remove the legacy insightsClient [FX-4099] (#7394) ([100f010](https://github.com/algolia/instantsearch/commit/100f010248665200d32b98f24b1c3fd8365ab907)), closes [#7394](https://github.com/algolia/instantsearch/issues/7394) [#6403](https://github.com/algolia/instantsearch/issues/6403) [#6462](https://github.com/algolia/instantsearch/issues/6462)
-* fix(instantsearch)!: make search.helper the helper that sends the requests [FX-4097] (#7392) ([dd48215](https://github.com/algolia/instantsearch/commit/dd4821516e48d1dac8de6c3bd19bbef406d55ef6)), closes [#7392](https://github.com/algolia/instantsearch/issues/7392) [#6516](https://github.com/algolia/instantsearch/issues/6516)
-* fix(routing)!: replace qs with a built-in query string codec (#7401) ([1102c1e](https://github.com/algolia/instantsearch/commit/1102c1e8a3ab0e849a5a83f96d51661f9cd1be4a)), closes [#7401](https://github.com/algolia/instantsearch/issues/7401)
-* fix(algoliasearch-helper)!: only call client.search for facet values [FX-4100] (#7385) ([aa706e9](https://github.com/algolia/instantsearch/commit/aa706e9ab3ac72471a290f91f07018a9e1004dc3)), closes [#7385](https://github.com/algolia/instantsearch/issues/7385) [#6465](https://github.com/algolia/instantsearch/issues/6465)
-* fix(errors)!: emit errors directly ([80d4ede](https://github.com/algolia/instantsearch/commit/80d4ede1b4a80a78baaa84f64a5545030649866d)), closes [#6472](https://github.com/algolia/instantsearch/issues/6472)
-* fix(algoliasearch-helper)!: always persist the hierarchical root count ([a3688a4](https://github.com/algolia/instantsearch/commit/a3688a48a72ef9dcd8008117991657a77c654efc)), closes [#6478](https://github.com/algolia/instantsearch/issues/6478)
-* fix(instantsearch)!: remove future.preserveSharedStateOnUnmount ([a0dfce7](https://github.com/algolia/instantsearch/commit/a0dfce708661c0d60ae56ff0f1ddedf2a08c5375)), closes [#6488](https://github.com/algolia/instantsearch/issues/6488)
-* fix(insights)!: remove the insights helper and the hits click listener ([a8e6501](https://github.com/algolia/instantsearch/commit/a8e6501aee386aae0c5a08b519c69aa76a791e18))
-* fix(insights)!: remove bindEvent ([f55ac8e](https://github.com/algolia/instantsearch/commit/f55ac8e79d4d6e8f5c18b0cd588703fa23fb68d7))
-* fix(instantsearch)!: remove templatesConfig and numberLocale ([0034c08](https://github.com/algolia/instantsearch/commit/0034c08caee939f225c06cc6f7b0c0c3478898fe))
-* fix(templates)!: remove Hogan.js ([3192304](https://github.com/algolia/instantsearch/commit/319230481d3d1eddf06fe86613672edec57489ad))
-* fix(connectors)!: update the connector render states for v5 [FX-4096] (#7383) ([aa23e68](https://github.com/algolia/instantsearch/commit/aa23e6892f335a13e2af3ed319f35504edfdd197)), closes [#7383](https://github.com/algolia/instantsearch/issues/7383)
-* fix(widgets)!: remove deprecated autocomplete aliases and chat shims ([e71bbc2](https://github.com/algolia/instantsearch/commit/e71bbc2efefb89fd515d47da5c822b497be47d08))
-* fix(connectors)!: remove deprecated render state fields ([0528206](https://github.com/algolia/instantsearch/commit/052820626cb49dfcb500694292c9a340a33ff309))
-* fix(instantsearch)!: remove deprecated instance and index APIs ([fe4f9fb](https://github.com/algolia/instantsearch/commit/fe4f9fb6a2a901b18f8518e560f0302a469d3759))
-* fix(widgets)!: remove filter suggestions ([9100931](https://github.com/algolia/instantsearch/commit/910093119344dbda1aa599f58793e56e6fe907df))
-* fix(widgets)!: remove experimental widgets ([eb36cb7](https://github.com/algolia/instantsearch/commit/eb36cb719b7338a954869abf9d378f658666836d))
-* fix(widgets)!: remove answers widget ([d626e74](https://github.com/algolia/instantsearch/commit/d626e74d0fc6c3f963ff73b0775a3917383715b1))
-* fix(widgets)!: remove analytics widget ([a624d6b](https://github.com/algolia/instantsearch/commit/a624d6bff04f72dc93f3a66c803fdd8a4d5d821a))
-* fix(widgets)!: remove places widget ([51f8b92](https://github.com/algolia/instantsearch/commit/51f8b92a2e342b236c6269dc3ac9ee319cbb1ec6))
-
-
-### Features
-
-* drop ie11 support ([#7113](https://github.com/algolia/instantsearch/issues/7113)) ([eb9972a](https://github.com/algolia/instantsearch/commit/eb9972a3666103aa1f5797fa614618a306c1f2cf))
-* **ui-components:** shared factories for the classic refinement widgets ([#7413](https://github.com/algolia/instantsearch/issues/7413)) ([b8a140a](https://github.com/algolia/instantsearch/commit/b8a140a2c6668a25c7449d4c69f75e04c3b6474f))
-
-
-### BREAKING CHANGES
-
-* the `item` template of `hits` and `infiniteHits` no
-longer receives `__hitIndex`. Use `__position`, the position of the hit
-across pages, starting at 1.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* feat(codemods): rewrite __hitIndex to __position - 1
-
-Instead of leaving a TODO, the is-v4-to-v5 codemod now rewrites
-`hit.__hitIndex` to `hit.__position - 1`, and `hit.__hitIndex + 1` to
-`hit.__position`. `__position` starts at 1 and counts across pages, so
-the values match on the first page of `hits`, and in `infiniteHits`
-lists that start at the first page.
-
-Where `__hitIndex` can't be rewritten in place, like when it is
-destructured, the codemod still leaves a TODO, which now says
-`__position - 1`.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* test(hits,infinite-hits): drop the tests checking for no __hitIndex
-
-They only checked that the item templates don't get `__hitIndex`
-anymore. `__position` stays covered by the insights payload
-expectations of both widgets.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* fix(codemods): rewrite bracket access to __hitIndex too
-
-`hit['__hitIndex']` was neither rewritten nor flagged with a TODO. It is
-now rewritten like `hit.__hitIndex`, to `hit['__position'] - 1`.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* docs(codemods): mention transformItems in the __hitIndex caveat
-
-`__position` is set before `transformItems` runs, so `__position - 1`
-also differs from the old `__hitIndex` when `transformItems` filters or
-reorders the hits, not only after the first page of `hits`.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* fix(codemods): leave optional __hitIndex accesses as TODOs
-
-Rewriting `hit?.__hitIndex` to `hit?.__position - 1` turned a missing
-hit into `NaN`, so a fallback like `hit?.__hitIndex ?? 0` stopped
-working. Accesses in an optional chain, including `hit?.['__hitIndex']`,
-now get the TODO comment instead.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-* in React InstantSearch, the default placeholder of
-`Hits` and `InfiniteHits` (used when no `hitComponent` is given) now
-renders the full hit as JSON, like InstantSearch.js, instead of the
-first 100 characters wrapped in a `word-break` div.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-
-* refactor(hits)!: use the shared default hit in Vue InstantSearch
-
-`AisHits` now renders through `renderReactCompat` and only passes an
-`itemComponent` when the `item` slot is provided, so the shared default
-hit from `instantsearch-ui-components` renders otherwise.
-`AisInfiniteHits` uses the shared default hit as the `item` slot
-fallback. The common tests no longer normalize a Vue-specific default.
-* in Vue InstantSearch, the default placeholder of
-`AisHits` and `AisInfiniteHits` (used when no `item` slot is given) now
-renders the full hit as JSON, like the other flavors, instead of
-`objectID: …, index: …`.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-* `find`, `findIndex` and `isFiniteNumber` are no longer exported from `instantsearch-core`. Use `Array.prototype.find`, `Array.prototype.findIndex` and `Number.isFinite` instead.
-
-- algoliasearch-helper: remove the internal `find`, `findIndex` and `flat` functions in favor of `Array.prototype.find`, `findIndex` and `flat`
-- instantsearch-core: remove the `find`, `findIndex` and `isFiniteNumber` utils and update all call sites across packages
-- instantsearch-core: use `Object.assign` in `hydrateRecommendCache`
-
-Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
-* algoliasearch v3 is no longer supported: use algoliasearch v4 or v5. The `algoliasearch` peer dependency range of algoliasearch-helper, instantsearch.js, react-instantsearch-core, react-instantsearch and vue-instantsearch is now `>= 4 < 6`. The `ClientV3_4` type, exported from `algoliasearch-helper/types/algoliasearch`, instantsearch-core and instantsearch.js, is renamed to `ClientV4`.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-* `withInsights`, `inferInsightsPayload`, `connectHitsWithInsights` and `connectInfiniteHitsWithInsights` are removed from `instantsearch-core` and `instantsearch.js`, and the slots of Vue's `ais-hits` and `ais-infinite-hits` no longer receive `insights`. Use the `insights` option of InstantSearch and the `sendEvent` function from the render state or the slot instead.
-
-FX-4099
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* fix(instantsearch)!: remove the insightsClient option
-
-The `insightsClient` option of InstantSearch only fed the `insights()`
-render state function that `withInsights` added, and it was deprecated
-in favor of the `insights` option. InstantSearch no longer reads it or
-exposes `search.insightsClient`, and Vue's `ais-instant-search` drops
-the `insights-client` prop. The `insightsClient` of the insights
-middleware, passed through the `insights` option, is unchanged. The
-usage events no longer list the removed option among the ones they
-leave out.
-* the `insightsClient` option of InstantSearch, `search.insightsClient` and the `insights-client` prop of Vue's `ais-instant-search` are removed. Pass the client to the insights middleware instead, with `insights: { insightsClient }`.
-
-FX-4099
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-* `search.mainHelper` is removed, and `search.helper` is now the helper that sends the requests, which `search.mainHelper` was. Replace `search.mainHelper` with `search.helper`, and use `search.mainIndex.getHelper()` where you read the state or the results of the main index from `search.helper`.
-
-FX-4097
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-* `instantsearch-core` and `instantsearch.js` no longer depend on `qs` and `@types/qs`. If your code imports `qs`, add it to your own dependencies.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* test(routing): check that v5 writes and reads the URLs of v4
-
-The history router tests now use a URL that the v4.122.0 router wrote
-with `qs`. For the same route state, v5 writes the same URL. It reads
-that URL, and the same URL with raw brackets, `+` for spaces and
-lowercase escapes, to the same state as v4 does.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* chore(routing): credit qs in the query string codec
-
-The codec writes the qs@6.17.1 format, and its parsing is ported from
-qs. The file now says so and keeps the BSD 3-Clause notice of qs, which
-derived source has to retain. It's a regular comment, so minified
-bundles don't grow.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-
-* fix(routing): pass the codec to createURL and parseURL as qsModule
-
-Custom `createURL` and `parseURL` functions get `qsModule` again, now
-backed by the codec, so they keep working without importing `qs`. Its
-`stringify` supports the `addQueryPrefix` and `arrayFormat` (`indices`,
-`brackets`, `repeat`) options of `qs`, and its `parse` supports
-`ignoreQueryPrefix` and `arrayLimit`, which defaults to 99 (100 items).
-Other options are a TypeScript error and warn in development.
-
-The e-commerce examples use `qsModule` again, with the same URLs.
-* `qsModule` in the `createURL` and `parseURL` functions of the history router is a built-in codec instead of `qs`. It supports the `addQueryPrefix` and `arrayFormat` (`indices`, `brackets`, `repeat`) options of `stringify`, and `ignoreQueryPrefix` and `arrayLimit` of `parse`. For any other `qs` option, import `qs` yourself.
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-* `helper.searchForFacetValues`, used by searchable refinement lists, only calls `client.search` with `type: 'facet'` requests; the `client.searchForFacetValues` and `client.initIndex` fallbacks are removed. Custom search clients must handle facet requests in `search`. algoliasearch v3 clients, whose `search` only forwards `indexName` and `params`, can no longer search for facet values.
-
-FX-4100
-
-Co-authored-by: Cursor <cursoragent@cursor.com>
-* `error` listeners receive the `Error` directly. On the helper, replace `helper.on('error', ({ error }) => {})` with `helper.on('error', (error) => {})`. On the InstantSearch instance, read the error itself instead of `error.error`.
-
-FX-4094
-* `future.persistHierarchicalRootCount` and the helper's `persistHierarchicalRootCount` search results option are removed. The root level of a hierarchical facet always keeps its own count, as with `persistHierarchicalRootCount: true`.
-
-FX-4094
-* `future.preserveSharedStateOnUnmount` is removed and InstantSearch behaves as if it were `true`: removing a widget keeps the state that remaining widgets with the same attribute use. Remove the option from `instantsearch()`, `<InstantSearch>` and `<ais-instant-search>`.
-
-FX-4094
-* `instantsearch.insights()` is removed, along with
-`readDataAttributes`, `writeDataAttributes`, `serializePayload`,
-`deserializePayload` and `withInsightsListener`,
-and `data-insights-method` attributes are no longer read. Use `sendEvent`
-in templates, or the `insights` middleware.
-
-FX-4085
-* `bindEvent` is removed from the `hits` and `infiniteHits`
-render state and from template params; use `sendEvent` instead. The
-`TemplateWithBindEvent` type is renamed to `TemplateWithSendEvent`.
-
-FX-4085
-* the `numberLocale` option and the `templatesConfig`
-property of the InstantSearch instance are removed, and `templatesConfig`
-is no longer part of widgets' init and render options.
-
-FX-4085
-* Hogan.js templates are removed. String templates and
-strings returned by function templates are rendered as text, not HTML;
-use the `html` function or JSX for markup. The `templatesConfig` option
-of `prepareTemplateProps` and the `HoganHelpers` type are removed.
-
-FX-4085
-* the `hasMapMoveSinceLastRefine` render-state property of
-connectGeoSearch (and useGeoSearch) is renamed to `hasMapMovedSinceLastRefine`.
-The old name is removed without an alias.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-
-* fix(widgets)!: replace remaining hasRefinements with canRefine [FX-4096]
-* **core:** `instantsearch.js/es/helpers/highlight`, `es/helpers/reverseHighlight`, `es/helpers/snippet`, `es/helpers/reverseSnippet` and `es/lib/suit` are removed. Import `highlight`, `snippet`, `reverseHighlight` and `reverseSnippet` from `instantsearch.js/es/helpers` or from `instantsearch-core`.
-
-Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
-* `EXPERIMENTAL_autocomplete` (instantsearch.js) and
-`EXPERIMENTAL_Autocomplete` (React InstantSearch) are removed; use
-`autocomplete` and `Autocomplete`. Chat tool and empty components now only
-receive `context`; the deprecated root props (`status`, `tools`, `onClose`,
-...), `ChatEmptyProps` and the `DisplayResultsToolType` export are removed.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-* the following deprecated connector render state fields are removed:
-
-- `hits` from `connectHits` and `connectInfiniteHits` (and `useHits` / `useInfiniteHits`). Use `items`.
-- `hasNoResults` from `connectSortBy`, `connectRatingMenu`, `connectNumericMenu` and `connectHitsPerPage` (and the Vue `has-no-results` slot prop of `ais-sort-by` / `ais-hits-per-page`). Use `canRefine`.
-- `hasRefinements` from `connectClearRefinements`. Use `canRefine`.
-- `isSearchStalled` from `connectSearchBox` (and `useSearchBox`). Use `instantSearchInstance.status === 'stalled'` (`useInstantSearch().status` in React).
-- the `Hits` type. Use `Hit[]`.
-- the `ToggleRefinementConnector` / `ToggleRefinementWidgetDescription` re-exports from `connectors/toggle-refinement/types`. Import them from `connectToggleRefinement`.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-* the following deprecated APIs are removed:
-
-- `searchFunction` option (and the React/Vue `searchFunction` / `search-function` props). Use `onStateChange` instead.
-- `addWidget()` / `removeWidget()`. Use `addWidgets([widget])` / `removeWidgets([widget])`.
-- `EXPERIMENTAL_use()`. Use `use()`.
-- `_isSearchStalled`. Use `status === 'stalled'`.
-- `EXPERIMENTAL_isolated` on the `index` widget. Use `isolated`.
-- `getWidgetState` (on the `index` widget and as a widget lifecycle hook). Use `getWidgetUiState`.
-- `searchMetadata` in widget init/render options. Use `status`.
-- the `searchParameters` option warning (the option itself was removed in v4). Use the `configure` widget.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-* the filterSuggestions widget, connectFilterSuggestions, useFilterSuggestions and FilterSuggestions no longer exist
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-* experimental configure related items is replaced with related products
-* experimental dynamic widgets is replaced with dynamic widgets
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-* the answers widget no longer exists
-* the findAnswers in the helper no longer exists
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-* the analytics widget no longer exists
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-* the places widget no longer exists
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-* instantsearch.js no longer exposes the modules that moved to instantsearch-core at their old deep paths (`instantsearch.js/es/connectors/<name>/connect<Name>`, `es/lib/utils/*`, `es/lib/chat`, `es/lib/ai-lite`, `es/lib/tasks`, `es/lib/infiniteHitsCache`, `es/middlewares`, and the type modules under `es/types`). Import them from `instantsearch-core` instead. instantsearch-ui-components no longer re-exports the chat types and helpers that moved to core (`find`, `startsWith`, `addAbsolutePosition`, `collectChatRecords`, `getPromptSuggestionHits`, `UIMessage`, `ChatState`, ...); import them from `instantsearch-core`.
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-
-* fix(tests): import core test helper by relative path
-
-instantsearch-core's exports map does not expose test/, so
-instantsearch-core/test/createWidget failed to resolve with
-ERR_PACKAGE_PATH_NOT_EXPORTED and broke every suite that loads
-@instantsearch/testutils.
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-* browser support is now: "chrome >= 60, firefox >= 55, safari >= 12.2, not op_mini all". If you need any lower browser support, ensure you run the package through a bundler and/or transformer.
-
-Co-authored-by: Haroen Viaene <hello@haroen.me>
-Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 
 
 
@@ -1089,14 +251,14 @@ Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 
 ### Bug Fixes
 
-* **chat:** type provider metadata as JSON so messages fit AI SDK types [FX-4077] ([#7352](https://github.com/algolia/instantsearch/issues/7352)) ([d5fd7bb](https://github.com/algolia/instantsearch/commit/d5fd7bb282f394bc9ce4ccd7a4f5e1b429dd9417))
-* **chat:** wait for the server's result before answering an unknown tool [FX-4079] ([#7350](https://github.com/algolia/instantsearch/issues/7350)) ([99feebb](https://github.com/algolia/instantsearch/commit/99feebbb77a0f34d1f1427d4aad934000af00d08))
+* **chat:** type provider metadata as JSON so messages fit AI SDK types ([#7352](https://github.com/algolia/instantsearch/issues/7352)) ([d5fd7bb](https://github.com/algolia/instantsearch/commit/d5fd7bb282f394bc9ce4ccd7a4f5e1b429dd9417))
+* **chat:** wait for the server's result before answering an unknown tool ([#7350](https://github.com/algolia/instantsearch/issues/7350)) ([99feebb](https://github.com/algolia/instantsearch/commit/99feebbb77a0f34d1f1427d4aad934000af00d08))
 * **recommend:** attribute merged hits to their source queryID ([#7361](https://github.com/algolia/instantsearch/issues/7361)) ([b3bc839](https://github.com/algolia/instantsearch/commit/b3bc8399c7c246dc4bfcb10c63faf2f8f40acbf0))
 
 
 ### Features
 
-* **autocomplete:** add submitTarget option to keep queries in the autocomplete [FX-4090] ([#7372](https://github.com/algolia/instantsearch/issues/7372)) ([8a54a31](https://github.com/algolia/instantsearch/commit/8a54a31f58abae4e4bc835fd4e382ea01e49c6d6))
+* **autocomplete:** add submitTarget option to keep queries in the autocomplete ([#7372](https://github.com/algolia/instantsearch/issues/7372)) ([8a54a31](https://github.com/algolia/instantsearch/commit/8a54a31f58abae4e4bc835fd4e382ea01e49c6d6))
 
 
 
@@ -1108,7 +270,7 @@ Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 ### Features
 
 * **chat:** add accessible names to the launcher and carousel buttons ([#7332](https://github.com/algolia/instantsearch/issues/7332)) ([7780406](https://github.com/algolia/instantsearch/commit/7780406c56c96b1d2287a38b5e26dce9229da720))
-* **vue:** add CompareBar and ResultCard, with common tests [FX-4089] ([#7340](https://github.com/algolia/instantsearch/issues/7340)) ([1598f50](https://github.com/algolia/instantsearch/commit/1598f5096266c4c8ad7e9ff92da7892ddb664f6d))
+* **vue:** add CompareBar and ResultCard, with common tests ([#7340](https://github.com/algolia/instantsearch/issues/7340)) ([1598f50](https://github.com/algolia/instantsearch/commit/1598f5096266c4c8ad7e9ff92da7892ddb664f6d))
 
 
 
@@ -1191,7 +353,7 @@ Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 
 ### Bug Fixes
 
-* **chat:** Grouped Results renaming follow up [FX-4013] ([#7245](https://github.com/algolia/instantsearch/issues/7245)) ([9471c07](https://github.com/algolia/instantsearch/commit/9471c078b8c34dc6d87caf4fcbbb65e6b27da8cb))
+* **chat:** Grouped Results renaming follow up ([#7245](https://github.com/algolia/instantsearch/issues/7245)) ([9471c07](https://github.com/algolia/instantsearch/commit/9471c078b8c34dc6d87caf4fcbbb65e6b27da8cb))
 
 
 ### Features
