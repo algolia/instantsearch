@@ -67,6 +67,7 @@ export { default as trendingItems } from './trending-items/trending-items';
 export { default as voiceSearch } from './voice-search/voice-search';
 export { default as frequentlyBoughtTogether } from './frequently-bought-together/frequently-bought-together';
 export { default as lookingSimilar } from './looking-similar/looking-similar';
+export { default as recommendedForYou } from './recommended-for-you/recommended-for-you';
 export { default as chat } from './chat/chat';
 export { default as promptSuggestions } from './prompt-suggestions/prompt-suggestions';
 export { default as resultCard } from './result-card/result-card';

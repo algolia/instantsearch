@@ -371,6 +371,8 @@ const testSetups: TestSetupsMap<TestSuites, 'react'> = {
       </InstantSearch>
     );
   },
+  // The React widget comes in its own change.
+  createRecommendedForYouWidgetTests() {},
   createLookingSimilarWidgetTests({ instantSearchOptions, widgetParams }) {
     render(
       <InstantSearch {...instantSearchOptions}>
@@ -594,6 +596,10 @@ const testOptions: TestOptionsMap<TestSuites> = {
   createTrendingItemsWidgetTests: { act },
   createTrendingFacetsWidgetTests: { act },
   createLookingSimilarWidgetTests: { act },
+  createRecommendedForYouWidgetTests: {
+    act,
+    skippedTests: { 'RecommendedForYou widget common tests': true },
+  },
   createPoweredByWidgetTests: { act },
   createMenuSelectWidgetTests: {
     act,

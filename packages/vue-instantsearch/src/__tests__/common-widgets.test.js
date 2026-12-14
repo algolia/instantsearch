@@ -595,6 +595,8 @@ const testSetups = {
 
     await nextTick();
   },
+  // The Vue component comes in its own change.
+  createRecommendedForYouWidgetTests() {},
   async createLookingSimilarWidgetTests({
     instantSearchOptions,
     widgetParams,
@@ -883,6 +885,9 @@ const testOptions = {
   createTrendingItemsWidgetTests: undefined,
   createTrendingFacetsWidgetTests: undefined,
   createLookingSimilarWidgetTests: undefined,
+  createRecommendedForYouWidgetTests: {
+    skippedTests: { 'RecommendedForYou widget common tests': true },
+  },
   createPoweredByWidgetTests: undefined,
   createDynamicWidgetsWidgetTests: undefined,
   createChatWidgetTests: {
