@@ -14,7 +14,7 @@ import {
   type TaskTransportOptions,
 } from 'instantsearch.js/es/lib/tasks';
 
-import type { TasksConnectorParams } from 'instantsearch.js/es/connectors/tasks/connectTasks';
+import type { TaskConnectorParams } from 'instantsearch.js/es/connectors/task/connectTask';
 
 describe('tasks public types', () => {
   it('supports default, custom, prepared, and combined agent configuration', () => {
@@ -39,7 +39,7 @@ describe('tasks public types', () => {
     };
     const defaultTransport = new DefaultTaskTransport();
     const customTransport = new DefaultTaskTransport(transport);
-    const combined: TasksConnectorParams = {
+    const combined: TaskConnectorParams = {
       agentId: 'agent',
       transport,
       task: 'generate',
@@ -49,7 +49,7 @@ describe('tasks public types', () => {
       api: '/custom/tasks',
       prepareSendMessagesRequest: (body) => ({ body: { ...body } }),
     };
-    const releasedPreparation: TasksConnectorParams = {
+    const releasedPreparation: TaskConnectorParams = {
       transport: releasedTransport,
       task: 'generate',
     };

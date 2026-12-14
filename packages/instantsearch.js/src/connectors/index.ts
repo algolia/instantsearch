@@ -59,7 +59,7 @@ export { default as connectRecommendedForYou } from './recommended-for-you/conne
 export { default as connectChat } from './chat/connectChat';
 export { default as connectPromptSuggestions } from './prompt-suggestions/connectPromptSuggestions';
 export { default as connectResultCard } from './result-card/connectResultCard';
-export { default as connectTasks } from './tasks/connectTasks';
+export { default as connectTask } from './task/connectTask';
 export { default as connectFeeds } from './feeds/connectFeeds';
 export { default as connectChatTrigger } from './chat/connectChatTrigger';
 export { default as connectCompare } from './compare/connectCompare';
