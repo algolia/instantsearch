@@ -1,1 +1,1 @@
-export default '7.56.0';
+export default '8.0.0-beta.1';

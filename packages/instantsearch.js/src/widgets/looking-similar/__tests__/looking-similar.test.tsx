@@ -6,7 +6,7 @@ import { createRecommendSearchClient } from '@instantsearch/mocks/fixtures';
 import { wait } from '@instantsearch/testutils';
 import { h } from 'preact';
 
-import instantsearch from '../../../index.es';
+import { instantsearch } from '../../../index.es';
 import { carousel } from '../../../templates';
 import lookingSimilar from '../looking-similar';
 
@@ -108,13 +108,7 @@ describe('lookingSimilar', () => {
 
       search.addWidgets([widget]);
 
-      // @MAJOR Once Hogan.js and string-based templates are removed,
-      // `search.start()` can be moved to the test body and the following
-      // assertion can go away.
-      expect(async () => {
-        search.start();
-        await wait(0);
-      }).not.toWarnDev();
+      search.start();
 
       await wait(0);
 
@@ -337,7 +331,7 @@ describe('lookingSimilar', () => {
       expect(item).not.toBeNull();
 
       // A search renders every widget again.
-      search.mainHelper!.setQuery('query').search();
+      search.helper!.setQuery('query').search();
       await wait(0);
 
       expect(container.querySelector('.ais-Carousel-list')).toBe(list);

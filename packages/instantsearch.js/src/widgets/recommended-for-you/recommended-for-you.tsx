@@ -1,30 +1,22 @@
 /** @jsx h */
 
+import { connectRecommendedForYou } from 'instantsearch-core';
+import { createDocumentationMessageGenerator } from 'instantsearch-core/internal';
 import { createRecommendedForYouComponent } from 'instantsearch-ui-components';
 import { Fragment, h, render } from 'preact';
 
 import TemplateComponent from '../../components/Template/Template';
-import connectRecommendedForYou from '../../connectors/recommended-for-you/connectRecommendedForYou';
 import { prepareTemplateProps } from '../../lib/templating';
-import {
-  getContainerNode,
-  createDocumentationMessageGenerator,
-} from '../../lib/utils';
+import { getContainerNode } from '../../lib/utils';
 
+import type { PreparedTemplateProps } from '../../lib/templating';
+import type { Template, TemplateWithSendEvent } from '../../types';
 import type {
   RecommendedForYouWidgetDescription,
   RecommendedForYouConnectorParams,
   RecommendedForYouRenderState,
-} from '../../connectors/recommended-for-you/connectRecommendedForYou';
-import type { PreparedTemplateProps } from '../../lib/templating';
-import type {
-  Template,
-  WidgetFactory,
-  Renderer,
-  BaseHit,
-  Hit,
-  TemplateWithBindEvent,
-} from '../../types';
+} from 'instantsearch-core';
+import type { WidgetFactory, Hit, Renderer, BaseHit } from 'instantsearch-core';
 import type {
   RecommendClassNames,
   RecommendedForYouProps as RecommendedForYouUiProps,
@@ -72,7 +64,6 @@ function createRenderer<THit extends NonNullable<object> = BaseHit>({
         defaultTemplates: {} as unknown as Required<
           RecommendedForYouTemplates<THit>
         >,
-        templatesConfig: instantSearchInstance.templatesConfig,
         templates,
       });
 
@@ -214,7 +205,7 @@ export type RecommendedForYouTemplates<
   /**
    * Template to use for each result. This template will receive an object containing a single record.
    */
-  item: TemplateWithBindEvent<Hit<THit>>;
+  item: TemplateWithSendEvent<Hit<THit>>;
 
   /**
    * Template to use to wrap all items.
@@ -269,7 +260,6 @@ export default (function recommendedForYou<
     limit,
     queryParameters,
     threshold,
-    escapeHTML,
     transformItems,
     templates = {},
     cssClasses = {},
@@ -297,7 +287,6 @@ export default (function recommendedForYou<
       limit,
       queryParameters,
       threshold,
-      escapeHTML,
       transformItems,
     }),
     $$widgetType: 'ais.recommendedForYou',

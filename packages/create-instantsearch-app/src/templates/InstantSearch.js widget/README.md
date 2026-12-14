@@ -19,8 +19,8 @@ yarn add {{ packageName }}
 ### Usage
 
 ```js
-import instantsearch from 'instantsearch.js';
-import algoliasearch from 'algoliasearch/lite';
+import { instantsearch } from 'instantsearch.js';
+import { liteClient as algoliasearch } from 'algoliasearch/lite';
 import { {{ camelCaseName }} } from '{{ packageName }}';
 
 const searchClient = algoliasearch('appId', 'apiKey');

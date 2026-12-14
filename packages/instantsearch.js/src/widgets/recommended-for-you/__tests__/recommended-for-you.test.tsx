@@ -6,7 +6,7 @@ import { createRecommendSearchClient } from '@instantsearch/mocks/fixtures';
 import { wait } from '@instantsearch/testutils/wait';
 import { h } from 'preact';
 
-import instantsearch from '../../../index.es';
+import { instantsearch } from '../../../index.es';
 import { carousel } from '../../../templates';
 import recommendedForYou from '../recommended-for-you';
 
@@ -384,7 +384,7 @@ describe('recommendedForYou', () => {
       expect(item).not.toBeNull();
 
       // A search renders every widget again.
-      search.mainHelper!.setQuery('query').search();
+      search.helper!.setQuery('query').search();
       await wait(0);
 
       expect(container.querySelector('.ais-Carousel-list')).toBe(list);

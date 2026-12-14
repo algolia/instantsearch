@@ -1,7 +1,12 @@
 import { liteClient as algoliasearch } from 'algoliasearch/lite';
-import instantsearch from 'instantsearch.js';
-import { connectChatTrigger } from 'instantsearch.js/es/connectors';
-import { chat, configure, hits, searchBox } from 'instantsearch.js/es/widgets';
+import {
+  chat,
+  configure,
+  connectChatTrigger,
+  hits,
+  instantsearch,
+  searchBox,
+} from 'instantsearch.js';
 
 import 'instantsearch.css/themes/satellite.css';
 

@@ -5,11 +5,11 @@ import {
   useRecommendedForYou,
 } from 'react-instantsearch-core';
 
+import type { BaseHit } from 'instantsearch-core';
 import type {
   RecommendedForYouProps as RecommendedForYouUiComponentProps,
   Pragma,
 } from 'instantsearch-ui-components';
-import type { BaseHit } from 'instantsearch.js';
 import type { UseRecommendedForYouProps } from 'react-instantsearch-core';
 
 type UiProps<TItem extends BaseHit> = Pick<
@@ -43,7 +43,6 @@ export function RecommendedForYou<TItem extends BaseHit = BaseHit>({
   limit,
   threshold,
   queryParameters,
-  escapeHTML,
   transformItems,
   itemComponent,
   headerComponent,
@@ -57,7 +56,6 @@ export function RecommendedForYou<TItem extends BaseHit = BaseHit>({
       limit,
       threshold,
       queryParameters,
-      escapeHTML,
       transformItems,
     },
     { $$widgetType: 'ais.recommendedForYou' }

@@ -211,7 +211,6 @@ export function createOptionsTests(
           },
           threshold: 80,
           limit: 3,
-          escapeHTML: false,
         },
       });
 
@@ -234,7 +233,7 @@ export function createOptionsTests(
       ]);
     });
 
-    test('escapes the hits but sends no highlight tags when `escapeHTML` is true', async () => {
+    test('does not escape the hits and sends no highlight tags', async () => {
       const searchClient = createRecommendSearchClient();
       let recommendItems: Parameters<
         NonNullable<
@@ -253,7 +252,6 @@ export function createOptionsTests(
             recommendItems = items;
             return items;
           },
-          escapeHTML: true,
         },
       });
 
@@ -270,7 +268,7 @@ export function createOptionsTests(
       expect(recommendItems[0]._highlightResult!.name).toEqual({
         matchLevel: 'none',
         matchedWords: [],
-        value: '&lt;em&gt;Moschino Love&lt;/em&gt; – Shoulder bag',
+        value: '<em>Moschino Love</em> – Shoulder bag',
       });
     });
   });

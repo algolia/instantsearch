@@ -38,6 +38,32 @@ describe('renderReactCompat', () => {
     });
   });
 
+  describe('boolean props', () => {
+    it('renders camelCase boolean attributes in lowercase on elements', () => {
+      const wrapper = mountReact((h) =>
+        h('form', { noValidate: true }, h('input', { readOnly: true }))
+      );
+
+      expect(wrapper.find('form').element.hasAttribute('novalidate')).toBe(
+        true
+      );
+      expect(wrapper.find('input').element.hasAttribute('readonly')).toBe(true);
+    });
+
+    it('keeps the name of camelCase boolean props on components', () => {
+      const Child = {
+        props: { showNavigation: { type: Boolean, default: true } },
+        render: renderReactCompat(function (h) {
+          return h('span', {}, String(this.showNavigation));
+        }),
+      };
+
+      const wrapper = mountReact((h) => h(Child, { showNavigation: false }));
+
+      expect(wrapper.text()).toBe('false');
+    });
+  });
+
   describe('events', () => {
     it('listens in the capture phase for `on*Capture` handlers', () => {
       const calls = [];

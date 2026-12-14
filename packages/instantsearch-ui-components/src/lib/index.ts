@@ -1,3 +1,4 @@
 export * from './cx';
+export * from './isModifierClick';
 export * from './stickToBottom';
-export * from './utils';
+export * from './stats';

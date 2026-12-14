@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import {
   Chat,
   Configure,
+  type Hit,
   Hits,
   InstantSearch,
   SearchBox,
@@ -13,8 +14,6 @@ import {
 
 import 'instantsearch.css/themes/satellite.css';
 import './App.css';
-
-import type { Hit } from 'instantsearch.js';
 
 const searchClient = algoliasearch(
   'latency',

@@ -11,7 +11,7 @@ import React from 'react';
 import { Carousel } from '../../components/Carousel';
 import { TrendingItems } from '../TrendingItems';
 
-import type { Hit } from 'instantsearch.js';
+import type { Hit } from 'instantsearch-core';
 
 describe('TrendingItems', () => {
   test('renders with translations', async () => {

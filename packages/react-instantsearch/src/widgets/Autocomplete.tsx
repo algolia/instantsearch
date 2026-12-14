@@ -1,4 +1,10 @@
 import {
+  getPromptSuggestionHits,
+  isPromptSuggestion,
+  openChat,
+  warn,
+} from 'instantsearch-core/internal';
+import {
   createAutocompleteComponent,
   createAutocompleteDetachedContainerComponent,
   createAutocompleteDetachedOverlayComponent,
@@ -13,12 +19,8 @@ import {
   createAutocompleteStorage,
   createRecentSearchStorage,
   cx,
-  getPromptSuggestionHits,
-  isPromptSuggestion,
   isSameQuery,
 } from 'instantsearch-ui-components';
-import { isChatBusy, openChat } from 'instantsearch.js/es/lib/chat';
-import { deprecate, warn } from 'instantsearch.js/es/lib/utils';
 import React, {
   createElement,
   Fragment,
@@ -44,6 +46,9 @@ import { Highlight } from './Highlight';
 import { ReverseHighlight } from './ReverseHighlight';
 
 import type { PlainSearchParameters } from 'algoliasearch-helper';
+import type { BaseHit, Hit, IndexUiState } from 'instantsearch-core';
+import type { TransformItemsIndicesConfig } from 'instantsearch-core';
+import type { ChatRenderState } from 'instantsearch-core';
 import type {
   AutocompleteIndexClassNames,
   AutocompleteIndexConfig,
@@ -51,9 +56,6 @@ import type {
   AutocompleteClassNames,
   AutocompleteIndexProps,
 } from 'instantsearch-ui-components';
-import type { BaseHit, Hit, IndexUiState } from 'instantsearch.js';
-import type { TransformItemsIndicesConfig } from 'instantsearch.js/es/connectors/autocomplete/connectAutocomplete';
-import type { ChatRenderState } from 'instantsearch.js/es/connectors/chat/connectChat';
 import type { ComponentProps } from 'react';
 
 const AutocompleteUiComponent = createAutocompleteComponent({
@@ -956,12 +958,6 @@ export function Autocomplete<TItem extends BaseHit = BaseHit>(
   );
 }
 
-/** @deprecated use Autocomplete instead */
-export const EXPERIMENTAL_Autocomplete = deprecate(
-  Autocomplete,
-  'EXPERIMENTAL_Autocomplete is no longer experimental. Please use Autocomplete instead.'
-);
-
 function InnerAutocomplete<TItem extends BaseHit = BaseHit>({
   indicesConfig,
   refineSearchBox,
@@ -1020,7 +1016,9 @@ function InnerAutocomplete<TItem extends BaseHit = BaseHit>({
   const promptSuggestionsIndexName = showPromptSuggestions?.indexName;
   const promptSuggestionsLimit =
     showPromptSuggestions?.searchParameters?.hitsPerPage ?? 3;
-  const indicesForPanel = useMemo(
+  const indicesForPanel = useMemo<
+    ReturnType<typeof useAutocomplete>['indices']
+  >(
     () =>
       indices.map((index) => {
         const dedupedHits =
@@ -1047,7 +1045,7 @@ function InnerAutocomplete<TItem extends BaseHit = BaseHit>({
               { objectID: string } & Record<string, unknown>
             >,
             limit: promptSuggestionsLimit,
-          }),
+          }) as typeof dedupedHits,
         };
       }),
     [
@@ -1309,7 +1307,6 @@ function InnerAutocomplete<TItem extends BaseHit = BaseHit>({
             }
           : undefined
       }
-      aiModeButtonDisabled={aiMode ? isChatBusy(chatRenderState) : undefined}
       classNames={classNames}
     />
   );
@@ -1324,12 +1321,7 @@ function InnerAutocomplete<TItem extends BaseHit = BaseHit>({
       }}
     >
       {PanelComponent ? (
-        <PanelComponent
-          elements={elements}
-          indices={
-            indicesForPanel as ReturnType<typeof useAutocomplete>['indices']
-          }
-        />
+        <PanelComponent elements={elements} indices={indicesForPanel} />
       ) : (
         Object.keys(elements).map((elementId) => elements[elementId])
       )}

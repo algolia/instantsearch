@@ -1,14 +1,14 @@
-import connectRecommendedForYou from 'instantsearch.js/es/connectors/recommended-for-you/connectRecommendedForYou';
+import { connectRecommendedForYou } from 'instantsearch-core';
 
 import { useConnector } from '../hooks/useConnector';
 
 import type { AdditionalWidgetProperties } from '../hooks/useConnector';
-import type { BaseHit } from 'instantsearch.js';
 import type {
   RecommendedForYouConnector,
   RecommendedForYouConnectorParams,
   RecommendedForYouWidgetDescription,
-} from 'instantsearch.js/es/connectors/recommended-for-you/connectRecommendedForYou';
+} from 'instantsearch-core';
+import type { BaseHit } from 'instantsearch-core';
 
 export type UseRecommendedForYouProps<THit extends BaseHit = BaseHit> =
   RecommendedForYouConnectorParams<THit>;

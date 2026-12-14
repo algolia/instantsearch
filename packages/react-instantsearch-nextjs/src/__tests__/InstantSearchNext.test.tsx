@@ -8,13 +8,13 @@ import {
 } from '@instantsearch/mocks';
 import { wait } from '@instantsearch/testutils';
 import { act, render } from '@testing-library/react';
-import { resetWidgetId } from 'instantsearch.js/es/lib/utils';
+import { resetWidgetId } from 'instantsearch-core/internal';
 import React from 'react';
 import { RelatedProducts, SearchBox, TrendingItems } from 'react-instantsearch';
 
 import { InstantSearchNext } from '../InstantSearchNext';
 
-import type { InitialResults } from 'instantsearch.js';
+import type { InitialResults } from 'instantsearch-core';
 
 const InstantSearchInitialResults = Symbol.for('InstantSearchInitialResults');
 declare global {
