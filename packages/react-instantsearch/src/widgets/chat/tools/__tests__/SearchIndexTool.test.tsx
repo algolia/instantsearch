@@ -2,7 +2,6 @@
  * @jest-environment @instantsearch/testutils/jest-environment-jsdom.ts
  */
 
-import { chatToolProps } from '@instantsearch/testutils';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
@@ -12,16 +11,18 @@ import { createCarouselTool } from '../SearchIndexTool';
 import type {
   ChatComponentContext,
   ClientSideToolComponentProps,
-} from 'instantsearch-ui-components';
+} from 'instantsearch-core';
 
-// The turn state is left out so `chatToolProps` derives it from `status`,
-// keeping a fixture from declaring a busy status and an idle turn at once.
-const metadata: Omit<
-  ChatComponentContext,
-  'hasActiveReasoning' | 'isBusy' | 'lastMessage' | 'phase' | 'showLoader'
-> = {
+// An idle turn, the state tool layouts render settled output in.
+const metadata: ChatComponentContext &
+  Pick<ClientSideToolComponentProps['context'], 'parentMessage'> = {
   messages: [],
   status: 'ready',
+  phase: 'idle',
+  hasActiveReasoning: false,
+  isBusy: false,
+  showLoader: false,
+  parentMessage: { id: 'parent', role: 'assistant', parts: [] },
   isClearing: false,
   open: true,
   maximized: false,
@@ -64,7 +65,7 @@ describe('createCarouselTool', () => {
 
       render(
         <LayoutComponent
-          {...chatToolProps({
+          context={{
             ...metadata,
             message,
             applyFilters: jest.fn(),
@@ -72,7 +73,7 @@ describe('createCarouselTool', () => {
             addToolResult: jest.fn(),
             setIndexUiState: jest.fn(),
             sendEvent: jest.fn(),
-          })}
+          }}
         />
       );
 
@@ -100,7 +101,7 @@ describe('createCarouselTool', () => {
 
       render(
         <LayoutComponent
-          {...chatToolProps({
+          context={{
             ...metadata,
             message,
             applyFilters: jest.fn(),
@@ -108,7 +109,7 @@ describe('createCarouselTool', () => {
             addToolResult: jest.fn(),
             setIndexUiState: jest.fn(),
             sendEvent: jest.fn(),
-          })}
+          }}
         />
       );
 
@@ -187,7 +188,7 @@ describe('createCarouselTool', () => {
 
         render(
           <LayoutComponent
-            {...chatToolProps({
+            context={{
               ...metadata,
               message,
               applyFilters,
@@ -195,7 +196,7 @@ describe('createCarouselTool', () => {
               addToolResult: jest.fn(),
               setIndexUiState: jest.fn(),
               sendEvent: jest.fn(),
-            })}
+            }}
           />
         );
 

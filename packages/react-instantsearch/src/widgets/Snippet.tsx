@@ -1,15 +1,11 @@
-import {
-  getHighlightedParts,
-  getPropertyByPath,
-  unescape,
-} from 'instantsearch.js/es/lib/utils';
+import { getHighlightedPartsForAttribute } from 'instantsearch-core/internal';
 import React from 'react';
 
-import { Snippet as SnippetUiComponent } from '../ui/Snippet';
+import { Snippet as SnippetUiComponent } from '../ui/Highlights';
 
 import type { PartialKeys } from '../types';
-import type { SnippetProps as SnippetUiComponentProps } from '../ui/Snippet';
-import type { BaseHit, Hit } from 'instantsearch.js';
+import type { SnippetProps as SnippetUiComponentProps } from '../ui/Highlights';
+import type { BaseHit, Hit } from 'instantsearch-core';
 
 export type SnippetProps<THit extends Hit<BaseHit>> = {
   hit: THit;
@@ -27,13 +23,11 @@ export function Snippet<THit extends Hit<BaseHit>>({
   separator,
   ...props
 }: SnippetProps<THit>) {
-  const property =
-    getPropertyByPath(hit._snippetResult, attribute as string) || [];
-  const properties = Array.isArray(property) ? property : [property];
-
-  const parts = properties.map((singleValue) =>
-    getHighlightedParts(unescape(singleValue.value || ''))
-  );
+  const parts = getHighlightedPartsForAttribute({
+    hit,
+    attribute: attribute as string,
+    resultAttribute: '_snippetResult',
+  });
 
   return (
     <SnippetUiComponent

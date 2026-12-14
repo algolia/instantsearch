@@ -5,11 +5,12 @@
 import { createSearchClient } from '@instantsearch/mocks';
 import { wait } from '@instantsearch/testutils/wait';
 import { fireEvent, screen } from '@testing-library/dom';
+import { createInsightsMiddleware } from 'instantsearch-core';
+import { Chat } from 'instantsearch-core/internal';
+import { openChat } from 'instantsearch-core/internal';
+import { warning } from 'instantsearch-core/internal';
 
-import instantsearch from '../../../index.es';
-import { openChat } from '../../../lib/chat/openChat';
-import { warning } from '../../../lib/utils';
-import { createInsightsMiddleware } from '../../../middlewares';
+import { instantsearch } from '../../../index.es';
 import { chatInlineLayout } from '../../../templates';
 import chatTrigger from '../../chat-trigger/chat-trigger';
 import chat from '../chat';
@@ -20,6 +21,29 @@ describe('chat', () => {
     // which would prevent the dev-only chat trigger warning from being
     // re-emitted in subsequent tests. We reset it for test isolation.
     warning.cache = {};
+  });
+
+  describe('chatInstance', () => {
+    test('is exposed on the widget once it has been initialized', async () => {
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+
+      const search = instantsearch({
+        indexName: 'indexName',
+        searchClient: createSearchClient(),
+      });
+
+      const widget = chat({ container, agentId: 'test-agent-id' });
+
+      expect(widget.chatInstance).toBeUndefined();
+
+      search.addWidgets([widget]);
+      search.start();
+      await wait(0);
+
+      expect(widget.chatInstance).toBeDefined();
+      expect(widget.chatInstance.messages).toEqual([]);
+    });
   });
 
   describe('options', () => {
@@ -328,7 +352,7 @@ describe('chat', () => {
           container,
           agentId: 'test-agent-id',
           disableTriggerValidation: true,
-          templates: { item: (hit) => `<div>${hit.name}</div>` },
+          templates: { item: (hit, { html }) => html`<div>${hit.name}</div>` },
           messages: [
             {
               id: 'assistant-message-id',
@@ -374,7 +398,7 @@ describe('chat', () => {
           container,
           agentId: 'test-agent-id',
           disableTriggerValidation: true,
-          templates: { item: (hit) => `<div>${hit.name}</div>` },
+          templates: { item: (hit, { html }) => html`<div>${hit.name}</div>` },
           messages: [
             {
               id: 'assistant-message-id',
@@ -444,7 +468,7 @@ describe('chat', () => {
           container,
           agentId: 'test-agent-id',
           disableTriggerValidation: true,
-          templates: { item: (hit) => `<div>${hit.name}</div>` },
+          templates: { item: (hit, { html }) => html`<div>${hit.name}</div>` },
           messages: [
             {
               id: 'assistant-message-id',
@@ -837,7 +861,7 @@ describe('chat', () => {
       externalButton.focus();
 
       openChat(
-        { ...search.renderState.indexName.chat, status: 'submitted' },
+        { ...search.renderState.indexName.chat, sendMessage: jest.fn() },
         { message: 'macbook' }
       );
       await wait(0);
@@ -907,7 +931,7 @@ describe('chat', () => {
           container,
           agentId: 'test-agent-id',
           templates: {
-            item: (hit) => `<div>${hit.name}</div>`,
+            item: (hit, { html }) => html`<div>${hit.name}</div>`,
             layout: chatInlineLayout(),
           },
         }),
@@ -938,6 +962,72 @@ describe('chat', () => {
 
       expect(textareaAfter).toBe(textareaBefore);
       expect(document.activeElement).toBe(textareaAfter);
+    });
+  });
+
+  describe('queued messages', () => {
+    test('takes the queued message texts from `templates.messages`', async () => {
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+
+      // The reply never ends, so later messages stay queued.
+      const chatInstance = new Chat({
+        persistence: false,
+        transport: {
+          sendMessages: () =>
+            Promise.resolve(
+              new ReadableStream({
+                start(controller) {
+                  controller.enqueue({ type: 'start', messageId: 'reply' });
+                },
+              })
+            ),
+          reconnectToStream: () => Promise.resolve(null),
+        },
+      });
+      const search = instantsearch({
+        indexName: 'indexName',
+        searchClient: createSearchClient(),
+      });
+
+      search.addWidgets([
+        chat({
+          container,
+          chat: chatInstance,
+          requiresSearch: false,
+          templates: {
+            messages: {
+              queuedPromptShortcutText: 'Message en attente',
+              queuedMessageStatusText: 'En attente',
+              removeQueuedMessageLabelText: ({ text }) => `Retirer : ${text}`,
+            },
+          },
+        }),
+      ]);
+      search.start();
+      await wait(0);
+
+      const getChat = () => search.renderState.indexName.chat!;
+      getChat().sendMessage({ text: 'first' });
+      await wait(0);
+      getChat().sendMessage({ text: 'second' });
+      openChat(getChat(), { message: '__ALGOLIA_COMPARE_products__' });
+      await wait(0);
+
+      expect(
+        Array.from(container.querySelectorAll('.ais-ChatMessage--queued')).map(
+          (bubble) => [
+            bubble.querySelector('.ais-ChatMessage-leading')!.textContent,
+            bubble.querySelector('.ais-ChatMessage-message')!.textContent,
+            bubble
+              .querySelector('.ais-ChatMessage-removeQueued')!
+              .getAttribute('aria-label'),
+          ]
+        )
+      ).toEqual([
+        ['En attente', 'second', 'Retirer : second'],
+        ['En attente', 'Message en attente', 'Retirer : Message en attente'],
+      ]);
     });
   });
 });

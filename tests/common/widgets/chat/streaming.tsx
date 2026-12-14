@@ -1,9 +1,9 @@
 import { createSearchClient } from '@instantsearch/mocks';
 import { wait } from '@instantsearch/testutils';
-import { Chat } from 'instantsearch.js/es/lib/chat';
+import { Chat } from 'instantsearch-core/internal';
 import React from 'react';
 
-import { createDefaultWidgetParams, openChat } from './utils';
+import { createDefaultWidgetParams, openChat, vueH } from './utils';
 
 import type { ChatWidgetSetup } from '.';
 import type { TestOptions } from '../../common';
@@ -73,7 +73,7 @@ export function createStreamingTests(
         widgetParams: {
           javascript: createDefaultWidgetParams(chat),
           react: createDefaultWidgetParams(chat),
-          vue: {},
+          vue: createDefaultWidgetParams(chat),
         },
       });
 
@@ -134,7 +134,13 @@ export function createStreamingTests(
               return <div>{(item as { name?: string }).name}</div>;
             },
           },
-          vue: {},
+          vue: {
+            ...createDefaultWidgetParams(chat),
+            itemComponent: ({ item }: { item: { name?: string } }) => {
+              itemRenders++;
+              return vueH('div', item.name);
+            },
+          },
         },
       });
 
@@ -151,6 +157,60 @@ export function createStreamingTests(
       // The completed message must NOT have re-rendered during the deltas.
       // Without memoization this grows by one carousel render per delta.
       expect(itemRenders - baseline).toBe(0);
+    });
+
+    test('shows no half-written markdown while a reply streams', async () => {
+      const searchClient = createSearchClient();
+      const textMessage = (text: string, state: 'streaming' | 'done') => ({
+        id: 'm1',
+        role: 'assistant' as const,
+        parts: [{ type: 'text' as const, text, state }],
+      });
+      const chat = new Chat({
+        messages: [
+          textMessage(
+            'Try the **Nike Air Max or [the docs](https://www.alg',
+            'streaming'
+          ),
+        ],
+      } as any);
+
+      await setup({
+        instantSearchOptions: { indexName: 'indexName', searchClient },
+        widgetParams: {
+          javascript: createDefaultWidgetParams(chat),
+          react: createDefaultWidgetParams(chat),
+          vue: createDefaultWidgetParams(chat),
+        },
+      });
+
+      await openChat(act);
+
+      const content = () => document.querySelector('.ais-ChatMessage-message')!;
+
+      expect(content().querySelector('a')).toBeNull();
+      expect(content().querySelector('strong')).toHaveTextContent(
+        /^Nike Air Max or the docs$/
+      );
+      expect(content()).toHaveTextContent(/^Try the Nike Air Max or the docs$/);
+
+      await act(async () => {
+        chat.messages = [
+          textMessage(
+            'Try the **Nike Air Max** or [the docs](https://www.algolia.com/doc/).',
+            'done'
+          ),
+        ];
+        await wait(0);
+      });
+
+      expect(content().querySelector('a')).toHaveAttribute(
+        'href',
+        'https://www.algolia.com/doc/'
+      );
+      expect(content()).toHaveTextContent(
+        /^Try the Nike Air Max or the docs\.$/
+      );
     });
   });
 }

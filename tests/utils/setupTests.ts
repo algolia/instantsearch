@@ -11,11 +11,16 @@ import {
   // @ts-ignore (vue is not typed)
 } from '../../packages/vue-instantsearch/src/util/vue-compat';
 
+import {
+  carouselIdSnapshotSerializer,
+  resetCarouselIds,
+} from './carouselIdSnapshotSerializer';
 import * as matchers from './matchers';
 
 Enzyme.configure({ adapter: new Adapter() });
 expect.addSnapshotSerializer(createSerializer({ mode: 'deep' }) as any);
 expect.addSnapshotSerializer(htmlSerializer());
+expect.addSnapshotSerializer(carouselIdSnapshotSerializer);
 expect.extend(matchers);
 
 // We hide console infos and warnings to not pollute the test logs.
@@ -37,6 +42,7 @@ if (typeof window !== 'undefined') {
 beforeEach(() => {
   // We reset the log's cache for our log assertions to be isolated in each test.
   warnCache.current = {};
+  resetCarouselIds();
 });
 
 if (isVue2) {

@@ -6,23 +6,65 @@ import {
 import { wait } from '@instantsearch/testutils';
 import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
+import { Chat } from 'instantsearch-core/internal';
 import React from 'react';
+
+import { skippableTest } from '../../common';
+
+import { getVueH } from './vue';
 
 import type { AutocompleteWidgetSetup } from '.';
 import type { TestOptions } from '../../common';
+import type { UIMessageChunk } from 'instantsearch.js';
 
 function createMockedSearchClient(
   response: ReturnType<typeof createMultiSearchResponse>
 ) {
   return createSearchClient({
-    // @ts-expect-error - doesn't properly handle multi index, expects all responses to be of the same type
+    // @ts-ignore v3 and v4 client types expect all responses to be of the same type
     search: jest.fn(() => Promise.resolve(response)),
   });
 }
 
+/**
+ * A chat whose replies stay open until the test ends, so the send it accepts
+ * leaves it busy for the rest of the test.
+ */
+function createChatWithOpenReply() {
+  const sendMessages = jest.fn(() =>
+    Promise.resolve(
+      new ReadableStream<UIMessageChunk>({
+        start(controller) {
+          controller.enqueue({ type: 'start', messageId: 'assistant-1' });
+        },
+      })
+    )
+  );
+  const chat = new Chat({
+    persistence: false,
+    transport: {
+      sendMessages,
+      reconnectToStream: jest.fn(() => Promise.resolve(null)),
+    },
+  });
+
+  return { chat, sendMessages };
+}
+
+type SearchRequest = {
+  indexName: string;
+  params?: { query?: string };
+};
+
+function getRequests(searchClient: { search: unknown }) {
+  return (searchClient.search as jest.Mock).mock.calls.flatMap(
+    ([requests]: [SearchRequest[]]) => requests
+  );
+}
+
 export function createOptionsTests(
   setup: AutocompleteWidgetSetup,
-  { act }: Required<TestOptions>
+  { act, skippedTests }: Required<TestOptions>
 ) {
   describe('options', () => {
     test('renders with default options', async () => {
@@ -74,7 +116,13 @@ export function createOptionsTests(
               },
             ],
           },
-          vue: {},
+          vue: {
+            indices: [{ indexName: 'indexName' }, { indexName: 'indexName2' }],
+            slots: {
+              item: ({ item, indexName }) =>
+                indexName === 'indexName' ? item.name : item.query,
+            },
+          },
         },
       });
 
@@ -188,7 +236,13 @@ export function createOptionsTests(
               },
             ],
           },
-          vue: {},
+          vue: {
+            requiresSearch: false,
+            indices: [{ indexName: 'suggestions' }],
+            slots: {
+              item: ({ item }) => item.name,
+            },
+          },
         },
       });
 
@@ -248,7 +302,11 @@ export function createOptionsTests(
               indexName: 'query_suggestions',
             },
           },
-          vue: {},
+          vue: {
+            showQuerySuggestions: {
+              indexName: 'query_suggestions',
+            },
+          },
         },
       });
 
@@ -331,7 +389,12 @@ export function createOptionsTests(
             },
             showRecent: true,
           },
-          vue: {},
+          vue: {
+            showQuerySuggestions: {
+              indexName: 'query_suggestions',
+            },
+            showRecent: true,
+          },
         },
       });
 
@@ -437,7 +500,15 @@ export function createOptionsTests(
               ),
             },
           },
-          vue: {},
+          vue: {
+            showQuerySuggestions: {
+              indexName: 'query_suggestions',
+            },
+            showRecent: {},
+            slots: {
+              recentHeader: () => 'Recent Searches',
+            },
+          },
         },
       });
 
@@ -528,7 +599,19 @@ export function createOptionsTests(
               },
             ],
           },
-          vue: {},
+          vue: {
+            indices: [
+              { indexName: 'indexName', searchParameters: { hitsPerPage: 10 } },
+              {
+                indexName: 'indexName2',
+                searchParameters: { hitsPerPage: 20 },
+              },
+            ],
+            slots: {
+              item: ({ item, indexName }) =>
+                indexName === 'indexName' ? item.name : item.query,
+            },
+          },
         },
       });
 
@@ -598,7 +681,6 @@ export function createOptionsTests(
             ],
             searchParameters: {
               userToken: 'user-123',
-              // @ts-ignore `enableRules` was introduced after algoliasearch v3.
               enableRules: false,
               hitsPerPage: 10,
             },
@@ -619,12 +701,25 @@ export function createOptionsTests(
             ],
             searchParameters: {
               userToken: 'user-123',
-              // @ts-ignore `enableRules` was introduced after algoliasearch v3.
               enableRules: false,
               hitsPerPage: 10,
             },
           },
-          vue: {},
+          vue: {
+            indices: [
+              { indexName: 'indexName', searchParameters: { hitsPerPage: 20 } },
+              { indexName: 'indexName2' },
+            ],
+            searchParameters: {
+              userToken: 'user-123',
+              enableRules: false,
+              hitsPerPage: 10,
+            },
+            slots: {
+              item: ({ item, indexName }) =>
+                indexName === 'indexName' ? item.name : item.query,
+            },
+          },
         },
       });
 
@@ -716,7 +811,16 @@ export function createOptionsTests(
               },
             ],
           },
-          vue: {},
+          vue: {
+            indices: [
+              { indexName: 'indexName' },
+              { indexName: 'indexName2', onSelect: mockOnSelect },
+            ],
+            slots: {
+              item: ({ item, indexName }) =>
+                indexName === 'indexName' ? item.name : item.query,
+            },
+          },
         },
       });
 
@@ -834,7 +938,12 @@ export function createOptionsTests(
               },
             ],
           },
-          vue: {},
+          vue: {
+            indices: [{ indexName: 'indexName' }],
+            slots: {
+              item: ({ item }) => item.name,
+            },
+          },
         },
       });
 
@@ -906,7 +1015,12 @@ export function createOptionsTests(
               },
             ],
           },
-          vue: {},
+          vue: {
+            indices: [{ indexName: 'indexName' }],
+            slots: {
+              item: ({ item }) => item.name,
+            },
+          },
         },
       });
 
@@ -978,7 +1092,12 @@ export function createOptionsTests(
               },
             ],
           },
-          vue: {},
+          vue: {
+            indices: [{ indexName: 'indexName' }],
+            slots: {
+              item: ({ item }) => item.name,
+            },
+          },
         },
       });
 
@@ -1043,7 +1162,12 @@ export function createOptionsTests(
               },
             ],
           },
-          vue: {},
+          vue: {
+            indices: [{ indexName: 'indexName' }],
+            slots: {
+              item: ({ item }) => item.name,
+            },
+          },
         },
       });
 
@@ -1126,7 +1250,12 @@ export function createOptionsTests(
               },
             ],
           },
-          vue: {},
+          vue: {
+            indices: [{ indexName: 'indexName' }],
+            slots: {
+              item: ({ item }) => item.name,
+            },
+          },
         },
       });
 
@@ -1216,7 +1345,12 @@ export function createOptionsTests(
               },
             ],
           },
-          vue: {},
+          vue: {
+            indices: [{ indexName: 'indexName' }],
+            slots: {
+              item: ({ item }) => item.name,
+            },
+          },
         },
       });
 
@@ -1297,7 +1431,12 @@ export function createOptionsTests(
               },
             ],
           },
-          vue: {},
+          vue: {
+            indices: [{ indexName: 'indexName' }],
+            slots: {
+              item: ({ item }) => item.name,
+            },
+          },
         },
       });
 
@@ -1368,7 +1507,12 @@ export function createOptionsTests(
               },
             ],
           },
-          vue: {},
+          vue: {
+            indices: [{ indexName: 'indexName' }],
+            slots: {
+              item: ({ item }) => item.name,
+            },
+          },
         },
       });
 
@@ -1444,7 +1588,12 @@ export function createOptionsTests(
               },
             ],
           },
-          vue: {},
+          vue: {
+            indices: [{ indexName: 'indexName' }],
+            slots: {
+              item: ({ item }) => item.name,
+            },
+          },
         },
       });
 
@@ -1492,7 +1641,7 @@ export function createOptionsTests(
                 query: 'hello',
                 _highlightResult: {
                   query: {
-                    value: '<mark>hell</mark>o',
+                    value: '__ais-highlight__hell__/ais-highlight__o',
                     matchLevel: 'partial',
                     matchedWords: ['hell'],
                   },
@@ -1530,7 +1679,11 @@ export function createOptionsTests(
               indexName: 'query_suggestions',
             },
           },
-          vue: {},
+          vue: {
+            showQuerySuggestions: {
+              indexName: 'query_suggestions',
+            },
+          },
         },
       });
 
@@ -1591,7 +1744,12 @@ export function createOptionsTests(
               },
             ],
           },
-          vue: {},
+          vue: {
+            indices: [{ indexName: 'indexName' }],
+            slots: {
+              item: ({ item }) => item.name,
+            },
+          },
         },
       });
 
@@ -1656,7 +1814,13 @@ export function createOptionsTests(
               },
             ],
           },
-          vue: {},
+          vue: {
+            autofocus: true,
+            indices: [{ indexName: 'indexName' }],
+            slots: {
+              item: ({ item }) => item.name,
+            },
+          },
         },
       });
 
@@ -1709,7 +1873,11 @@ export function createOptionsTests(
               indexName: 'query_suggestions',
             },
           },
-          vue: {},
+          vue: {
+            showQuerySuggestions: {
+              indexName: 'query_suggestions',
+            },
+          },
         },
       });
 
@@ -1753,6 +1921,376 @@ export function createOptionsTests(
           }),
         ])
       );
+    });
+
+    describe('submitTarget: page', () => {
+      const storageKey = 'autocomplete-typed-query-test';
+      let originalURL: string;
+
+      beforeEach(() => {
+        originalURL = window.location.href;
+      });
+
+      afterEach(() => {
+        window.history.replaceState(window.history.state, '', originalURL);
+        localStorage.removeItem(storageKey);
+      });
+
+      async function setupHomepage(
+        hits: Array<{ objectID: string; query: string }>
+      ) {
+        const searchClient = createMockedSearchClient(
+          createMultiSearchResponse(
+            createSingleSearchResponse({ index: 'query_suggestions', hits })
+          )
+        );
+        const getSearchPageURL = jest.fn(() => '#typed-query');
+        const options = {
+          showRecent: { storageKey },
+          showQuerySuggestions: { indexName: 'query_suggestions' },
+        };
+        await setup({
+          instantSearchOptions: { indexName: 'products', searchClient },
+          widgetParams: {
+            javascript: { ...options, getSearchPageURL },
+            react: { ...options, getSearchPageURL },
+            vue: { ...options, getSearchPageUrl: getSearchPageURL },
+          },
+        });
+        await act(async () => {
+          userEvent.click(screen.getByRole('combobox'));
+          await wait(0);
+        });
+        await act(async () => {
+          await userEvent.paste(screen.getByRole('combobox'), 'headphones');
+          await wait(0);
+        });
+        (searchClient.search as jest.Mock).mockClear();
+        return { searchClient, getSearchPageURL };
+      }
+
+      test('navigates on Enter when there are no suggestions', async () => {
+        const { searchClient, getSearchPageURL } = await setupHomepage([]);
+        await act(async () => {
+          userEvent.keyboard('{Enter}');
+          await wait(0);
+        });
+
+        expect(getSearchPageURL).toHaveBeenCalledTimes(1);
+        expect(getSearchPageURL).toHaveBeenCalledWith(
+          expect.objectContaining({ query: 'headphones' })
+        );
+        expect(window.location.hash).toBe('#typed-query');
+        expect(getRequests(searchClient)).not.toContainEqual(
+          expect.objectContaining({ indexName: 'products' })
+        );
+        expect(
+          document.querySelector('.ais-AutocompleteRecentSearchesItem')
+        ).toHaveTextContent('headphones');
+      });
+
+      test('submits the input text when clicking Submit with a suggestion highlighted', async () => {
+        const { getSearchPageURL, searchClient } = await setupHomepage([
+          { objectID: '1', query: 'wireless headphones' },
+        ]);
+        await act(async () => {
+          userEvent.keyboard('{ArrowDown}');
+          await wait(0);
+        });
+        expect(screen.getByRole('row', { selected: true })).toHaveTextContent(
+          'wireless headphones'
+        );
+        await act(async () => {
+          userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+          await wait(0);
+        });
+
+        expect(getSearchPageURL).toHaveBeenCalledTimes(1);
+        expect(getSearchPageURL).toHaveBeenCalledWith(
+          expect.objectContaining({ query: 'headphones' })
+        );
+        expect(window.location.hash).toBe('#typed-query');
+        expect(getRequests(searchClient)).not.toContainEqual(
+          expect.objectContaining({ indexName: 'products' })
+        );
+      });
+
+      test('submits the visible query before the input is focused', async () => {
+        const showRecent = { storageKey };
+        const getSearchPageURL = jest.fn(() => '#initial-query');
+        await setup({
+          instantSearchOptions: {
+            indexName: 'products',
+            searchClient: createMockedSearchClient(
+              createMultiSearchResponse(
+                createSingleSearchResponse({ hits: [] })
+              )
+            ),
+            initialUiState: { products: { query: 'headphones' } },
+          },
+          widgetParams: {
+            javascript: { getSearchPageURL, showRecent },
+            react: { getSearchPageURL, showRecent },
+            vue: { getSearchPageUrl: getSearchPageURL, showRecent },
+          },
+        });
+        await act(async () => {
+          await wait(0);
+        });
+        expect(screen.getByRole('combobox')).toHaveValue('headphones');
+        await act(async () => {
+          userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+          await wait(0);
+        });
+        expect(getSearchPageURL).toHaveBeenCalledWith(
+          expect.objectContaining({ query: 'headphones' })
+        );
+        expect(window.location.hash).toBe('#initial-query');
+        await act(async () => {
+          userEvent.click(screen.getByRole('combobox'));
+          await wait(0);
+        });
+        expect(
+          document.querySelector('.ais-AutocompleteRecentSearchesItem')
+        ).toHaveTextContent('headphones');
+      });
+
+      test('refines the results page in place when a search-page URL is configured', async () => {
+        const searchClient = createMockedSearchClient(
+          createMultiSearchResponse(createSingleSearchResponse({ hits: [] }))
+        );
+        const getSearchPageURL = jest.fn(() => '#unexpected');
+        await setup({
+          instantSearchOptions: { indexName: 'products', searchClient },
+          widgetParams: {
+            javascript: { renderHits: true, getSearchPageURL },
+            react: { renderHits: true, getSearchPageURL },
+            vue: { renderHits: true, getSearchPageUrl: getSearchPageURL },
+          },
+        });
+        await act(async () => {
+          userEvent.click(screen.getByRole('combobox'));
+          await wait(0);
+        });
+        await act(async () => {
+          await userEvent.paste(screen.getByRole('combobox'), 'headphones');
+          await wait(0);
+        });
+        (searchClient.search as jest.Mock).mockClear();
+        await act(async () => {
+          userEvent.keyboard('{Enter}');
+          await wait(0);
+        });
+
+        expect(getSearchPageURL).not.toHaveBeenCalled();
+        expect(getRequests(searchClient)).toContainEqual(
+          expect.objectContaining({
+            indexName: 'products',
+            params: expect.objectContaining({ query: 'headphones' }),
+          })
+        );
+      });
+    });
+
+    describe('submitTarget: panel', () => {
+      test('only refines the autocomplete and keeps the panel open when selecting an item', async () => {
+        const searchClient = createMockedSearchClient(
+          createMultiSearchResponse(
+            createSingleSearchResponse({
+              index: 'query_suggestions',
+              hits: [
+                { objectID: '1', query: 'hello' },
+                { objectID: '2', query: 'hi' },
+              ],
+            })
+          )
+        );
+        const getSearchPageURL = jest.fn(() => '#');
+
+        await setup({
+          instantSearchOptions: {
+            indexName: 'products',
+            searchClient,
+          },
+          widgetParams: {
+            javascript: {
+              showQuerySuggestions: { indexName: 'query_suggestions' },
+              getSearchPageURL,
+              submitTarget: 'panel',
+            },
+            react: {
+              showQuerySuggestions: { indexName: 'query_suggestions' },
+              getSearchPageURL,
+              submitTarget: 'panel',
+            },
+            vue: {
+              showQuerySuggestions: { indexName: 'query_suggestions' },
+              getSearchPageUrl: getSearchPageURL,
+              submitTarget: 'panel',
+            },
+          },
+        });
+
+        await act(async () => {
+          await wait(0);
+        });
+
+        await act(async () => {
+          userEvent.click(screen.getByRole('combobox', { name: /submit/i }));
+          await wait(0);
+        });
+
+        (searchClient.search as jest.Mock).mockClear();
+
+        await act(async () => {
+          screen.getByText('hello').click();
+          await wait(0);
+        });
+
+        const input = screen.getByRole('combobox', { name: /submit/i });
+        expect(input).toHaveValue('hello');
+        expect(input).toHaveAttribute('aria-expanded', 'true');
+        expect(getSearchPageURL).not.toHaveBeenCalled();
+        expect(getRequests(searchClient)).toContainEqual(
+          expect.objectContaining({
+            indexName: 'query_suggestions',
+            params: expect.objectContaining({ query: 'hello' }),
+          })
+        );
+        expect(
+          getRequests(searchClient).filter(
+            ({ indexName }) => indexName === 'products'
+          )
+        ).toEqual([]);
+      });
+
+      test('only refines the autocomplete and keeps the panel open when pressing enter', async () => {
+        const searchClient = createMockedSearchClient(
+          createMultiSearchResponse(
+            createSingleSearchResponse({
+              index: 'query_suggestions',
+              hits: [{ objectID: '1', query: 'hello' }],
+            })
+          )
+        );
+
+        const getSearchPageURL = jest.fn(() => '#unexpected');
+        await setup({
+          instantSearchOptions: {
+            indexName: 'products',
+            searchClient,
+          },
+          widgetParams: {
+            javascript: {
+              getSearchPageURL,
+              showQuerySuggestions: { indexName: 'query_suggestions' },
+              submitTarget: 'panel',
+            },
+            react: {
+              getSearchPageURL,
+              showQuerySuggestions: { indexName: 'query_suggestions' },
+              submitTarget: 'panel',
+            },
+            vue: {
+              getSearchPageUrl: getSearchPageURL,
+              showQuerySuggestions: { indexName: 'query_suggestions' },
+              submitTarget: 'panel',
+            },
+          },
+        });
+
+        await act(async () => {
+          await wait(0);
+        });
+
+        await act(async () => {
+          userEvent.click(screen.getByRole('combobox', { name: /submit/i }));
+          await wait(0);
+        });
+
+        const input = screen.getByRole('combobox', { name: /submit/i });
+
+        await act(async () => {
+          await userEvent.paste(input, 'hel');
+          await wait(0);
+        });
+
+        (searchClient.search as jest.Mock).mockClear();
+
+        await act(async () => {
+          userEvent.keyboard('{Enter}');
+          await wait(0);
+        });
+
+        expect(input).toHaveAttribute('aria-expanded', 'true');
+        expect(input).toHaveFocus();
+        expect(getSearchPageURL).not.toHaveBeenCalled();
+        expect(
+          getRequests(searchClient).filter(
+            ({ indexName }) => indexName === 'products'
+          )
+        ).toEqual([]);
+      });
+
+      test('closes the panel when a prompt suggestion opens the chat', async () => {
+        // Keeps the chat's agent request pending.
+        global.fetch = jest.fn(
+          () => new Promise<Response>(() => {})
+        ) as unknown as typeof fetch;
+        const searchClient = createMockedSearchClient(
+          createMultiSearchResponse(
+            createSingleSearchResponse({
+              index: 'prompt_suggestions',
+              hits: [{ objectID: '1', prompt: 'What is the best product?' }],
+            })
+          )
+        );
+
+        await setup({
+          instantSearchOptions: {
+            indexName: 'products',
+            searchClient,
+          },
+          widgetParams: {
+            javascript: {
+              showPromptSuggestions: { indexName: 'prompt_suggestions' },
+              submitTarget: 'panel',
+              renderChat: true,
+            },
+            react: {
+              showPromptSuggestions: { indexName: 'prompt_suggestions' },
+              submitTarget: 'panel',
+              renderChat: true,
+            },
+            vue: {
+              showPromptSuggestions: { indexName: 'prompt_suggestions' },
+              submitTarget: 'panel',
+              renderChat: true,
+            },
+          },
+        });
+
+        await act(async () => {
+          await wait(0);
+        });
+
+        await act(async () => {
+          userEvent.click(screen.getByRole('combobox', { name: /submit/i }));
+          await wait(0);
+        });
+
+        await act(async () => {
+          screen.getByText('What is the best product?').click();
+          await wait(0);
+        });
+
+        expect(
+          document.querySelector('.ais-Chat-container--open')
+        ).toBeInTheDocument();
+        expect(
+          screen.getByRole('combobox', { name: /submit/i })
+        ).toHaveAttribute('aria-expanded', 'false');
+      });
     });
 
     describe('detached mode', () => {
@@ -1847,6 +2385,157 @@ export function createOptionsTests(
         document.body.classList.remove('ais-Autocomplete--detached');
       });
 
+      // React doesn't render the clear button before activation.
+      skippableTest(
+        'keeps a query cleared before the first opening when submitting to the panel',
+        skippedTests,
+        async () => {
+          mockMatchMedia(true);
+
+          const searchClient = createMockedSearchClient(
+            createMultiSearchResponse(
+              createSingleSearchResponse({
+                index: 'query_suggestions',
+                hits: [{ objectID: '1', query: 'hello' }],
+              })
+            )
+          );
+
+          await setup({
+            instantSearchOptions: {
+              indexName: 'products',
+              searchClient,
+              initialUiState: { products: { query: 'shoes' } },
+            },
+            widgetParams: {
+              javascript: {
+                detachedMediaQuery,
+                showQuerySuggestions: { indexName: 'query_suggestions' },
+                submitTarget: 'panel',
+              },
+              react: {
+                detachedMediaQuery,
+                showQuerySuggestions: { indexName: 'query_suggestions' },
+                submitTarget: 'panel',
+              },
+              vue: {
+                detachedMediaQuery,
+                showQuerySuggestions: { indexName: 'query_suggestions' },
+                submitTarget: 'panel',
+              },
+            },
+          });
+
+          // Effects run after paint, so wait for them before interacting.
+          await act(async () => {
+            await wait(150);
+          });
+
+          await act(async () => {
+            userEvent.click(screen.getByRole('button', { name: /clear/i }));
+            await wait(0);
+          });
+
+          (searchClient.search as jest.Mock).mockClear();
+
+          await act(async () => {
+            userEvent.click(
+              document.querySelector('.ais-AutocompleteDetachedSearchButton')!
+            );
+            await wait(150);
+          });
+
+          expect(getRequests(searchClient)).not.toEqual([]);
+          expect(screen.getByRole('combobox', { name: /submit/i })).toHaveValue(
+            ''
+          );
+          expect(getRequests(searchClient)).not.toContainEqual(
+            expect.objectContaining({
+              indexName: 'query_suggestions',
+              params: expect.objectContaining({ query: 'shoes' }),
+            })
+          );
+        }
+      );
+
+      test('closes the modal when a prompt suggestion opens the chat with `submitTarget: panel`', async () => {
+        mockMatchMedia(true);
+        // Keeps the chat's agent request pending.
+        global.fetch = jest.fn(
+          () => new Promise<Response>(() => {})
+        ) as unknown as typeof fetch;
+        const searchClient = createMockedSearchClient(
+          createMultiSearchResponse(
+            createSingleSearchResponse({
+              index: 'prompt_suggestions',
+              hits: [{ objectID: '1', prompt: 'What is the best product?' }],
+            })
+          )
+        );
+
+        await setup({
+          instantSearchOptions: {
+            indexName: 'products',
+            searchClient,
+          },
+          widgetParams: {
+            javascript: {
+              detachedMediaQuery,
+              showPromptSuggestions: { indexName: 'prompt_suggestions' },
+              submitTarget: 'panel',
+              renderChat: true,
+            },
+            react: {
+              detachedMediaQuery,
+              showPromptSuggestions: { indexName: 'prompt_suggestions' },
+              submitTarget: 'panel',
+              renderChat: true,
+            },
+            vue: {
+              detachedMediaQuery,
+              showPromptSuggestions: { indexName: 'prompt_suggestions' },
+              submitTarget: 'panel',
+              renderChat: true,
+            },
+          },
+        });
+
+        await act(async () => {
+          await wait(150);
+        });
+
+        // For lazy-activation flavors (React), the detached UI only renders
+        // after the input is focused.
+        const preActivationInput = screen.queryByRole('combobox', {
+          name: /submit/i,
+        });
+        if (preActivationInput) {
+          await act(async () => {
+            userEvent.click(preActivationInput);
+            await wait(0);
+          });
+        }
+
+        await act(async () => {
+          userEvent.click(
+            document.querySelector('.ais-AutocompleteDetachedSearchButton')!
+          );
+          await wait(150);
+        });
+
+        await act(async () => {
+          screen.getByText('What is the best product?').click();
+          await wait(0);
+        });
+
+        expect(
+          document.querySelector('.ais-Chat-container--open')
+        ).toBeInTheDocument();
+        expect(
+          document.querySelector('.ais-AutocompleteDetachedOverlay')
+        ).toBeNull();
+      });
+
       test('renders detached search button and toggles overlay', async () => {
         mockMatchMedia(true);
 
@@ -1883,7 +2572,13 @@ export function createOptionsTests(
                 },
               ],
             },
-            vue: {},
+            vue: {
+              detachedMediaQuery,
+              indices: [{ indexName: 'indexName' }],
+              slots: {
+                item: ({ item }) => item.name,
+              },
+            },
           },
         });
 
@@ -1976,7 +2671,13 @@ export function createOptionsTests(
                 },
               ],
             },
-            vue: {},
+            vue: {
+              detachedMediaQuery,
+              indices: [{ indexName: 'indexName' }],
+              slots: {
+                item: ({ item }) => item.name,
+              },
+            },
           },
         });
 
@@ -2036,7 +2737,17 @@ export function createOptionsTests(
                 },
               ],
             },
-            vue: {},
+            vue: {
+              detachedMediaQuery,
+              translations: {
+                detachedCancelButtonText: 'Annuler',
+                detachedSearchButtonTitle: 'Rechercher',
+              },
+              indices: [{ indexName: 'indexName' }],
+              slots: {
+                item: ({ item }) => item.name,
+              },
+            },
           },
         });
 
@@ -2116,7 +2827,13 @@ export function createOptionsTests(
                 },
               ],
             },
-            vue: {},
+            vue: {
+              detachedMediaQuery: '',
+              indices: [{ indexName: 'indexName' }],
+              slots: {
+                item: ({ item }) => item.name,
+              },
+            },
           },
         });
 
@@ -2176,7 +2893,13 @@ export function createOptionsTests(
                 },
               ],
             },
-            vue: {},
+            vue: {
+              detachedMediaQuery,
+              indices: [{ indexName: 'indexName' }],
+              slots: {
+                item: ({ item }) => item.name,
+              },
+            },
           },
         });
 
@@ -2271,7 +2994,20 @@ export function createOptionsTests(
                   })),
                 })),
             },
-            vue: {},
+            vue: {
+              indices: [{ indexName: 'indexName' }],
+              slots: {
+                item: ({ item }) => item.name,
+              },
+              transformItems: (indices) =>
+                indices.map((index) => ({
+                  ...index,
+                  hits: index.hits.map((item) => ({
+                    ...item,
+                    name: item.name.toUpperCase(),
+                  })),
+                })),
+            },
           },
         });
 
@@ -2371,7 +3107,29 @@ export function createOptionsTests(
                 ];
               },
             },
-            vue: {},
+            vue: {
+              showQuerySuggestions: {
+                indexName: 'query_suggestions',
+              },
+              indices: [{ indexName: 'indexName' }],
+              slots: {
+                item: ({ item }) => item.name,
+              },
+              // reverse the order of appearance of suggestions and indices
+              transformItems: (indices) => {
+                const querySuggestions = indices.find(
+                  (index) => index.indexName === 'query_suggestions'
+                );
+                const otherIndices = indices.filter(
+                  (index) => index.indexName !== 'query_suggestions'
+                );
+
+                return [
+                  ...otherIndices,
+                  ...(querySuggestions ? [querySuggestions] : []),
+                ];
+              },
+            },
           },
         });
 
@@ -2445,7 +3203,16 @@ export function createOptionsTests(
               ],
               transformItems: (indices) => indices.slice().reverse(),
             },
-            vue: {},
+            vue: {
+              indices: [
+                { indexName: 'indexName1' },
+                { indexName: 'indexName2' },
+              ],
+              slots: {
+                item: ({ item }) => item.name,
+              },
+              transformItems: (indices) => indices.slice().reverse(),
+            },
           },
         });
 
@@ -2540,7 +3307,22 @@ export function createOptionsTests(
                 }));
               },
             },
-            vue: {},
+            vue: {
+              indices: [
+                { indexName: 'indexName1' },
+                { indexName: 'indexName2' },
+              ],
+              slots: {
+                item: ({ item }) => item.name,
+              },
+              transformItems: (indices) => {
+                const reversed = indices.slice().reverse();
+                return reversed.map((index) => ({
+                  ...index,
+                  hits: index.hits.filter((_, idx) => idx % 2 === 0),
+                }));
+              },
+            },
           },
         });
 
@@ -2609,7 +3391,11 @@ export function createOptionsTests(
                 indexName: 'prompt_suggestions',
               },
             },
-            vue: {},
+            vue: {
+              showPromptSuggestions: {
+                indexName: 'prompt_suggestions',
+              },
+            },
           },
         });
 
@@ -2667,7 +3453,14 @@ export function createOptionsTests(
                 },
               },
             },
-            vue: {},
+            vue: {
+              showPromptSuggestions: {
+                indexName: 'prompt_suggestions',
+                searchParameters: {
+                  hitsPerPage: 5,
+                },
+              },
+            },
           },
         });
 
@@ -2736,7 +3529,14 @@ export function createOptionsTests(
                 indexName: 'prompt_suggestions',
               },
             },
-            vue: {},
+            vue: {
+              showQuerySuggestions: {
+                indexName: 'query_suggestions',
+              },
+              showPromptSuggestions: {
+                indexName: 'prompt_suggestions',
+              },
+            },
           },
         });
 
@@ -2799,7 +3599,16 @@ export function createOptionsTests(
                 },
               },
             },
-            vue: {},
+            vue: {
+              showPromptSuggestions: {
+                indexName: 'prompt_suggestions',
+                classNames: {
+                  root: 'custom-root',
+                  list: 'custom-list',
+                  item: 'custom-item',
+                },
+              },
+            },
           },
         });
 
@@ -2881,7 +3690,23 @@ export function createOptionsTests(
                 </div>
               ),
             },
-            vue: {},
+            vue: {
+              showQuerySuggestions: {
+                indexName: 'query_suggestions',
+              },
+              showPromptSuggestions: {
+                indexName: 'prompt_suggestions',
+              },
+              slots: {
+                panel: ({ elements }) => {
+                  const h = getVueH(elements);
+                  return h('div', {}, [
+                    h('div', { class: 'left' }, [elements.suggestions]),
+                    h('div', { class: 'right' }, [elements.promptSuggestions]),
+                  ]);
+                },
+              },
+            },
           },
         });
 
@@ -2951,7 +3776,13 @@ export function createOptionsTests(
                 },
               ],
             },
-            vue: {},
+            vue: {
+              aiMode: true,
+              indices: [{ indexName: 'indexName' }],
+              slots: {
+                item: ({ item }) => item.name,
+              },
+            },
           },
         });
 
@@ -2982,6 +3813,102 @@ export function createOptionsTests(
         expect(
           document.querySelector('.ais-AutocompletePanel--open')
         ).not.toBeInTheDocument();
+      });
+
+      test('leaves the button enabled while the chat is busy, and queues the query instead of refusing it', async () => {
+        const searchClient = createMockedSearchClient(
+          createMultiSearchResponse(
+            createSingleSearchResponse({
+              index: 'indexName',
+              hits: [{ objectID: '1', name: 'Item 1' }],
+            })
+          )
+        );
+        const { chat, sendMessages } = createChatWithOpenReply();
+
+        await setup({
+          instantSearchOptions: {
+            indexName: 'indexName',
+            searchClient,
+            initialUiState: { indexName: { query: 'laptop' } },
+          },
+          widgetParams: {
+            javascript: {
+              aiMode: true,
+              renderChat: true,
+              chat,
+              indices: [
+                {
+                  indexName: 'indexName',
+                  templates: {
+                    item: (props) => props.item.name,
+                  },
+                },
+              ],
+            },
+            react: {
+              aiMode: true,
+              renderChat: true,
+              chat,
+              indices: [
+                {
+                  indexName: 'indexName',
+                  itemComponent: (props) => props.item.name,
+                },
+              ],
+            },
+            vue: {
+              aiMode: true,
+              renderChat: true,
+              chat,
+              indices: [{ indexName: 'indexName' }],
+              slots: {
+                item: ({ item }) => item.name,
+              },
+            },
+          },
+        });
+
+        await act(async () => {
+          await wait(0);
+        });
+
+        // Put the chat mid-reply before interacting, so the AI mode click is
+        // the one that has to queue.
+        await act(async () => {
+          chat.sendMessage({ text: 'warm up' });
+          await wait(0);
+          await wait(0);
+        });
+
+        expect(sendMessages).toHaveBeenCalledTimes(1);
+        expect(chat.status).not.toBe('ready');
+
+        const input = screen.getByRole('combobox', { name: /submit/i });
+        const getAiModeButton = () =>
+          document.querySelector<HTMLButtonElement>('.ais-AiModeButton')!;
+        const getQueuedTexts = () =>
+          Array.from(document.querySelectorAll('.ais-ChatMessage--queued')).map(
+            (bubble) => bubble.textContent
+          );
+
+        await act(async () => {
+          userEvent.click(input);
+          await wait(0);
+        });
+
+        expect(getAiModeButton()).toBeEnabled();
+
+        await act(async () => {
+          userEvent.click(getAiModeButton());
+          await wait(0);
+          await wait(0);
+        });
+
+        // The query was queued rather than sent: the chat was mid-reply.
+        await waitFor(() => expect(getQueuedTexts()).toHaveLength(1));
+        expect(sendMessages).toHaveBeenCalledTimes(1);
+        expect(getQueuedTexts()).toEqual([expect.stringContaining('laptop')]);
       });
     });
 
@@ -3022,7 +3949,13 @@ export function createOptionsTests(
                 },
               ],
             },
-            vue: {},
+            vue: {
+              indices: [{ indexName: 'indexName' }],
+              slots: {
+                item: ({ item }) => item.name,
+                noResults: () => 'No results found',
+              },
+            },
           },
         });
 
@@ -3083,7 +4016,13 @@ export function createOptionsTests(
                 },
               ],
             },
-            vue: {},
+            vue: {
+              indices: [{ indexName: 'indexName' }],
+              slots: {
+                item: ({ item }) => item.name,
+                noResults: () => 'No results found',
+              },
+            },
           },
         });
 
@@ -3139,7 +4078,12 @@ export function createOptionsTests(
                 },
               ],
             },
-            vue: {},
+            vue: {
+              indices: [{ indexName: 'indexName' }],
+              slots: {
+                item: ({ item }) => item.name,
+              },
+            },
           },
         });
 
@@ -3195,7 +4139,13 @@ export function createOptionsTests(
                 },
               ],
             },
-            vue: {},
+            vue: {
+              indices: [{ indexName: 'indexName' }],
+              slots: {
+                item: ({ item }) => item.name,
+                noResults: () => 'No results found',
+              },
+            },
           },
         });
 

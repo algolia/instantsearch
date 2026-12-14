@@ -179,6 +179,11 @@ describe('widgets', () => {
           "name": "ToggleRefinement",
         },
         {
+          "$$type": "ais.recommendedForYou",
+          "$$widgetType": "ais.recommendedForYou",
+          "name": "RecommendedForYou",
+        },
+        {
           "$$type": "ais.trendingItems",
           "$$widgetType": "ais.trendingItems",
           "name": "TrendingItems",
@@ -187,11 +192,6 @@ describe('widgets', () => {
           "$$type": "ais.trendingFacets",
           "$$widgetType": "ais.trendingFacets",
           "name": "TrendingFacets",
-        },
-        {
-          "$$type": "ais.filterSuggestions",
-          "$$widgetType": "ais.filterSuggestions",
-          "name": "FilterSuggestions",
         },
       ]
     `);

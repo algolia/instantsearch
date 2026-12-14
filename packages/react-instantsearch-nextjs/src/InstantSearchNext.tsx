@@ -1,4 +1,4 @@
-import { safelyRunOnBrowser } from 'instantsearch.js/es/lib/utils';
+import { safelyRunOnBrowser } from 'instantsearch-core/internal';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   InstantSearch,
@@ -12,8 +12,8 @@ import { useDynamicRouteWarning } from './useDynamicRouteWarning';
 import { useInstantSearchRouting } from './useInstantSearchRouting';
 import { useNextHeaders } from './useNextHeaders';
 
-import type { InitialResults, StateMapping, UiState } from 'instantsearch.js';
-import type { BrowserHistoryArgs } from 'instantsearch.js/es/lib/routers/history';
+import type { InitialResults, StateMapping, UiState } from 'instantsearch-core';
+import type { BrowserHistoryArgs } from 'instantsearch-core';
 import type {
   InstantSearchProps,
   InstantSearchSSRContextApi,
@@ -104,6 +104,9 @@ function ServerOrHydrationProvider({
   const promiseRef = useRef<PromiseWithState<void> | null>(null);
   const resolvePromiseRef = useRef<(() => void) | null>(null);
   const countRef = useRef(0);
+  // `useConnector` hands the n-th Recommend widget the results of the widget
+  // with that id, as `InitializePromise` numbers them from 0 on the server.
+  const recommendIdx = useRef(0);
   // Capture once on first render. Side-effect-free read keeps hydration
   // deterministic across StrictMode double-invocation and React 19 / Next.js
   // metadata streaming re-renders.
@@ -138,6 +141,7 @@ function ServerOrHydrationProvider({
         value={{
           initialResults,
           ssrSearchRef: isServer ? undefined : instance,
+          recommendIdx,
         }}
       >
         {children}

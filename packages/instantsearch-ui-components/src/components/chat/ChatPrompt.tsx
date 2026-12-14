@@ -1,13 +1,14 @@
 /** @jsx createElement */
 
+import { isStatusBusy } from 'instantsearch-core/internal';
+
 import { cx } from '../../lib';
-import { isStatusBusy } from '../../lib/utils/chat';
 import { createButtonComponent } from '../Button';
 
 import { ArrowUpIcon, StopIcon } from './icons';
 
-import type { ChatStatus } from './types';
 import type { ComponentProps, MutableRef, Renderer } from '../../types';
+import type { ChatStatus } from 'instantsearch-core';
 
 export type ChatPromptTranslations = {
   /**
@@ -235,7 +236,10 @@ export function createChatPromptComponent({ createElement }: Renderer) {
 
     const hasValue =
       typeof value === 'string' ? value.trim() !== '' : Boolean(value);
-    const canStop = isStatusBusy(status);
+    const isBusy = isStatusBusy(status);
+    // While a reply runs, the button stops it only when nothing is typed. With
+    // typed text it sends, like Enter.
+    const canStop = isBusy && !hasValue;
     const buttonDisabled = (!hasValue && !canStop) || disabled;
 
     const submitIcon = canStop ? (
@@ -288,12 +292,25 @@ export function createChatPromptComponent({ createElement }: Renderer) {
             }}
             onKeyDown={(event) => {
               onKeyDown?.(event);
+              // Leave keys the page already handled (`preventDefault()` in
+              // `onKeyDown` or an earlier listener) alone.
+              if (event.defaultPrevented) {
+                return;
+              }
               if (event.key === 'Enter' && !event.shiftKey) {
-                event.preventDefault();
-                if (canStop) {
-                  onStop?.();
+                // Safari clears `isComposing` before the keydown that confirms
+                // a composition, so `keyCode` 229 counts too. React wraps the
+                // event, so read the native one when there is one.
+                const keyEvent = ((
+                  event as unknown as { nativeEvent?: KeyboardEvent }
+                ).nativeEvent || event) as KeyboardEvent;
+                // eslint-disable-next-line typescript/no-deprecated
+                if (keyEvent.isComposing || keyEvent.keyCode === 229) {
                   return;
                 }
+                event.preventDefault();
+                // Enter never stops a reply: with an empty input it does
+                // nothing, also while a reply runs.
                 if (!hasValue) {
                   return;
                 }

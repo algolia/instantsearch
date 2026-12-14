@@ -4,14 +4,14 @@
 
 import { createSearchClient } from '@instantsearch/mocks';
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { Chat } from 'instantsearch.js/es/lib/chat/chat';
+import { Chat } from 'instantsearch-core/internal';
 import React from 'react';
 
 import { InstantSearch } from '../../components/InstantSearch';
 import { useChat } from '../useChat';
 import { useChatTrigger } from '../useChatTrigger';
 
-import type { UIMessage } from 'instantsearch.js/es/lib/chat';
+import type { UIMessage } from 'instantsearch-core';
 
 function ChatProbe({ chat }: { chat: Chat<UIMessage> }) {
   const { open, status } = useChat<UIMessage>({
@@ -80,6 +80,52 @@ describe('useChatTrigger', () => {
     );
   });
 
+  test('sends a prompt shortcut as its token, with the turn context', async () => {
+    const chat = createChat();
+    const sendMessage = jest.fn();
+    (chat as any).sendMessage = sendMessage;
+
+    function ShortcutEntrypoint() {
+      const { openChat } = useChatTrigger();
+
+      return (
+        <button
+          data-testid="shortcut"
+          onClick={() =>
+            openChat({
+              shortcut: { id: 'size_guide' },
+              turnContext: { product_name: 'Trail Jacket' },
+            })
+          }
+        />
+      );
+    }
+
+    render(
+      <InstantSearch searchClient={createSearchClient()} indexName="indexName">
+        <ChatProbe chat={chat} />
+        <ShortcutEntrypoint />
+      </InstantSearch>
+    );
+
+    await waitFor(() => expect(screen.getByTestId('chat')).toBeInTheDocument());
+
+    await act(async () => {
+      screen.getByTestId('shortcut').click();
+    });
+
+    expect(sendMessage).toHaveBeenCalledWith(
+      {
+        text: '__SHORTCUT_size_guide__',
+        metadata: {
+          turnContext: { product_name: 'Trail Jacket' },
+          promptShortcut: { sentinel: '__SHORTCUT_size_guide__' },
+        },
+      },
+      undefined
+    );
+  });
+
   test('reports the chat as busy while it is streaming', async () => {
     const chat = createChat();
 
@@ -98,6 +144,44 @@ describe('useChatTrigger', () => {
     });
 
     expect(screen.getByTestId('entrypoint')).toBeEnabled();
+  });
+
+  test('queues the message and returns true while the chat is busy', async () => {
+    const chat = createChat();
+    const sendMessage = jest.fn();
+    (chat as any).sendMessage = sendMessage;
+    let openChat: ReturnType<typeof useChatTrigger>['openChat'] | undefined;
+    let queuedMessages: ReturnType<typeof useChat>['queuedMessages'] = [];
+
+    function Capture() {
+      ({ queuedMessages } = useChat<UIMessage>({
+        chat,
+        requiresSearch: false,
+      } as any));
+      ({ openChat } = useChatTrigger());
+      return null;
+    }
+
+    render(
+      <InstantSearch searchClient={createSearchClient()} indexName="indexName">
+        <Capture />
+      </InstantSearch>
+    );
+
+    await act(async () => {
+      chat._state.status = 'streaming';
+    });
+
+    let submitted: boolean | undefined;
+    await act(async () => {
+      submitted = openChat!({ message: 'macbook' });
+    });
+
+    expect(submitted).toBe(true);
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(queuedMessages).toEqual([
+      { id: expect.any(String), text: 'macbook' },
+    ]);
   });
 
   test('submits to the chat mounted when it is called, not when it rendered', async () => {

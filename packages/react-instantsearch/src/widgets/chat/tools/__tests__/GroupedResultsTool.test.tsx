@@ -2,10 +2,9 @@
  * @jest-environment @instantsearch/testutils/jest-environment-jsdom.ts
  */
 
-import { chatToolProps } from '@instantsearch/testutils';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { collectChatRecords } from 'instantsearch-ui-components';
+import { collectChatRecords } from 'instantsearch-core/internal';
 import React from 'react';
 
 import { createGroupedResultsTool } from '../GroupedResultsTool';
@@ -13,16 +12,20 @@ import { createGroupedResultsTool } from '../GroupedResultsTool';
 import type {
   ChatComponentContext,
   ClientSideToolComponentProps,
-} from 'instantsearch-ui-components';
+} from 'instantsearch-core';
 
-// The turn state is left out so `chatToolProps` derives it from `status`,
-// keeping a fixture from declaring a busy status and an idle turn at once.
-const metadata: Omit<
-  ChatComponentContext,
-  'hasActiveReasoning' | 'isBusy' | 'lastMessage' | 'phase' | 'showLoader'
-> = {
+// An idle turn. Fixtures that stream set `status` and `isBusy` together, so
+// they never declare a busy status and an idle turn at once.
+const metadata: ChatComponentContext &
+  Pick<ClientSideToolComponentProps['context'], 'parentMessage'> = {
   messages: [],
   status: 'ready',
+  // Fixtures with a conversation point this at its message instead.
+  parentMessage: { id: 'parent', role: 'assistant', parts: [] },
+  phase: 'idle',
+  hasActiveReasoning: false,
+  isBusy: false,
+  showLoader: false,
   isClearing: false,
   open: true,
   maximized: false,
@@ -81,6 +84,9 @@ const createMessages = (
 const conversationOf = (messages: ChatComponentContext['messages']) => ({
   messages,
   records: collectChatRecords(messages),
+  lastMessage: messages[messages.length - 1],
+  // The tool part lives in the last message of every fixture conversation.
+  parentMessage: messages[messages.length - 1],
 });
 
 const conversation = (
@@ -116,17 +122,18 @@ describe('createGroupedResultsTool', () => {
 
     render(
       <LayoutComponent
-        {...chatToolProps({
+        context={{
           ...metadata,
           ...conversation(message, [{ objectID: '1', name: 'Air Runner' }]),
           status: 'streaming',
+          isBusy: true,
           message,
           applyFilters: jest.fn(),
           indexUiState: {},
           addToolResult: jest.fn(),
           setIndexUiState: jest.fn(),
           sendEvent: jest.fn(),
-        })}
+        }}
       />
     );
 
@@ -155,25 +162,28 @@ describe('createGroupedResultsTool', () => {
         },
       };
 
-      return chatToolProps({
-        ...metadata,
-        ...conversationOf(
-          createMessages(
-            message,
-            objectIDs.map((objectID) => ({
-              objectID,
-              name: `Product ${objectID}`,
-            }))
-          )
-        ),
-        status: 'streaming' as const,
-        message,
-        applyFilters: jest.fn(),
-        indexUiState: {},
-        addToolResult: jest.fn(),
-        setIndexUiState: jest.fn(),
-        sendEvent: jest.fn(),
-      });
+      return {
+        context: {
+          ...metadata,
+          ...conversationOf(
+            createMessages(
+              message,
+              objectIDs.map((objectID) => ({
+                objectID,
+                name: `Product ${objectID}`,
+              }))
+            )
+          ),
+          status: 'streaming' as const,
+          isBusy: true,
+          message,
+          applyFilters: jest.fn(),
+          indexUiState: {},
+          addToolResult: jest.fn(),
+          setIndexUiState: jest.fn(),
+          sendEvent: jest.fn(),
+        },
+      };
     };
     const { container, rerender } = render(
       <LayoutComponent {...createToolProps('Original intro', ['1'])} />
@@ -211,19 +221,20 @@ describe('createGroupedResultsTool', () => {
     };
     const { container } = render(
       <LayoutComponent
-        {...chatToolProps({
+        context={{
           ...metadata,
           ...conversationOf(
             createMessages(message, [{ objectID: '1', name: 'Runner' }])
           ),
           status: 'streaming',
+          isBusy: true,
           message,
           applyFilters: jest.fn(),
           indexUiState: {},
           addToolResult: jest.fn(),
           setIndexUiState: jest.fn(),
           sendEvent: jest.fn(),
-        })}
+        }}
       />
     );
 
@@ -263,7 +274,7 @@ describe('createGroupedResultsTool', () => {
 
     render(
       <LayoutComponent
-        {...chatToolProps({
+        context={{
           ...metadata,
           ...conversationOf(
             createMessages(message, [
@@ -277,7 +288,7 @@ describe('createGroupedResultsTool', () => {
           addToolResult: jest.fn(),
           setIndexUiState: jest.fn(),
           sendEvent: jest.fn(),
-        })}
+        }}
       />
     );
 
@@ -310,7 +321,7 @@ describe('createGroupedResultsTool', () => {
 
     render(
       <LayoutComponent
-        {...chatToolProps({
+        context={{
           ...metadata,
           ...conversationOf(createMessages(message, [{ objectID: '1' }])),
           message,
@@ -319,7 +330,7 @@ describe('createGroupedResultsTool', () => {
           addToolResult: jest.fn(),
           setIndexUiState: jest.fn(),
           sendEvent,
-        })}
+        }}
       />
     );
 
@@ -375,7 +386,7 @@ describe('createGroupedResultsTool', () => {
 
     render(
       <LayoutComponent
-        {...chatToolProps({
+        context={{
           ...metadata,
           ...conversationOf(createMessages(message, [{ objectID: '1' }])),
           message,
@@ -384,7 +395,7 @@ describe('createGroupedResultsTool', () => {
           addToolResult: jest.fn(),
           setIndexUiState: jest.fn(),
           sendEvent,
-        })}
+        }}
       />
     );
 
@@ -429,7 +440,7 @@ describe('createGroupedResultsTool', () => {
 
     render(
       <LayoutComponent
-        {...chatToolProps({
+        context={{
           ...metadata,
           ...conversationOf(messages),
           message,
@@ -438,7 +449,7 @@ describe('createGroupedResultsTool', () => {
           addToolResult: jest.fn(),
           setIndexUiState: jest.fn(),
           sendEvent: jest.fn(),
-        })}
+        }}
       />
     );
 
@@ -472,7 +483,7 @@ describe('createGroupedResultsTool', () => {
 
     render(
       <LayoutComponent
-        {...chatToolProps({
+        context={{
           ...metadata,
           ...conversationOf(messages),
           message,
@@ -481,7 +492,7 @@ describe('createGroupedResultsTool', () => {
           addToolResult: jest.fn(),
           setIndexUiState: jest.fn(),
           sendEvent: jest.fn(),
-        })}
+        }}
       />
     );
 
@@ -523,7 +534,7 @@ describe('createGroupedResultsTool', () => {
 
     render(
       <LayoutComponent
-        {...chatToolProps({
+        context={{
           ...metadata,
           ...conversationOf(
             createMessages(message, [
@@ -537,7 +548,7 @@ describe('createGroupedResultsTool', () => {
           addToolResult: jest.fn(),
           setIndexUiState: jest.fn(),
           sendEvent: jest.fn(),
-        })}
+        }}
       />
     );
 
@@ -577,7 +588,7 @@ describe('createGroupedResultsTool', () => {
 
     render(
       <LayoutComponent
-        {...chatToolProps({
+        context={{
           ...metadata,
           ...conversationOf(
             createMessages(message, [
@@ -591,7 +602,7 @@ describe('createGroupedResultsTool', () => {
           addToolResult: jest.fn(),
           setIndexUiState: jest.fn(),
           sendEvent,
-        })}
+        }}
       />
     );
 
@@ -641,7 +652,7 @@ describe('createGroupedResultsTool', () => {
 
     render(
       <LayoutComponent
-        {...chatToolProps({
+        context={{
           ...metadata,
           ...conversationOf(
             createMessages(message, [
@@ -655,7 +666,7 @@ describe('createGroupedResultsTool', () => {
           addToolResult: jest.fn(),
           setIndexUiState: jest.fn(),
           sendEvent: jest.fn(),
-        })}
+        }}
       />
     );
 
@@ -673,7 +684,7 @@ describe('createGroupedResultsTool', () => {
 
     const { container } = render(
       <LayoutComponent
-        {...chatToolProps({
+        context={{
           ...metadata,
           message: {
             type: 'tool-algolia_grouped_results',
@@ -691,7 +702,7 @@ describe('createGroupedResultsTool', () => {
           addToolResult: jest.fn(),
           setIndexUiState: jest.fn(),
           sendEvent: jest.fn(),
-        })}
+        }}
       />
     );
 
@@ -719,7 +730,7 @@ describe('createGroupedResultsTool', () => {
 
     render(
       <LayoutComponent
-        {...chatToolProps({
+        context={{
           ...metadata,
           ...conversationOf(
             createMessages(message, [{ objectID: '1', name: 'Air Runner' }])
@@ -730,7 +741,7 @@ describe('createGroupedResultsTool', () => {
           addToolResult: jest.fn(),
           setIndexUiState: jest.fn(),
           sendEvent: jest.fn(),
-        })}
+        }}
       />
     );
 
@@ -745,7 +756,7 @@ describe('createGroupedResultsTool', () => {
 
     const { container } = render(
       <LayoutComponent
-        {...chatToolProps({
+        context={{
           ...metadata,
           message: {
             type: 'tool-algolia_grouped_results',
@@ -759,7 +770,7 @@ describe('createGroupedResultsTool', () => {
           addToolResult: jest.fn(),
           setIndexUiState: jest.fn(),
           sendEvent: jest.fn(),
-        })}
+        }}
       />
     );
 
@@ -786,7 +797,7 @@ describe('createGroupedResultsTool', () => {
 
     render(
       <LayoutComponent
-        {...chatToolProps({
+        context={{
           ...metadata,
           ...conversationOf(
             createMessages(message, [{ objectID: '1', name: 'Air Runner' }])
@@ -797,7 +808,7 @@ describe('createGroupedResultsTool', () => {
           addToolResult: jest.fn(),
           setIndexUiState: jest.fn(),
           sendEvent: jest.fn(),
-        })}
+        }}
       />
     );
 
@@ -819,17 +830,18 @@ describe('createGroupedResultsTool', () => {
 
     render(
       <LayoutComponent
-        {...chatToolProps({
+        context={{
           ...metadata,
           ...conversationOf(createMessages(message, [])),
           status: 'streaming',
+          isBusy: true,
           message,
           applyFilters: jest.fn(),
           indexUiState: {},
           addToolResult: jest.fn(),
           setIndexUiState: jest.fn(),
           sendEvent: jest.fn(),
-        })}
+        }}
       />
     );
 
@@ -842,7 +854,7 @@ describe('createGroupedResultsTool', () => {
 
     const { container } = render(
       <LayoutComponent
-        {...chatToolProps({
+        context={{
           ...metadata,
           message: {
             type: 'tool-algolia_grouped_results',
@@ -856,7 +868,7 @@ describe('createGroupedResultsTool', () => {
           addToolResult: jest.fn(),
           setIndexUiState: jest.fn(),
           sendEvent: jest.fn(),
-        })}
+        }}
       />
     );
 
@@ -916,7 +928,7 @@ describe('createGroupedResultsTool', () => {
 
     render(
       <LayoutComponent
-        {...chatToolProps({
+        context={{
           ...metadata,
           ...conversationOf(messages),
           message,
@@ -925,7 +937,7 @@ describe('createGroupedResultsTool', () => {
           addToolResult: jest.fn(),
           setIndexUiState: jest.fn(),
           sendEvent: jest.fn(),
-        })}
+        }}
       />
     );
 
@@ -1005,7 +1017,7 @@ describe('createGroupedResultsTool', () => {
 
     const firstRender = render(
       <LayoutComponent
-        {...chatToolProps({
+        context={{
           ...metadata,
           ...conversationOf(messages),
           message: firstDisplayMessage,
@@ -1014,7 +1026,7 @@ describe('createGroupedResultsTool', () => {
           addToolResult: jest.fn(),
           setIndexUiState: jest.fn(),
           sendEvent: jest.fn(),
-        })}
+        }}
       />
     );
 
@@ -1026,7 +1038,7 @@ describe('createGroupedResultsTool', () => {
 
     render(
       <LayoutComponent
-        {...chatToolProps({
+        context={{
           ...metadata,
           ...conversationOf(messages),
           message: secondDisplayMessage,
@@ -1035,7 +1047,7 @@ describe('createGroupedResultsTool', () => {
           addToolResult: jest.fn(),
           setIndexUiState: jest.fn(),
           sendEvent: jest.fn(),
-        })}
+        }}
       />
     );
 

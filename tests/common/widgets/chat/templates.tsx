@@ -1,11 +1,24 @@
 import { createSearchClient } from '@instantsearch/mocks';
-import { Chat } from 'instantsearch.js/es/lib/chat';
+import { Chat } from 'instantsearch-core/internal';
 import React from 'react';
 
-import { createDefaultWidgetParams, openChat } from './utils';
+import {
+  createDefaultWidgetParams,
+  createVueElement,
+  openChat,
+  vueH,
+} from './utils';
 
 import type { ChatWidgetSetup } from '.';
 import type { TestOptions } from '../../common';
+
+type VueTextComponentProps = {
+  part: { text: string };
+  message: { id: string };
+  messages?: Array<{ id: string }>;
+  status: string;
+  partIndex: number;
+};
 
 export function createTemplatesTests(
   setup: ChatWidgetSetup,
@@ -26,7 +39,8 @@ export function createTemplatesTests(
               ...createDefaultWidgetParams(),
               templates: {
                 header: {
-                  layout: '<div class="custom-header">Custom header</div>',
+                  layout: (_, { html }) =>
+                    html`<div class="custom-header">Custom header</div>`,
                 },
               },
             },
@@ -36,7 +50,11 @@ export function createTemplatesTests(
                 <div className="custom-header">Custom header</div>
               ),
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(),
+              headerComponent: () =>
+                vueH('div', { class: 'custom-header' }, 'Custom header'),
+            },
           },
         });
 
@@ -60,14 +78,22 @@ export function createTemplatesTests(
               ...createDefaultWidgetParams(),
               templates: {
                 header: {
-                  titleIcon:
-                    '<span class="custom-title-icon">Custom title icon</span>',
-                  closeIcon:
-                    '<span class="custom-close-icon">Custom close icon</span>',
-                  minimizeIcon:
-                    '<span class="custom-minimize-icon">Custom minimize icon</span>',
-                  maximizeIcon:
-                    '<span class="custom-maximize-icon">Custom maximize icon</span>',
+                  titleIcon: (_, { html }) =>
+                    html`<span class="custom-title-icon"
+                      >Custom title icon</span
+                    >`,
+                  closeIcon: (_, { html }) =>
+                    html`<span class="custom-close-icon"
+                      >Custom close icon</span
+                    >`,
+                  minimizeIcon: (_, { html }) =>
+                    html`<span class="custom-minimize-icon"
+                      >Custom minimize icon</span
+                    >`,
+                  maximizeIcon: (_, { html }) =>
+                    html`<span class="custom-maximize-icon"
+                      >Custom maximize icon</span
+                    >`,
                 },
               },
             },
@@ -90,7 +116,33 @@ export function createTemplatesTests(
                 </span>
               ),
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(),
+              headerTitleIconComponent: () =>
+                vueH(
+                  'span',
+                  { class: 'custom-title-icon' },
+                  'Custom title icon'
+                ),
+              headerCloseIconComponent: () =>
+                vueH(
+                  'span',
+                  { class: 'custom-close-icon' },
+                  'Custom close icon'
+                ),
+              headerMinimizeIconComponent: () =>
+                vueH(
+                  'span',
+                  { class: 'custom-minimize-icon' },
+                  'Custom minimize icon'
+                ),
+              headerMaximizeIconComponent: () =>
+                vueH(
+                  'span',
+                  { class: 'custom-maximize-icon' },
+                  'Custom maximize icon'
+                ),
+            },
           },
         });
 
@@ -122,7 +174,8 @@ export function createTemplatesTests(
               ...createDefaultWidgetParams(),
               templates: {
                 prompt: {
-                  layout: '<div class="custom-prompt">Custom prompt</div>',
+                  layout: (_, { html }) =>
+                    html`<div class="custom-prompt">Custom prompt</div>`,
                 },
               },
             },
@@ -132,7 +185,11 @@ export function createTemplatesTests(
                 <div className="custom-prompt">Custom prompt</div>
               ),
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(),
+              promptComponent: () =>
+                vueH('div', { class: 'custom-prompt' }, 'Custom prompt'),
+            },
           },
         });
 
@@ -156,8 +213,10 @@ export function createTemplatesTests(
               ...createDefaultWidgetParams(),
               templates: {
                 prompt: {
-                  header: '<div class="custom-header">Custom header</div>',
-                  footer: '<div class="custom-footer">Custom footer</div>',
+                  header: (_, { html }) =>
+                    html`<div class="custom-header">Custom header</div>`,
+                  footer: (_, { html }) =>
+                    html`<div class="custom-footer">Custom footer</div>`,
                 },
               },
             },
@@ -170,7 +229,13 @@ export function createTemplatesTests(
                 <div className="custom-footer">Custom footer</div>
               ),
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(),
+              promptHeaderComponent: () =>
+                vueH('div', { class: 'custom-header' }, 'Custom header'),
+              promptFooterComponent: () =>
+                vueH('div', { class: 'custom-footer' }, 'Custom footer'),
+            },
           },
         });
 
@@ -203,7 +268,8 @@ export function createTemplatesTests(
             javascript: {
               ...createDefaultWidgetParams(chat),
               templates: {
-                loader: '<div class="custom-loader">Custom loader</div>',
+                loader: (_, { html }) =>
+                  html`<div class="custom-loader">Custom loader</div>`,
               },
             },
             react: {
@@ -212,7 +278,11 @@ export function createTemplatesTests(
                 <div className="custom-loader">Custom loader</div>
               ),
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              loaderComponent: () =>
+                vueH('div', { class: 'custom-loader' }, 'Custom loader'),
+            },
           },
         });
 
@@ -241,7 +311,8 @@ export function createTemplatesTests(
               ...createDefaultWidgetParams(chat),
               templates: {
                 messages: {
-                  error: '<div class="custom-error">Custom error</div>',
+                  error: (_, { html }) =>
+                    html`<div class="custom-error">Custom error</div>`,
                 },
               },
             },
@@ -251,7 +322,11 @@ export function createTemplatesTests(
                 <div className="custom-error">Custom error</div>
               ),
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              messagesErrorComponent: () =>
+                vueH('div', { class: 'custom-error' }, 'Custom error'),
+            },
           },
         });
 
@@ -276,7 +351,8 @@ export function createTemplatesTests(
             javascript: {
               ...createDefaultWidgetParams(chat),
               templates: {
-                empty: '<div class="custom-empty">Custom empty</div>',
+                empty: (_, { html }) =>
+                  html`<div class="custom-empty">Custom empty</div>`,
               },
             },
             react: {
@@ -285,7 +361,11 @@ export function createTemplatesTests(
                 <div className="custom-empty">Custom empty</div>
               ),
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              emptyComponent: () =>
+                vueH('div', { class: 'custom-empty' }, 'Custom empty'),
+            },
           },
         });
 
@@ -318,7 +398,8 @@ export function createTemplatesTests(
             javascript: {
               ...createDefaultWidgetParams(chat),
               templates: {
-                empty: '<div class="custom-empty">Custom empty</div>',
+                empty: (_, { html }) =>
+                  html`<div class="custom-empty">Custom empty</div>`,
               },
             },
             react: {
@@ -327,7 +408,11 @@ export function createTemplatesTests(
                 <div className="custom-empty">Custom empty</div>
               ),
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              emptyComponent: () =>
+                vueH('div', { class: 'custom-empty' }, 'Custom empty'),
+            },
           },
         });
 
@@ -353,7 +438,8 @@ export function createTemplatesTests(
             javascript: {
               ...createDefaultWidgetParams(chat),
               templates: {
-                empty: '<div class="custom-empty">Custom empty</div>',
+                empty: (_, { html }) =>
+                  html`<div class="custom-empty">Custom empty</div>`,
               },
             },
             react: {
@@ -362,7 +448,11 @@ export function createTemplatesTests(
                 <div className="custom-empty">Custom empty</div>
               ),
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              emptyComponent: () =>
+                vueH('div', { class: 'custom-empty' }, 'Custom empty'),
+            },
           },
         });
 
@@ -415,12 +505,13 @@ export function createTemplatesTests(
               },
               templates: {
                 assistantMessage: {
-                  leading: '<span>Assistant Leading</span>',
-                  footer: '<span>Assistant Footer</span>',
+                  leading: (_, { html }) =>
+                    html`<span>Assistant Leading</span>`,
+                  footer: (_, { html }) => html`<span>Assistant Footer</span>`,
                 },
                 userMessage: {
-                  leading: '<span>User Leading</span>',
-                  footer: '<span>User Footer</span>',
+                  leading: (_, { html }) => html`<span>User Leading</span>`,
+                  footer: (_, { html }) => html`<span>User Footer</span>`,
                 },
               },
             },
@@ -441,7 +532,21 @@ export function createTemplatesTests(
               userMessageLeadingComponent: () => <div>User Leading</div>,
               userMessageFooterComponent: () => <div>User Footer</div>,
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              classNames: {
+                message: {
+                  leading: 'MESSAGE-LEADING',
+                  footer: 'MESSAGE-FOOTER',
+                },
+              },
+              assistantMessageLeadingComponent: () =>
+                vueH('div', 'Assistant Leading'),
+              assistantMessageFooterComponent: () =>
+                vueH('div', 'Assistant Footer'),
+              userMessageLeadingComponent: () => vueH('div', 'User Leading'),
+              userMessageFooterComponent: () => vueH('div', 'User Footer'),
+            },
           },
         });
 
@@ -582,7 +687,55 @@ export function createTemplatesTests(
                 },
               },
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              messagesProps: {
+                assistantMessageProps: {
+                  textComponent: ({
+                    part,
+                    message,
+                    messages,
+                    status,
+                    partIndex,
+                  }: VueTextComponentProps) =>
+                    createVueElement(
+                      'span',
+                      {
+                        class: 'custom-text-part',
+                        'data-message-id': message.id,
+                        'data-conversation': messages
+                          ?.map(({ id }) => id)
+                          .join(','),
+                        'data-status': status,
+                        'data-part-index': partIndex,
+                      },
+                      part.text
+                    ),
+                },
+                userMessageProps: {
+                  textComponent: ({
+                    part,
+                    message,
+                    messages,
+                    status,
+                    partIndex,
+                  }: VueTextComponentProps) =>
+                    createVueElement(
+                      'span',
+                      {
+                        class: 'custom-text-part',
+                        'data-message-id': message.id,
+                        'data-conversation': messages
+                          ?.map(({ id }) => id)
+                          .join(','),
+                        'data-status': status,
+                        'data-part-index': partIndex,
+                      },
+                      part.text
+                    ),
+                },
+              },
+            },
           },
         });
 
@@ -692,7 +845,17 @@ export function createTemplatesTests(
               );
             },
           },
-          vue: {},
+          vue: {
+            ...createDefaultWidgetParams(chat),
+            actionsComponent: ({ message }: { message: { role: string } }) =>
+              vueH(
+                'button',
+                { class: 'custom-action' },
+                message.role === 'assistant'
+                  ? 'Custom assistant action'
+                  : 'Custom user action'
+              ),
+          },
         },
       });
 

@@ -1,21 +1,20 @@
 /** @jsx h */
 
+import { connectCompare } from 'instantsearch-core';
+import { createDocumentationMessageGenerator } from 'instantsearch-core/internal';
 import { createCompareBarComponent } from 'instantsearch-ui-components';
 import { h, Fragment, render } from 'preact';
 
 import TemplateComponent from '../../components/Template/Template';
-import connectCompare from '../../connectors/compare/connectCompare';
 import { prepareTemplateProps } from '../../lib/templating';
-import {
-  getContainerNode,
-  createDocumentationMessageGenerator,
-} from '../../lib/utils';
+import { getContainerNode } from '../../lib/utils';
 
+import type { Template } from '../../types';
+import type { RendererOptions } from 'instantsearch-core';
 import type {
   CompareConnectorParams,
   CompareRenderState,
-} from '../../connectors/compare/connectCompare';
-import type { RendererOptions, Template } from '../../types';
+} from 'instantsearch-core';
 import type {
   CompareBarClassNames,
   CompareBarItem,
@@ -39,6 +38,14 @@ export type CompareBarWidgetParams = {
    * CSS Selector or HTMLElement to insert the widget.
    */
   container: string | HTMLElement;
+
+  /**
+   * ID of the comparison configuration created in the Agent Studio dashboard
+   * (Components > Comparison). The bar's "Compare" call-to-action sends its
+   * placeholder to the chat, which the backend resolves into the
+   * configuration's instructions; the chat shows no user message for it.
+   */
+  configurationId: string;
 
   /**
    * Templates to use for the widget.
@@ -65,7 +72,7 @@ const CompareBar = createCompareBarComponent({
  * The `compareBar` widget renders the comparison selection bar: the records
  * picked for comparison (through the shared `compare` render state), a
  * clear-selection action, and the "Compare" call-to-action that opens the
- * sibling `chat` widget with the comparison message.
+ * sibling `chat` widget with the configured comparison.
  *
  * Select records from your own UI (e.g. a "Compare" button in the `hits`
  * template) by calling `toggleItem(hit)` from the `compare` render state.
@@ -99,12 +106,10 @@ export default function compareBar(widgetParams: CompareBarWidgetParams) {
       removeItem,
       clearItems,
       compare,
-      instantSearchInstance,
     } = renderState;
 
     const templateProps = prepareTemplateProps({
       defaultTemplates: {} as unknown as CompareBarTemplates,
-      templatesConfig: instantSearchInstance.templatesConfig,
       templates,
     });
 

@@ -50,6 +50,7 @@ describe.each([
   ['TrendingItems', 'trending-items'],
   ['TrendingFacets', 'trending-facets'],
   ['LookingSimilar', 'looking-similar'],
+  ['RecommendedForYou', 'recommended-for-you'],
 ])('%s', (method, model) => {
   var params = { $$id: '1' };
   var helper = algoliasearchHelper({}, null, {});

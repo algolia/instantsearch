@@ -1,5 +1,3 @@
-import { find } from '../../lib';
-
 import type { ComponentProps, Hooks, MutableRef } from '../../types';
 
 type BaseHit = Record<string, unknown>;
@@ -54,6 +52,7 @@ export type UsePropGetters<TItem extends BaseHit> = (params: {
   }>;
   indicesConfig: Array<AutocompleteIndexConfig<TItem>>;
   onRefine: (query: string) => void;
+  onSubmitQuery?: (query: string) => void;
   onSelect: NonNullable<AutocompleteIndexConfig<TItem>['onSelect']>;
   onApply: (query: string) => void;
   /**
@@ -75,6 +74,12 @@ export type UsePropGetters<TItem extends BaseHit> = (params: {
    */
   shouldHidePanel?: boolean;
   /**
+   * Whether submitting (Enter or selecting an item) closes the panel, or
+   * blurs the input when the panel is already closed.
+   * @default true
+   */
+  closeOnSubmit?: boolean;
+  /**
    * Whether the input should be focused and the panel open initially.
    */
   autoFocus?: boolean;
@@ -87,6 +92,7 @@ export type UsePropGetters<TItem extends BaseHit> = (params: {
    */
   id?: string;
 }) => {
+  submitQuery: (query: string) => void;
   getInputProps: GetInputProps;
   getItemProps: GetItemProps;
   getPanelProps: GetPanelProps;
@@ -116,12 +122,14 @@ export function createAutocompletePropGetters({
     indices,
     indicesConfig,
     onRefine,
+    onSubmitQuery = onRefine,
     onSelect: globalOnSelect,
     onApply,
     onSubmit,
     placeholder,
     isDetached = false,
     shouldHidePanel = false,
+    closeOnSubmit = true,
     autoFocus = false,
     id,
   }: Parameters<UsePropGetters<TItem>>[0]): ReturnType<UsePropGetters<TItem>> {
@@ -147,7 +155,10 @@ export function createAutocompletePropGetters({
       }
 
       const onBodyClick = (event: MouseEvent) => {
-        if (unwrapRef(rootRef)?.contains(event.target as HTMLElement)) {
+        const root = unwrapRef(rootRef);
+        // The path is captured at dispatch, so it still includes the root when
+        // the clicked node was re-rendered away by its own click handler.
+        if (root && event.composedPath().includes(root)) {
           return;
         }
 
@@ -182,16 +193,18 @@ export function createAutocompletePropGetters({
         activeDescendant?: string;
       } = {}
     ) => {
-      if (isOpen) {
-        setIsOpen(false);
-      } else {
-        inputRef.current?.blur();
+      if (closeOnSubmit) {
+        if (isOpen) {
+          setIsOpen(false);
+        } else {
+          inputRef.current?.blur();
+        }
       }
 
-      const actualDescendant = override.activeDescendant ?? activeDescendant;
+      const actualDescendant = override.activeDescendant;
 
       if (!actualDescendant && override.query !== undefined) {
-        onRefine(override.query);
+        onSubmitQuery(override.query);
       }
 
       if (actualDescendant && items.has(actualDescendant)) {
@@ -213,6 +226,7 @@ export function createAutocompletePropGetters({
     };
 
     return {
+      submitQuery: (query) => submit({ query }),
       getInputProps: () => ({
         id: getElementId('input'),
         ref: inputRef,
@@ -250,7 +264,11 @@ export function createAutocompletePropGetters({
               break;
             }
             case 'Enter': {
-              submit({ query: (event.target as HTMLInputElement).value });
+              event.preventDefault();
+              submit({
+                query: (event.target as HTMLInputElement).value,
+                activeDescendant,
+              });
               break;
             }
             case 'Tab':
@@ -329,8 +347,7 @@ function buildItems<TItem extends BaseHit>({
   >();
 
   for (let i = 0; i < indices.length; i++) {
-    const currentIndexConfig = find(
-      indicesConfig,
+    const currentIndexConfig = indicesConfig.find(
       (config) => config.indexName === indices[i].indexName
     );
 

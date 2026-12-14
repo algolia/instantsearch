@@ -14,7 +14,7 @@ import React from 'react';
 import { Hits } from '../Hits';
 
 import type { MockSearchClient } from '@instantsearch/mocks';
-import type { AlgoliaHit } from 'instantsearch.js';
+import type { AlgoliaHit } from 'instantsearch-core';
 
 type CustomRecord = {
   somethingSpecial: string;
@@ -51,8 +51,7 @@ function getSearchClient(withBannerWidget = false) {
               createSingleSearchResponse<AlgoliaHit<CustomRecord>>({
                 hits,
                 index: request.indexName,
-                // @TODO: remove once algoliasearch js client has been updated
-                // @ts-expect-error
+                // @ts-ignore v4 client types have no banner widgets in renderingContent
                 renderingContent: withBannerWidget
                   ? bannerWidgetRenderingContent
                   : undefined,
@@ -202,32 +201,29 @@ describe('Hits', () => {
               <li
                 class="ais-Hits-item"
               >
-                <div
-                  style="word-break: break-all;"
-                >
-                  {"objectID":"1","somethingSpecial":"a","__position":1}
-                  …
-                </div>
+                {
+            "objectID": "1",
+            "somethingSpecial": "a",
+            "__position": 1
+          }
               </li>
               <li
                 class="ais-Hits-item"
               >
-                <div
-                  style="word-break: break-all;"
-                >
-                  {"objectID":"2","somethingSpecial":"b","__position":2}
-                  …
-                </div>
+                {
+            "objectID": "2",
+            "somethingSpecial": "b",
+            "__position": 2
+          }
               </li>
               <li
                 class="ais-Hits-item"
               >
-                <div
-                  style="word-break: break-all;"
-                >
-                  {"objectID":"3","somethingSpecial":"c","__position":3}
-                  …
-                </div>
+                {
+            "objectID": "3",
+            "somethingSpecial": "c",
+            "__position": 3
+          }
               </li>
             </ol>
           </div>
@@ -286,32 +282,29 @@ describe('Hits', () => {
               <li
                 class="ais-Hits-item"
               >
-                <div
-                  style="word-break: break-all;"
-                >
-                  {"objectID":"1","somethingSpecial":"a","__position":1}
-                  …
-                </div>
+                {
+            "objectID": "1",
+            "somethingSpecial": "a",
+            "__position": 1
+          }
               </li>
               <li
                 class="ais-Hits-item"
               >
-                <div
-                  style="word-break: break-all;"
-                >
-                  {"objectID":"2","somethingSpecial":"b","__position":2}
-                  …
-                </div>
+                {
+            "objectID": "2",
+            "somethingSpecial": "b",
+            "__position": 2
+          }
               </li>
               <li
                 class="ais-Hits-item"
               >
-                <div
-                  style="word-break: break-all;"
-                >
-                  {"objectID":"3","somethingSpecial":"c","__position":3}
-                  …
-                </div>
+                {
+            "objectID": "3",
+            "somethingSpecial": "c",
+            "__position": 3
+          }
               </li>
             </ol>
           </div>

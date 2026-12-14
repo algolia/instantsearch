@@ -5,8 +5,8 @@
 import { createSearchClient } from '@instantsearch/mocks';
 import { wait } from '@instantsearch/testutils';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { Chat as ChatInstance, openChat } from 'instantsearch.js/es/lib/chat';
-import { CACHE_KEY } from 'instantsearch.js/es/lib/chat/chat';
+import { Chat as ChatInstance, openChat } from 'instantsearch-core/internal';
+import { CACHE_KEY } from 'instantsearch-core/internal';
 import React from 'react';
 import { InstantSearch, useInstantSearch } from 'react-instantsearch-core';
 
@@ -15,7 +15,7 @@ import { Chat } from '../Chat';
 import { ChatTrigger } from '../ChatTrigger';
 
 import type { ChatHandle, ChatProps } from '../Chat';
-import type { UIMessage } from 'instantsearch.js/es/lib/chat';
+import type { UIMessage } from 'instantsearch-core';
 
 const searchClient = createSearchClient();
 
@@ -101,11 +101,7 @@ function ChatUnderTest({
   reasoningLabel?: string;
 }) {
   return (
-    <InstantSearch
-      searchClient={searchClient}
-      indexName="indexName"
-      future={{ preserveSharedStateOnUnmount: true }}
-    >
+    <InstantSearch searchClient={searchClient} indexName="indexName">
       <Chat
         chat={chat}
         transport={{ api: 'http://unused' }}
@@ -122,6 +118,41 @@ describe('Chat', () => {
   afterEach(() => {
     sessionStorage.clear();
     jest.restoreAllMocks();
+  });
+
+  test('does not warn about changing functions when itemComponent is inline', async () => {
+    const warn = getConsoleWarnMock();
+    warn.mockClear();
+
+    const { rerender } = render(
+      <InstantSearch searchClient={searchClient} indexName="indexName">
+        <Chat
+          agentId="test-agent-id"
+          disableTriggerValidation={true}
+          requiresSearch={false}
+          itemComponent={() => <div />}
+        />
+      </InstantSearch>
+    );
+    await act(async () => {
+      await wait(0);
+    });
+    rerender(
+      <InstantSearch searchClient={searchClient} indexName="indexName">
+        <Chat
+          agentId="test-agent-id"
+          disableTriggerValidation={true}
+          requiresSearch={false}
+          itemComponent={() => <div />}
+        />
+      </InstantSearch>
+    );
+
+    expect(
+      warn.mock.calls.filter(([message]) =>
+        String(message).includes('prop of useChat changed')
+      )
+    ).toHaveLength(0);
   });
 
   test('focuses only for explicit open transitions', async () => {
@@ -479,7 +510,7 @@ describe('Chat', () => {
 
     await act(async () => {
       openChat(
-        { ...chatRenderState, status: 'submitted' },
+        { ...chatRenderState, sendMessage: jest.fn() },
         { message: 'macbook' }
       );
       await wait(0);
@@ -658,11 +689,7 @@ describe('Chat', () => {
     }> = [];
 
     render(
-      <InstantSearch
-        searchClient={searchClient}
-        indexName="indexName"
-        future={{ preserveSharedStateOnUnmount: true }}
-      >
+      <InstantSearch searchClient={searchClient} indexName="indexName">
         <Chat
           chat={chat}
           transport={{ api: 'http://unused' }}
@@ -707,11 +734,7 @@ describe('Chat', () => {
   test('merges messagesProps.assistantMessageProps with the dedicated props', async () => {
     const chat = createChat();
     const { container } = render(
-      <InstantSearch
-        searchClient={searchClient}
-        indexName="indexName"
-        future={{ preserveSharedStateOnUnmount: true }}
-      >
+      <InstantSearch searchClient={searchClient} indexName="indexName">
         <Chat
           chat={chat}
           transport={{ api: 'http://unused' }}
@@ -751,11 +774,7 @@ describe('Chat', () => {
     ));
 
     render(
-      <InstantSearch
-        searchClient={searchClient}
-        indexName="indexName"
-        future={{ preserveSharedStateOnUnmount: true }}
-      >
+      <InstantSearch searchClient={searchClient} indexName="indexName">
         <Chat
           chat={chat}
           transport={{ api: 'http://unused' }}
@@ -799,11 +818,7 @@ describe('Chat', () => {
       ],
     });
     const { container } = render(
-      <InstantSearch
-        searchClient={searchClient}
-        indexName="indexName"
-        future={{ preserveSharedStateOnUnmount: true }}
-      >
+      <InstantSearch searchClient={searchClient} indexName="indexName">
         <Chat
           chat={chat}
           transport={{ api: 'http://unused' }}
@@ -860,11 +875,7 @@ describe('Chat', () => {
     } satisfies NonNullable<ChatProps<unknown>['messagesProps']>;
 
     render(
-      <InstantSearch
-        searchClient={searchClient}
-        indexName="indexName"
-        future={{ preserveSharedStateOnUnmount: true }}
-      >
+      <InstantSearch searchClient={searchClient} indexName="indexName">
         <Chat
           chat={chat}
           transport={{ api: 'http://unused' }}
@@ -923,11 +934,7 @@ describe('Chat', () => {
 
     function Subject({ parseMarkdown }: { parseMarkdown: boolean }) {
       return (
-        <InstantSearch
-          searchClient={searchClient}
-          indexName="indexName"
-          future={{ preserveSharedStateOnUnmount: true }}
-        >
+        <InstantSearch searchClient={searchClient} indexName="indexName">
           <Chat
             chat={chat}
             transport={{ api: 'http://unused' }}

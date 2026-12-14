@@ -1,0 +1,25 @@
+{
+  "name": "example-vue-instantsearch-query-suggestions",
+  "version": "2.0.0-beta.1",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "algoliasearch": "5.67.0",
+    "algoliasearch-helper": "4.0.0-beta.1",
+    "instantsearch-ui-components": "1.0.0-beta.1",
+    "instantsearch.css": "9.0.0-beta.1",
+    "vue": "2.7.14",
+    "vue-instantsearch": "5.0.0-beta.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue2": "2.3.1",
+    "vite": "5.0.7",
+    "vite-plugin-commonjs": "0.10.0",
+    "vue-template-compiler": "2.7.14"
+  },
+  "browserslist": "chrome >= 87, firefox >= 78, safari >= 14, not op_mini all"
+}

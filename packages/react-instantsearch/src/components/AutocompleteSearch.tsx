@@ -15,6 +15,7 @@ const AutocompleteSearchComponent = createAutocompleteSearchComponent({
 export type AutocompleteSearchProps = {
   inputProps: ComponentProps<'input'>;
   clearQuery: () => void;
+  onSubmitQuery?: (query: string) => void;
   onQueryChange?: (query: string) => void;
   query: string;
   isSearchStalled: boolean;
@@ -22,13 +23,13 @@ export type AutocompleteSearchProps = {
   isDetached?: boolean;
   submitTitle?: string;
   onAiModeClick?: () => void;
-  aiModeButtonDisabled?: boolean;
   classNames?: Partial<AutocompleteClassNames>;
 };
 
 export function AutocompleteSearch({
   inputProps,
   clearQuery,
+  onSubmitQuery,
   onQueryChange,
   query,
   isSearchStalled,
@@ -36,7 +37,6 @@ export function AutocompleteSearch({
   isDetached,
   submitTitle,
   onAiModeClick,
-  aiModeButtonDisabled,
   classNames,
 }: AutocompleteSearchProps) {
   return (
@@ -49,13 +49,13 @@ export function AutocompleteSearch({
         },
       }}
       onClear={clearQuery}
+      onSubmitQuery={onSubmitQuery}
       query={query}
       isSearchStalled={isSearchStalled}
       onCancel={onCancel}
       isDetached={isDetached}
       submitTitle={submitTitle}
       onAiModeClick={onAiModeClick}
-      aiModeButtonDisabled={aiModeButtonDisabled}
       classNames={classNames}
     />
   );

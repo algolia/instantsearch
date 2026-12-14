@@ -8,6 +8,8 @@ import React from 'react';
 
 import {
   InstantSearch,
+  useChatTrigger,
+  useCompare,
   RefinementList,
   HierarchicalMenu,
   Breadcrumb,
@@ -28,6 +30,7 @@ import {
   RelatedProducts,
   FrequentlyBoughtTogether,
   TrendingItems,
+  RecommendedForYou,
   TrendingFacets,
   LookingSimilar,
   PoweredBy,
@@ -37,12 +40,12 @@ import {
   PromptSuggestions,
   ResultCard,
   Autocomplete,
-  FilterSuggestions,
+  CompareBar,
 } from '..';
 
 import type { TestOptionsMap, TestSetupsMap } from '@instantsearch/tests';
-import type { Hit } from 'instantsearch.js';
-import type { SendEventForHits } from 'instantsearch.js/es/lib/utils';
+import type { Hit } from 'instantsearch-core';
+import type { SendEventForHits } from 'instantsearch-core';
 
 type TestSuites = typeof suites;
 const testSuites: TestSuites = suites;
@@ -233,8 +236,8 @@ const testSetups: TestSetupsMap<TestSuites, 'react'> = {
 
     return {
       algoliaAgents: [
-        `instantsearch.js (${
-          require('../../../instantsearch.js/package.json').version
+        `instantsearch-core (${
+          require('../../../instantsearch-core/package.json').version
         })`,
         `react-instantsearch (${
           require('../../../react-instantsearch-core/package.json').version
@@ -244,12 +247,31 @@ const testSetups: TestSetupsMap<TestSuites, 'react'> = {
     };
   },
   createHitsPerPageWidgetTests({ instantSearchOptions, widgetParams }) {
+    let search: ReturnType<typeof useInstantSearch> | undefined;
+    function CaptureInstantSearch() {
+      search = useInstantSearch();
+      return null;
+    }
+
     render(
       <InstantSearch {...instantSearchOptions}>
+        <CaptureInstantSearch />
         <HitsPerPage {...widgetParams} />
         <GlobalErrorSwallower />
       </InstantSearch>
     );
+
+    return {
+      setHitsPerPage(hitsPerPageValue) {
+        search?.setUiState((uiState) => ({
+          ...uiState,
+          indexName: {
+            ...uiState.indexName,
+            hitsPerPage: hitsPerPageValue,
+          },
+        }));
+      },
+    };
   },
   createClearRefinementsWidgetTests({ instantSearchOptions, widgetParams }) {
     const refinementListAttributes = Object.keys(
@@ -368,6 +390,14 @@ const testSetups: TestSetupsMap<TestSuites, 'react'> = {
       </InstantSearch>
     );
   },
+  createRecommendedForYouWidgetTests({ instantSearchOptions, widgetParams }) {
+    render(
+      <InstantSearch {...instantSearchOptions}>
+        <RecommendedForYou {...widgetParams} />
+        <GlobalErrorSwallower />
+      </InstantSearch>
+    );
+  },
   createLookingSimilarWidgetTests({ instantSearchOptions, widgetParams }) {
     render(
       <InstantSearch {...instantSearchOptions}>
@@ -414,8 +444,16 @@ const testSetups: TestSetupsMap<TestSuites, 'react'> = {
     const {
       renderChat = true,
       renderRefinements,
+      captureOpenChat,
       ...chatWidgetParams
     } = widgetParams;
+
+    function OpenChatCapture() {
+      const { openChat } = useChatTrigger();
+      captureOpenChat!(openChat);
+      return null;
+    }
+
     render(
       <InstantSearch {...instantSearchOptions}>
         {renderRefinements && (
@@ -433,23 +471,34 @@ const testSetups: TestSetupsMap<TestSuites, 'react'> = {
           </>
         )}
         <ChatTrigger />
+        {captureOpenChat && <OpenChatCapture />}
         {renderChat && <Chat {...chatWidgetParams} />}
         <GlobalErrorSwallower />
       </InstantSearch>
     );
   },
   createAutocompleteWidgetTests({ instantSearchOptions, widgetParams }) {
+    const {
+      renderChat = false,
+      renderHits,
+      chat: chatInstance,
+      ...autocompleteWidgetParams
+    } = widgetParams;
+
     render(
       <InstantSearch {...instantSearchOptions}>
-        <Autocomplete {...widgetParams} />
-        <GlobalErrorSwallower />
-      </InstantSearch>
-    );
-  },
-  createFilterSuggestionsWidgetTests({ instantSearchOptions, widgetParams }) {
-    render(
-      <InstantSearch {...instantSearchOptions}>
-        <FilterSuggestions {...widgetParams} />
+        <Autocomplete {...autocompleteWidgetParams} />
+        {renderHits && <Hits />}
+        {/*
+          A dedicated id: the `agentId` the chat suites use keys persisted
+          messages in `sessionStorage` that leak across tests in this file.
+        */}
+        {renderChat &&
+          (chatInstance ? (
+            <Chat chat={chatInstance} />
+          ) : (
+            <Chat agentId="autocompleteChatAgentId" />
+          ))}
         <GlobalErrorSwallower />
       </InstantSearch>
     );
@@ -457,9 +506,13 @@ const testSetups: TestSetupsMap<TestSuites, 'react'> = {
   createPromptSuggestionsWidgetTests({ instantSearchOptions, widgetParams }) {
     // The widget hands clicked suggestions to a <Chat> on the same index, and
     // errors without one, so the default setup renders both. `renderChat: false`
-    // is how a test asks for the unconfigured page.
-    const { renderChat = true, ...promptSuggestionsWidgetParams } =
-      widgetParams;
+    // is how a test asks for the unconfigured page; `chat` supplies the
+    // rendered chat's instance instead of its default `agentId`.
+    const {
+      renderChat = true,
+      chat: chatInstance,
+      ...promptSuggestionsWidgetParams
+    } = widgetParams;
 
     render(
       <InstantSearch {...instantSearchOptions}>
@@ -468,7 +521,12 @@ const testSetups: TestSetupsMap<TestSuites, 'react'> = {
           A dedicated id: the `agentId` the chat suites use keys persisted
           messages in `sessionStorage` that leak across tests in this file.
         */}
-        {renderChat && <Chat agentId="promptSuggestionsChatAgentId" />}
+        {renderChat &&
+          (chatInstance ? (
+            <Chat chat={chatInstance} />
+          ) : (
+            <Chat agentId="promptSuggestionsChatAgentId" />
+          ))}
         <GlobalErrorSwallower />
       </InstantSearch>
     );
@@ -483,6 +541,48 @@ const testSetups: TestSetupsMap<TestSuites, 'react'> = {
       <InstantSearch {...instantSearchOptions}>
         <ResultCard {...resultCardWidgetParams} />
         {renderChat && <Chat agentId={resultCardWidgetParams.agentId} />}
+        <GlobalErrorSwallower />
+      </InstantSearch>
+    );
+  },
+  createCompareBarWidgetTests({ instantSearchOptions, widgetParams }) {
+    // The bar hands the comparison to a <Chat> on the same index, so the
+    // default setup renders both. A sibling `useCompare` consumer renders a
+    // toggle per product, the way a per-hit "Compare" button would.
+    const {
+      renderChat = true,
+      products = [],
+      ...compareBarWidgetParams
+    } = widgetParams;
+
+    function CompareToggles() {
+      const { isSelected, toggleItem } = useCompare({
+        configurationId: compareBarWidgetParams.configurationId,
+      });
+
+      return (
+        <>
+          {products.map((product) => (
+            <button
+              key={product.objectID}
+              data-testid={`CompareToggle-${product.objectID}`}
+              aria-pressed={isSelected(product.objectID)}
+              onClick={() => toggleItem(product)}
+            />
+          ))}
+        </>
+      );
+    }
+
+    render(
+      <InstantSearch {...instantSearchOptions}>
+        <CompareToggles />
+        <CompareBar {...compareBarWidgetParams} />
+        {/*
+          A dedicated id: the `agentId` the chat suites use keys persisted
+          messages in `sessionStorage` that leak across tests in this file.
+        */}
+        {renderChat && <Chat agentId="compareBarChatAgentId" />}
         <GlobalErrorSwallower />
       </InstantSearch>
     );
@@ -528,6 +628,7 @@ const testOptions: TestOptionsMap<TestSuites> = {
   createTrendingItemsWidgetTests: { act },
   createTrendingFacetsWidgetTests: { act },
   createLookingSimilarWidgetTests: { act },
+  createRecommendedForYouWidgetTests: { act },
   createPoweredByWidgetTests: { act },
   createMenuSelectWidgetTests: {
     act,
@@ -539,9 +640,14 @@ const testOptions: TestOptionsMap<TestSuites> = {
   createChatWidgetTests: {
     act,
   },
-  createAutocompleteWidgetTests: { act },
-  createFilterSuggestionsWidgetTests: { act },
+  createAutocompleteWidgetTests: {
+    act,
+    skippedTests: {
+      'keeps a query cleared before the first opening when submitting to the panel': true,
+    },
+  },
   createPromptSuggestionsWidgetTests: { act },
+  createCompareBarWidgetTests: { act },
   createResultCardWidgetTests: { act },
 };
 

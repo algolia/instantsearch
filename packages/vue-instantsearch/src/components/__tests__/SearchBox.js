@@ -3,12 +3,19 @@
  */
 
 import { mount, htmlCompat } from '../../../test/utils';
-import { __setState } from '../../mixins/widget';
+import {
+  __setState,
+  __overrideInstantSearchInstance,
+} from '../../mixins/widget';
 import SearchBox from '../SearchBox.vue';
 jest.mock('../../mixins/widget');
 import '../../../test/utils/sortedHtmlSerializer';
 
 const defaultState = {};
+
+afterEach(() => {
+  __overrideInstantSearchInstance({ status: 'idle' });
+});
 
 test('with submit title', () => {
   __setState(defaultState);
@@ -37,7 +44,8 @@ test('with reset title', () => {
 });
 
 test('with stalled search but no `showLoadingIndicator` displays the submit and hides reset, loader', () => {
-  __setState({ ...defaultState, isSearchStalled: true });
+  __setState(defaultState);
+  __overrideInstantSearchInstance({ status: 'stalled' });
   const wrapper = mount(SearchBox, {
     propsData: { showLoadingIndicator: false },
   });
@@ -96,11 +104,26 @@ test('keep local query when out of sync and input is focused', async () => {
   expect(state.refine).toHaveBeenLastCalledWith('hello');
 });
 
-test('overriding slots', () => {
-  __setState({
-    ...defaultState,
-    isSearchStalled: true,
+test('clears a controlled `value` while the input is focused', async () => {
+  const state = { ...defaultState, refine: jest.fn() };
+  __setState(state);
+
+  const wrapper = mount(SearchBox, {
+    attachTo: document.body,
+    propsData: { value: 'hello' },
   });
+  const input = wrapper.find('.ais-SearchBox-input');
+  input.element.focus();
+
+  await wrapper.setProps({ value: '' });
+
+  expect(input.element.value).toBe('');
+  expect(wrapper.find('.ais-SearchBox-reset')).vueToBeHidden();
+});
+
+test('overriding slots', () => {
+  __setState(defaultState);
+  __overrideInstantSearchInstance({ status: 'stalled' });
   const wrapper = mount({
     components: { SearchBox },
     data() {
@@ -135,7 +158,6 @@ test('overriding slots', () => {
     .toMatchInlineSnapshot(`
     <button aria-label="Submit the search query"
             class="ais-SearchBox-submit"
-            hidden="hidden"
             title="Submit the search query"
             type="submit"
     >
@@ -165,4 +187,39 @@ test('overriding slots', () => {
       </span>
     </span>
   `);
+});
+
+test('renders the default icons for empty icon slots', () => {
+  __setState(defaultState);
+  __overrideInstantSearchInstance({ status: 'stalled' });
+  const wrapper = mount({
+    components: { SearchBox },
+    template: `
+      <SearchBox>
+        <template v-slot:submit-icon></template>
+        <template v-slot:reset-icon><span v-if="false" /></template>
+        <template v-slot:loading-indicator></template>
+      </SearchBox>
+    `,
+  });
+
+  expect(wrapper.find('.ais-SearchBox-submit svg').exists()).toBe(true);
+  expect(wrapper.find('.ais-SearchBox-reset svg').exists()).toBe(true);
+  expect(wrapper.find('.ais-SearchBox-loadingIndicator svg').exists()).toBe(
+    true
+  );
+});
+
+test('renders the default markup for an empty default slot', () => {
+  __setState(defaultState);
+  const wrapper = mount({
+    components: { SearchBox },
+    template: `
+      <SearchBox>
+        <template v-slot></template>
+      </SearchBox>
+    `,
+  });
+
+  expect(wrapper.find('.ais-SearchBox-input').exists()).toBe(true);
 });

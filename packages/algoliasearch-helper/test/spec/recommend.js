@@ -99,6 +99,43 @@ describe('recommend()', () => {
     expect(client.getRecommendations).not.toHaveBeenCalled();
   });
 
+  test('sends a recommended-for-you query with its parameters unchanged', () => {
+    var client = {
+      getRecommendations: jest.fn().mockImplementationOnce(() => {
+        return Promise.resolve({ results: [{ hits: [] }] });
+      }),
+    };
+
+    var helper = algoliasearchHelper(client, 'indexName', {});
+    helper.addRecommendedForYou({
+      $$id: 1,
+      maxRecommendations: 5,
+      queryParameters: {
+        userToken: 'user-1',
+        clickAnalytics: true,
+        facetFilters: ['brand:Apple'],
+        ruleContexts: ['home'],
+      },
+    });
+    helper.recommend();
+
+    expect(client.getRecommendations).toHaveBeenCalledTimes(1);
+    expect(client.getRecommendations).toHaveBeenCalledWith([
+      {
+        indexName: 'indexName',
+        model: 'recommended-for-you',
+        threshold: 0,
+        maxRecommendations: 5,
+        queryParameters: {
+          userToken: 'user-1',
+          clickAnalytics: true,
+          facetFilters: ['brand:Apple'],
+          ruleContexts: ['home'],
+        },
+      },
+    ]);
+  });
+
   test('warns if the client is not compatible with recommend', () => {
     var message =
       'Please update algoliasearch/lite to the latest version in order to use recommend widgets.';
@@ -131,6 +168,8 @@ describe('recommend()', () => {
     helper.removeTrendingFacets(4);
     helper.addLookingSimilar({ $$id: 5 });
     helper.removeLookingSimilar(5);
+    helper.addRecommendedForYou({ $$id: 7 });
+    helper.removeRecommendedForYou(7);
 
     expect(client.getRecommendations).not.toHaveBeenCalled();
 
@@ -187,5 +226,137 @@ describe('recommend()', () => {
         },
       ]);
     });
+  });
+  test('matches each response to the queries its request sent', async () => {
+    var resolvers = [];
+    var client = {
+      getRecommendations: jest.fn((requests) => {
+        var requestNumber = resolvers.length + 1;
+        return new Promise((resolve) => {
+          resolvers.push(() => {
+            resolve({
+              results: requests.map((request) => {
+                return {
+                  hits: [{ objectID: request.model + '-' + requestNumber }],
+                };
+              }),
+            });
+          });
+        });
+      }),
+    };
+    var helper = algoliasearchHelper(client, 'indexName', {});
+
+    helper.addTrendingItems({ $$id: 1 });
+    helper.recommend();
+    // The trending-items query is sent again: it isn't cached yet.
+    helper.addRelatedProducts({ $$id: 2, objectID: 'A' });
+    helper.recommend();
+
+    resolvers[0]();
+    await new Promise(setImmediate);
+    expect(helper.lastRecommendResults[1].hits).toEqual([
+      { objectID: 'trending-items-1' },
+    ]);
+    resolvers[1]();
+    await new Promise(setImmediate);
+
+    expect(
+      client.getRecommendations.mock.calls.map((call) => {
+        return call[0].map((request) => request.model);
+      })
+    ).toEqual([['trending-items'], ['trending-items', 'related-products']]);
+    expect(helper.lastRecommendResults[1].hits).toEqual([
+      { objectID: 'trending-items-2' },
+    ]);
+    expect(helper.lastRecommendResults[2].hits).toEqual([
+      { objectID: 'related-products-2' },
+    ]);
+  });
+
+  test('excludes the input objectIDs from merged results', (done) => {
+    var client = {
+      getRecommendations: jest.fn().mockResolvedValue({
+        results: [
+          { hits: [{ objectID: 'a' }, { objectID: 'cart2' }] },
+          { hits: [{ objectID: 'cart1' }, { objectID: 'c' }] },
+        ],
+      }),
+    };
+
+    var helper = algoliasearchHelper(client, 'indexName', {});
+
+    helper.addFrequentlyBoughtTogether({ $$id: 1, objectID: 'cart1' });
+    helper.addFrequentlyBoughtTogether({ $$id: 1, objectID: 'cart2' });
+
+    // The helper reports a throwing listener as an `error` event.
+    helper.on('error', (event) => done(event.error));
+    helper.on('recommend:result', (event) => {
+      var hits = event.recommend.results[1].hits;
+
+      expect(
+        hits.map(function (hit) {
+          return hit.objectID;
+        })
+      ).toEqual(['a', 'c']);
+      done();
+    });
+
+    helper.recommend();
+  });
+  test('excludes numeric input objectIDs', (done) => {
+    var client = {
+      getRecommendations: jest.fn().mockResolvedValue({
+        results: [
+          { hits: [{ objectID: 'a' }, { objectID: '2' }] },
+          { hits: [{ objectID: '0' }, { objectID: 'c' }] },
+        ],
+      }),
+    };
+
+    var helper = algoliasearchHelper(client, 'indexName', {});
+
+    helper.addFrequentlyBoughtTogether({ $$id: 1, objectID: 0 });
+    helper.addFrequentlyBoughtTogether({ $$id: 1, objectID: 2 });
+
+    helper.on('error', (event) => done(event.error));
+    helper.on('recommend:result', (event) => {
+      expect(
+        event.recommend.results[1].hits.map(function (hit) {
+          return hit.objectID;
+        })
+      ).toEqual(['a', 'c']);
+      done();
+    });
+
+    helper.recommend();
+  });
+  test('attributes merged hits to the queryID of the response they come from', (done) => {
+    var client = {
+      getRecommendations: jest.fn().mockResolvedValue({
+        results: [
+          { queryID: 'q1', hits: [{ objectID: 'a' }, { objectID: 'b' }] },
+          { queryID: 'q2', hits: [{ objectID: 'c' }, { objectID: 'a' }] },
+        ],
+      }),
+    };
+
+    var helper = algoliasearchHelper(client, 'indexName', {});
+
+    helper.addFrequentlyBoughtTogether({ $$id: 1, objectID: 'cart1' });
+    helper.addFrequentlyBoughtTogether({ $$id: 1, objectID: 'cart2' });
+
+    helper.on('recommend:result', (event) => {
+      var results = event.recommend.results;
+
+      expect(results[1].hits).toEqual([
+        { objectID: 'a', __queryID: 'q1' },
+        { objectID: 'c', __queryID: 'q2' },
+        { objectID: 'b', __queryID: 'q1' },
+      ]);
+      done();
+    });
+
+    helper.recommend();
   });
 });

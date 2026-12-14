@@ -283,6 +283,44 @@ describe('TrendingItems', () => {
     `);
   });
 
+  test('keeps a custom `className` on the root element with items', () => {
+    const { container } = render(
+      <TrendingItems
+        status="idle"
+        items={[{ objectID: '1', __position: 1 }]}
+        className="custom"
+        itemComponent={ItemComponent}
+        sendEvent={jest.fn()}
+      />
+    );
+
+    expect(container.querySelector('.ais-TrendingItems')).toHaveClass('custom');
+  });
+
+  test('keeps the default layout mounted across renders', () => {
+    const { container, rerender } = render(
+      <TrendingItems
+        status="idle"
+        items={[{ objectID: '1', __position: 1 }]}
+        sendEvent={jest.fn()}
+      />
+    );
+    const list = container.querySelector('.ais-TrendingItems-list');
+
+    rerender(
+      <TrendingItems
+        status="idle"
+        items={[
+          { objectID: '1', __position: 1 },
+          { objectID: '2', __position: 2 },
+        ]}
+        sendEvent={jest.fn()}
+      />
+    );
+
+    expect(container.querySelector('.ais-TrendingItems-list')).toBe(list);
+  });
+
   test('forwards `div` props to the root element', () => {
     const { container } = render(
       <TrendingItems

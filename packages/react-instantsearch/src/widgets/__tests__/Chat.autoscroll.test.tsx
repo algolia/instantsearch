@@ -13,20 +13,27 @@ import { Chat } from '../Chat';
 
 jest.mock('../../lib/useStickToBottom', () => {
   const scrollToBottom = jest.fn();
+  const useStickToBottom = jest.fn(() => ({
+    scrollRef: { current: null },
+    contentRef: { current: null },
+    scrollToBottom,
+    isAtBottom: true,
+  }));
   return {
     __esModule: true,
-    useStickToBottom: () => ({
-      scrollRef: { current: null },
-      contentRef: { current: null },
-      scrollToBottom,
-      isAtBottom: true,
-    }),
+    useStickToBottom,
     scrollToBottomSpy: scrollToBottom,
+    useStickToBottomSpy: useStickToBottom,
   };
 });
 
-const { scrollToBottomSpy }: { scrollToBottomSpy: jest.Mock } =
-  jest.requireMock('../../lib/useStickToBottom');
+const {
+  scrollToBottomSpy,
+  useStickToBottomSpy,
+}: {
+  scrollToBottomSpy: jest.Mock;
+  useStickToBottomSpy: jest.Mock;
+} = jest.requireMock('../../lib/useStickToBottom');
 
 const stream = [
   '{"type":"start","messageId":"a1"}',
@@ -42,6 +49,39 @@ const stream = [
   .join('');
 
 describe('Chat auto-scroll', () => {
+  beforeEach(() => {
+    scrollToBottomSpy.mockClear();
+    useStickToBottomSpy.mockClear();
+  });
+
+  test('forwards scrollOptions to the stick-to-bottom hook', () => {
+    render(
+      <InstantSearch indexName="indexName" searchClient={createSearchClient()}>
+        <Chat
+          disableTriggerValidation={true}
+          layoutComponent={ChatInlineLayout}
+          persistence={false}
+          requiresSearch={false}
+          scrollOptions={{ autoScroll: false }}
+          transport={{
+            fetch: () =>
+              Promise.resolve(
+                new Response(stream, {
+                  headers: { 'Content-Type': 'text/event-stream' },
+                })
+              ),
+          }}
+        />
+      </InstantSearch>
+    );
+
+    expect(useStickToBottomSpy).toHaveBeenCalledWith({
+      initial: 'smooth',
+      resize: 'smooth',
+      autoScroll: false,
+    });
+  });
+
   test('scrolls to a submitted message', async () => {
     render(
       <InstantSearch indexName="indexName" searchClient={createSearchClient()}>

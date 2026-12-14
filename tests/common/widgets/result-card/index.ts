@@ -4,8 +4,8 @@ import { createOptionsTests } from './options';
 import { createTemplatesTests } from './templates';
 
 import type { TestOptions, TestSetup } from '../../common';
-import type { ResultCardConnectorParams } from 'instantsearch.js/es/connectors/result-card/connectResultCard';
-import type { ResultCardWidget } from 'instantsearch.js/es/widgets/result-card/result-card';
+import type { ResultCardConnectorParams } from 'instantsearch.js';
+import type { ResultCardWidget } from 'instantsearch.js';
 import type { ResultCardProps } from 'react-instantsearch';
 
 type JSBaseWidgetParams = Parameters<ResultCardWidget>[0];
@@ -20,11 +20,18 @@ export type JSResultCardWidgetParams = Omit<JSBaseWidgetParams, 'container'> &
   ResultCardConnectorParams &
   ChatPresenceParams;
 export type ReactResultCardWidgetParams = ResultCardProps & ChatPresenceParams;
+// `AisResultCard` is plain JavaScript (no published prop types): its props
+// mirror the React ones, with `classNames` keyed by the `ais-ResultCard-*`
+// classes, and `slots` holds render functions for its scoped slots.
+export type VueResultCardWidgetParams = Record<string, unknown> &
+  ChatPresenceParams & {
+    slots?: Record<string, (props: Record<string, unknown>) => unknown>;
+  };
 
 type ResultCardWidgetParams = {
   javascript: JSResultCardWidgetParams;
   react: ReactResultCardWidgetParams;
-  vue: Record<string, never>;
+  vue: VueResultCardWidgetParams;
 };
 
 declare module '../../common' {

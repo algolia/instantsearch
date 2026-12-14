@@ -1,23 +1,20 @@
 import {
-  createChatComponent,
-  shouldSearchToolRenderResults,
-} from 'instantsearch-ui-components';
-import {
   SearchIndexToolType,
   RecommendToolType,
   MemorizeToolType,
   MemorySearchToolType,
   PonderToolType,
-  DisplayResultsToolType,
   CompareProductsToolType,
   GroupedResultsToolType,
-} from 'instantsearch.js/es/lib/chat';
+} from 'instantsearch-core';
 import {
   focusAfterReveal,
   getActiveContainerAnimations,
   holdContainerInertUntilReveal,
   restoreContainerInertUntilReveal,
-} from 'instantsearch.js/es/lib/chat/focusAfterReveal';
+  shouldSearchToolRenderResults,
+} from 'instantsearch-core/internal';
+import { createChatComponent } from 'instantsearch-ui-components';
 import React, {
   createElement,
   Fragment,
@@ -42,26 +39,31 @@ export {
   MemorizeToolType,
   MemorySearchToolType,
   PonderToolType,
-  // eslint-disable-next-line typescript/no-deprecated
-  DisplayResultsToolType,
   CompareProductsToolType,
   GroupedResultsToolType,
 };
 
+import type {
+  IndexUiState,
+  UIMessage,
+  UserClientSideTool,
+  UserClientSideTools,
+} from 'instantsearch-core';
+import type { ContainerAnimationSnapshot } from 'instantsearch-core/internal';
 import type {
   Pragma,
   ChatProps as ChatUiProps,
   ChatLayoutOwnProps,
   RecommendComponentProps,
   RecordWithObjectID,
-  UserClientSideTool,
-  UserClientSideTools,
+  StickToBottomOptions,
   ChatMessageProps,
 } from 'instantsearch-ui-components';
-import type { IndexUiState } from 'instantsearch.js';
-import type { UIMessage } from 'instantsearch.js/es/lib/chat';
-import type { ContainerAnimationSnapshot } from 'instantsearch.js/es/lib/chat/focusAfterReveal';
 import type { UseChatProps } from 'react-instantsearch-core';
+
+// Legacy name of the grouped-results tool, still emitted by agents configured
+// before the rename.
+const LEGACY_GROUPED_RESULTS_TOOL_TYPE = 'algolia_display_results';
 
 const ChatUiComponent = createChatComponent({
   createElement: createElement as Pragma,
@@ -91,8 +93,7 @@ export function createDefaultTools<TObject extends RecordWithObjectID>(
     ),
     [GroupedResultsToolType]: groupedResultsTool,
     // Agents configured before the rename still emit the legacy tool name.
-    // eslint-disable-next-line typescript/no-deprecated
-    [DisplayResultsToolType]: groupedResultsTool,
+    [LEGACY_GROUPED_RESULTS_TOOL_TYPE]: groupedResultsTool,
     [CompareProductsToolType]: createCompareProductsTool(itemComponent),
     [MemorizeToolType]: {},
     [MemorySearchToolType]: {},
@@ -176,6 +177,8 @@ type UserMessagesProps<TUiMessage extends UIMessage = UIMessage> = Omit<
   | 'contentRef'
   | 'onClose'
   | 'onReload'
+  | 'queuedMessages'
+  | 'onRemoveQueuedMessage'
   | 'messageComponent'
   | 'leadingComponent'
   | 'footerComponent'
@@ -242,6 +245,15 @@ export type ChatProps<TObject, TUiMessage extends UIMessage = UIMessage> = Omit<
     userMessageLeadingComponent?: ChatMessageProps['leadingComponent'];
     userMessageFooterComponent?: ChatMessageProps['footerComponent'];
     suggestionsComponent?: ChatUiProps['suggestionsComponent'];
+    /**
+     * Options for the history's stick-to-bottom behavior, merged over the
+     * defaults `{ initial: 'smooth', resize: 'smooth' }`.
+     *
+     * Set `autoScroll: false` to stop the history from following content while
+     * a reply streams in. Sending a message and the scroll-to-bottom button
+     * still scroll.
+     */
+    scrollOptions?: StickToBottomOptions;
     /**
      * Whether to render the reasoning an agent sends. `true` by default, so
      * reasoning that arrives is shown. Pass `false` to suppress it in this
@@ -337,6 +349,7 @@ function ChatInner<
     disableTriggerValidation = false,
     showReasoning,
     reasoningComponent,
+    scrollOptions,
     ...props
   }: ChatProps<TObject, TUiMessage>,
   ref: React.ForwardedRef<ChatHandle>
@@ -360,6 +373,7 @@ function ChatInner<
     useStickToBottom({
       initial: 'smooth',
       resize: 'smooth',
+      ...scrollOptions,
     });
 
   const tools = useMemo(() => {
@@ -377,11 +391,16 @@ function ChatInner<
   const effectiveDisableTriggerValidation =
     disableTriggerValidation || isInlineLayoutComponent;
 
-  const chatState = useChat<TUiMessage>({
+  const chatProps = {
     ...props,
     tools,
+    // The connector decides the loader, which an open, streaming reasoning
+    // disclosure replaces. Reasoning renders unless turned off.
+    showReasoning: showReasoning !== false,
     disableTriggerValidation: effectiveDisableTriggerValidation,
-  });
+    '~skipChangedFunctionsWarning': true,
+  };
+  const chatState = useChat<TUiMessage>(chatProps);
 
   const {
     messages,
@@ -400,6 +419,8 @@ function ChatInner<
     suggestions,
     sendChatMessageFeedback: onFeedback,
     feedbackState,
+    queuedMessages,
+    removeQueuedMessage,
     '~consumeInputFocus': consumeInputFocus,
     '~isOpenStatePersistenceEnabled': isOpenStatePersistenceEnabled,
   } = chatState as typeof chatState & {
@@ -531,6 +552,9 @@ function ChatInner<
         // top-level props still apply for keys the caller leaves unset. Spread
         // explicitly so the merge does not depend on key order in the literal.
         ...restMessagesProps,
+        // The chat owns its queue, so these come after the caller's props.
+        queuedMessages,
+        onRemoveQueuedMessage: removeQueuedMessage,
         assistantMessageProps: {
           leadingComponent: assistantMessageLeadingComponent,
           footerComponent: assistantMessageFooterComponent,

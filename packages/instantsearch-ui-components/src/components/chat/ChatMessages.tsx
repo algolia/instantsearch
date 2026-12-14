@@ -1,14 +1,14 @@
 /** @jsx createElement */
 
-import { cx } from '../../lib';
 import {
   findTool,
   getTextContent,
   hasTextContent,
   isPartTool,
-  isSilentUserMessage,
-  isStatusBusy,
-} from '../../lib/utils/chat';
+} from 'instantsearch-core/internal';
+import { isSilentUserMessage, isStatusBusy } from 'instantsearch-core/internal';
+
+import { cx } from '../../lib';
 import { createButtonComponent } from '../Button';
 
 import { createChatMessageComponent } from './ChatMessage';
@@ -17,6 +17,7 @@ import { createChatMessageLoaderComponent } from './ChatMessageLoader';
 import {
   ChevronDownIcon,
   CheckIcon,
+  CloseIcon,
   CopyIcon,
   LoadingSpinnerIcon,
   ReloadIcon,
@@ -32,18 +33,7 @@ import type {
 } from './ChatMessage';
 import type { ChatMessageErrorProps } from './ChatMessageError';
 import type { ChatMessageLoaderPropsWithContext } from './ChatMessageLoader';
-import type {
-  ChatComponentContext,
-  ChatComponentPropsWithContext,
-  ChatEmptyProps,
-  ChatLayoutOwnProps,
-  ChatLoaderContext,
-  ChatLoaderPosition,
-  ChatMessageBase,
-  ChatStatus,
-  ChatTurnState,
-  ClientSideTools,
-} from './types';
+import type { ChatLayoutOwnProps, ClientSideTools } from './types';
 import type {
   ComponentProps,
   Hooks,
@@ -51,12 +41,47 @@ import type {
   Renderer,
   VNode,
 } from '../../types';
+import type {
+  ChatComponentContext,
+  ChatComponentPropsWithContext,
+  ChatLoaderContext,
+  ChatLoaderPosition,
+  ChatStatus,
+  ChatTurnState,
+} from 'instantsearch-core';
+import type { ChatMessageBase } from 'instantsearch-core/internal';
+
+const PROMPT_SHORTCUT_DECLINE_CODES = [
+  'prompt_shortcut_unavailable',
+  'prompt_shortcut_missing_value',
+];
 
 export type ChatMessagesTranslations = {
   /**
    * Label for the scroll to bottom button
    */
   scrollToBottomLabel: string;
+  /**
+   * Accessible name of the scrollable message history, which is focusable so
+   * keyboard users can scroll it
+   */
+  conversationLabel?: string;
+  /**
+   * Announced to screen readers when a reply starts
+   */
+  respondingStatusText?: string;
+  /**
+   * Announced to screen readers once a reply is complete, instead of chunk by
+   * chunk while it streams. Receives the reply, so it can announce its text
+   * (the library can't know how a reply is rendered) or a summary of it.
+   */
+  responseCompleteStatusText?: (context: {
+    message: ChatMessageBase;
+  }) => string;
+  /**
+   * Announced to screen readers when the chat ends in an error
+   */
+  errorStatusText?: string;
   /**
    * Text to display in the loader. A function can label the wait by what the
    * turn is doing (`context.phase`).
@@ -86,6 +111,23 @@ export type ChatMessagesTranslations = {
    * Label for the feedback spinner
    */
   sendingFeedbackLabel?: string;
+  /**
+   * Text shown for a queued prompt shortcut, whose prompt only the server knows
+   */
+  queuedPromptShortcutText?: string;
+  /**
+   * Text that tells screen reader users a message is queued
+   */
+  queuedMessageStatusText?: string;
+  /**
+   * Label for the button that removes a queued message. A function receives
+   * the text shown for the message, so the label can name it.
+   */
+  removeQueuedMessageLabel?: string | ((context: { text: string }) => string);
+  /**
+   * Error text shown when the agent declines a prompt shortcut
+   */
+  promptShortcutUnavailableText?: string;
 };
 
 export type ChatMessagesClassNames = {
@@ -109,6 +151,10 @@ export type ChatMessagesClassNames = {
    * Class names to apply to the scroll to bottom button when hidden
    */
   scrollToBottomHidden: string | string[];
+  /**
+   * Class names to apply to the visually hidden status announcement
+   */
+  status: string | string[];
 };
 
 type ChatMessageRoleProps<TMessage extends ChatMessageBase = ChatMessageBase> =
@@ -187,9 +233,7 @@ export type ChatMessagesProps<
    * Custom empty component shown when there are no messages
    */
   emptyComponent?: (
-    // The deprecated root props are still passed alongside `context`.
-    // eslint-disable-next-line typescript/no-deprecated
-    props: ChatComponentPropsWithContext<ChatEmptyProps, TMessage>
+    props: ChatComponentPropsWithContext<{}, TMessage>
   ) => JSX.Element;
   /**
    * Custom actions component
@@ -259,6 +303,15 @@ export type ChatMessagesProps<
    * Function to stop the current streaming response
    */
   stop?: ChatLayoutOwnProps['stop'];
+  /**
+   * Messages sent while a reply runs, oldest first. They render after the
+   * conversation. A message without `text` is a prompt shortcut.
+   */
+  queuedMessages?: Array<{ id: string; text?: string }>;
+  /**
+   * Removes a queued message, so it is never sent
+   */
+  onRemoveQueuedMessage?: (id: string) => void;
   /**
    * Whether the chat panel is open
    */
@@ -489,6 +542,86 @@ export function createChatMessagesComponent({
   const Button = createButtonComponent({ createElement });
 
   /**
+   * Text for the screen-reader status region: once when a reply starts, once
+   * with the whole reply when it completes, and on error.
+   */
+  function useStatusAnnouncement<TMessage extends ChatMessageBase>({
+    status,
+    isProcessing,
+    messages,
+    translations,
+  }: {
+    status: ChatStatus;
+    isProcessing: boolean;
+    messages: TMessage[];
+    translations: ChatMessagesTranslations;
+  }) {
+    const [announcement, setAnnouncement] = useState('');
+    // Start from idle so a request already in flight on mount is announced.
+    // Restored history stays silent, and so does an error that predates the
+    // mount, which would otherwise replay when the chat is reopened.
+    const [previous, setPrevious] = useState<{
+      status: ChatStatus;
+      isProcessing: boolean;
+      // The last message while the request was `submitted`, before any of its
+      // reply arrived. A request that ends with it unchanged produced no reply,
+      // like a resume with no stream left to reconnect to.
+      lastMessageBeforeReply: TMessage | undefined;
+    }>({
+      status: status === 'error' ? 'error' : 'ready',
+      isProcessing: false,
+      lastMessageBeforeReply: undefined,
+    });
+
+    useEffect(() => {
+      // A reply announced as text must not outlive the history it came from.
+      if (status === 'ready' && messages.length === 0) {
+        setAnnouncement('');
+      }
+
+      if (previous.status === status) {
+        return;
+      }
+      const lastMessage = messages[messages.length - 1];
+      setPrevious({
+        status,
+        isProcessing,
+        lastMessageBeforeReply:
+          status === 'submitted'
+            ? lastMessage
+            : isProcessing
+              ? previous.lastMessageBeforeReply
+              : undefined,
+      });
+
+      if (isProcessing) {
+        if (!previous.isProcessing) {
+          setAnnouncement(translations.respondingStatusText!);
+        }
+      } else if (status === 'error') {
+        setAnnouncement(translations.errorStatusText!);
+      } else if (previous.isProcessing) {
+        // Only a trailing assistant message is a reply: a stopped request
+        // returns to `ready` with the previous turn's answer still last-but-one.
+        const reply = lastMessage;
+        if (
+          !reply ||
+          reply.role !== 'assistant' ||
+          reply === previous.lastMessageBeforeReply
+        ) {
+          setAnnouncement('');
+          return;
+        }
+        setAnnouncement(
+          translations.responseCompleteStatusText!({ message: reply })
+        );
+      }
+    }, [status, isProcessing, previous, messages, translations]);
+
+    return announcement;
+  }
+
+  /**
    * Smooths the loading state into a visibility. Several transitions in a turn
    * flip it twice within a few frames, which reads as the loader popping in and
    * out, so a loader coming back mid-turn waits out `showDelay` and a visible
@@ -651,6 +784,34 @@ export function createChatMessagesComponent({
     createElement,
     Fragment,
   });
+  const QueuedMessage = createChatMessageComponent({ createElement, Fragment });
+  // Declared once so the remove button stays mounted, and keeps focus, while
+  // the reply streams. The label and the handler come in through `actions`.
+  function QueuedMessageActions({
+    actions,
+    message,
+  }: {
+    actions: ChatMessageActionProps[];
+    message: ChatMessageBase;
+  }) {
+    const [action] = actions;
+
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        iconOnly
+        className="ais-ChatMessage-action ais-ChatMessage-removeQueued"
+        aria-label={action.title}
+        onClick={(event) => {
+          focusAfterQueuedMessageRemoval(event.currentTarget as HTMLElement);
+          action.onClick?.(message);
+        }}
+      >
+        <CloseIcon createElement={createElement} />
+      </Button>
+    );
+  }
   // Skip re-rendering (and re-compiling the markdown of) completed messages on
   // every streaming delta. The deps tuple matches the row's render inputs;
   // callbacks/`indexUiState` are intentionally excluded because `getUiState()`
@@ -804,6 +965,8 @@ export function createChatMessagesComponent({
       sendMessage,
       regenerate = () => Promise.resolve(),
       stop = () => Promise.resolve(),
+      queuedMessages = [],
+      onRemoveQueuedMessage,
       open = false,
       maximized = false,
       setInput,
@@ -824,12 +987,21 @@ export function createChatMessagesComponent({
 
     const translations: ChatMessagesTranslations = {
       scrollToBottomLabel: 'Scroll to bottom',
+      conversationLabel: 'Conversation',
+      respondingStatusText: 'Responding…',
+      responseCompleteStatusText: () => 'Reply received.',
+      errorStatusText: 'Sorry, something went wrong. Please try again.',
       copyToClipboardLabel: 'Copy to clipboard',
       regenerateLabel: 'Regenerate',
       thumbsUpLabel: 'Like',
       thumbsDownLabel: 'Dislike',
       feedbackThankYouText: 'Thanks for your feedback!',
       sendingFeedbackLabel: 'Sending feedback...',
+      queuedPromptShortcutText: 'Message queued',
+      queuedMessageStatusText: 'Queued',
+      removeQueuedMessageLabel: ({ text }) => `Remove queued message: ${text}`,
+      promptShortcutUnavailableText:
+        'Sorry, this action is not available right now.',
       ...userTranslations,
     };
 
@@ -845,6 +1017,7 @@ export function createChatMessagesComponent({
         'ais-ChatMessages-scrollToBottom--hidden',
         classNames.scrollToBottomHidden
       ),
+      status: cx('ais-ChatMessages-status', classNames.status),
     };
 
     // The shared context handed to every overridable chat component, so custom
@@ -876,6 +1049,12 @@ export function createChatMessagesComponent({
       onNewConversation,
       onClose,
     };
+    const statusAnnouncement = useStatusAnnouncement({
+      status,
+      isProcessing: context.isBusy,
+      messages,
+      translations,
+    });
 
     // The loader reads `phase` and `lastMessage` off the shared context, so it
     // gets that context as-is.
@@ -921,15 +1100,42 @@ export function createChatMessagesComponent({
       />
     ) : undefined;
 
+    const { queuedMessageStatusText, removeQueuedMessageLabel } = translations;
+    const QueuedMessageStatus = useMemo(
+      () => () => <span>{queuedMessageStatusText}</span>,
+      [queuedMessageStatusText]
+    );
+
     return (
       <div
         {...props}
         className={cx(cssClasses.root, props.className)}
         role="log"
-        aria-live="polite"
-        aria-busy={context.isBusy ? 'true' : undefined}
+        // The log would announce every streamed chunk (and screen readers
+        // such as VoiceOver ignore `aria-busy`), so it is silenced in favor of
+        // the status region below, which announces once per reply.
+        aria-live="off"
       >
-        <div className={cx(cssClasses.scroll)} ref={scrollRef}>
+        <div
+          className={cx(cssClasses.status)}
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {statusAnnouncement}
+        </div>
+        <div
+          className={cx(cssClasses.scroll)}
+          ref={scrollRef}
+          // On the history rather than the root, so the status region isn't
+          // inside a busy subtree, which would defer its announcements.
+          aria-busy={context.isBusy ? 'true' : undefined}
+          // Focusable so keyboard users can scroll it, including when it holds
+          // no focusable content of its own.
+          tabIndex={0}
+          role="region"
+          aria-label={translations.conversationLabel}
+        >
           <div
             className={cx(
               cssClasses.content,
@@ -947,16 +1153,7 @@ export function createChatMessagesComponent({
             }}
           >
             {showEmpty && EmptyComponent && (
-              <EmptyComponent
-                // Deprecated root-level props, kept alongside `context` for
-                // empty/greeting components written against the previous API.
-                // Remove in the next major.
-                sendMessage={sendMessage}
-                setInput={setInput}
-                status={status}
-                onClose={onClose}
-                context={context}
-              />
+              <EmptyComponent context={context} />
             )}
 
             {/* A silent user message (a prompt shortcut with no display
@@ -1014,11 +1211,53 @@ export function createChatMessagesComponent({
                         errorMessage: ({ errorMessage: rawMessage }) =>
                           rawMessage ?? '',
                       }
-                    : undefined
+                    : error?.message &&
+                        PROMPT_SHORTCUT_DECLINE_CODES.includes(error.message)
+                      ? {
+                          errorMessage:
+                            translations.promptShortcutUnavailableText,
+                        }
+                      : undefined
                 }
                 context={context}
               />
             )}
+
+            {queuedMessages.map(({ id, text: ownText }) => {
+              const text = ownText ?? translations.queuedPromptShortcutText!;
+
+              return (
+                <QueuedMessage
+                  key={id}
+                  side="right"
+                  variant="neutral"
+                  className="ais-ChatMessage--queued"
+                  data-role="user"
+                  message={{
+                    id,
+                    role: 'user',
+                    parts: [{ type: 'text', text }],
+                  }}
+                  parseMarkdown={userMessageProps?.parseMarkdown}
+                  indexUiState={indexUiState}
+                  setIndexUiState={setIndexUiState}
+                  classNames={messageClassNames}
+                  translations={messageTranslations}
+                  context={context as ChatComponentContext}
+                  leadingComponent={QueuedMessageStatus}
+                  actions={[
+                    {
+                      title:
+                        typeof removeQueuedMessageLabel === 'function'
+                          ? removeQueuedMessageLabel({ text })
+                          : removeQueuedMessageLabel,
+                      onClick: () => onRemoveQueuedMessage?.(id),
+                    },
+                  ]}
+                  actionsComponent={QueuedMessageActions}
+                />
+              );
+            })}
           </div>
         </div>
 
@@ -1041,6 +1280,26 @@ export function createChatMessagesComponent({
     );
   };
 }
+
+// Focus moves before the bubble leaves, so it never falls back to the page:
+// to the next queued message, else the previous one, else the composer.
+const focusAfterQueuedMessageRemoval = (button: HTMLElement) => {
+  const buttons = Array.from(
+    button
+      .closest('.ais-ChatMessages')!
+      .querySelectorAll<HTMLElement>('.ais-ChatMessage-removeQueued')
+  );
+  const index = buttons.indexOf(button);
+  const target =
+    buttons[index + 1] ||
+    buttons[index - 1] ||
+    (button.closest('.ais-Chat') || document).querySelector<HTMLElement>(
+      '.ais-ChatPrompt-textarea'
+    );
+
+  target?.focus();
+};
+
 /**
  * A stable signature of every `shouldRender` verdict in a message, so a memoized
  * row can be invalidated when a verdict changes. `undefined` when no tool part

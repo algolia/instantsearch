@@ -9,7 +9,8 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { createCarouselToolComponent } from '../tools/CarouselTool';
 
 import type { Pragma, RecordWithObjectID } from '../../../types';
-import type { ChatToolMessage, ClientSideToolComponentProps } from '../types';
+import type { ClientSideToolComponentProps } from 'instantsearch-core';
+import type { ChatToolMessage } from 'instantsearch-core/internal';
 
 type Hit = RecordWithObjectID<{ name: string }>;
 type InputHit = { objectID: string; name: string };
@@ -35,13 +36,8 @@ const ItemComponent: ItemComponentProps = ({ item }: ItemArgs) =>
     </div>
   ) as JSX.Element;
 
-/**
- * The widget hands tool components the shared `context` *and* the deprecated
- * root-level props kept for back compat, so fixtures mirror both. Drop this
- * once the deprecated root props are removed.
- */
-// Kept local rather than shared with `@instantsearch/testutils` so this
-// package's own tests never import its built output.
+// The turn state a widget would derive for the fixture, so a fixture can't
+// declare a `status` and an `isBusy` that contradict each other.
 type ToolContext = ClientSideToolComponentProps['context'];
 type DerivedKeys =
   | 'hasActiveReasoning'
@@ -80,17 +76,6 @@ function toolProps(
         context.lastMessage ?? context.messages[context.messages.length - 1],
       parentMessage,
     },
-    message: context.message,
-    messages: context.messages,
-    records: context.records,
-    insightsEventContext: context.insightsEventContext,
-    status: context.status,
-    indexUiState: context.indexUiState,
-    setIndexUiState: context.setIndexUiState,
-    onClose: context.onClose,
-    addToolResult: context.addToolResult,
-    applyFilters: context.applyFilters,
-    sendEvent: context.sendEvent,
   };
 }
 
@@ -114,6 +99,7 @@ function renderTool(
     applyFilters: ClientSideToolComponentProps['context']['applyFilters'];
     onClose: () => void;
     getSearchPageURL: (params: any) => string;
+    translations: Parameters<typeof CarouselTool>[0]['translations'];
   }> = {}
 ) {
   const applyFilters =
@@ -126,6 +112,7 @@ function renderTool(
         getSearchPageURL={overrides.getSearchPageURL}
         headerProps={{ showViewAll: overrides.showViewAll ?? false }}
         itemComponent={ItemComponent}
+        translations={overrides.translations}
         toolProps={toolProps({
           messages: [],
           status: 'ready',
@@ -257,6 +244,30 @@ describe('CarouselTool', () => {
         '.ais-ChatToolSearchIndexCarouselHeaderScrollButton'
       )
     ).toHaveLength(2);
+  });
+
+  test('names the scroll buttons by default', () => {
+    const { getByRole } = renderTool(
+      buildMessage({ query: 'tv' }, { hits: makeHits(3), nbHits: 100 })
+    );
+
+    expect(getByRole('button', { name: 'Previous' })).toBeDisabled();
+    expect(getByRole('button', { name: 'Next' })).toBeEnabled();
+  });
+
+  test('names the scroll buttons from custom translations', () => {
+    const { getByRole } = renderTool(
+      buildMessage({ query: 'tv' }, { hits: makeHits(3), nbHits: 100 }),
+      {
+        translations: {
+          previousButtonLabel: 'Précédent',
+          nextButtonLabel: 'Suivant',
+        },
+      }
+    );
+
+    expect(getByRole('button', { name: 'Précédent' })).toBeInTheDocument();
+    expect(getByRole('button', { name: 'Suivant' })).toBeInTheDocument();
   });
 
   test('does not show "View all" when showViewAll is false', () => {

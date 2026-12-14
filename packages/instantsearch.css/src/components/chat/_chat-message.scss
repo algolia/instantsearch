@@ -53,6 +53,21 @@
     max-width: 100%;
     height: auto;
   }
+
+  // Wide markdown blocks scroll on their own instead of widening the message
+  // list. The markdown output carries no classes, so these target the elements.
+  pre {
+    overflow-x: auto;
+  }
+
+  // `overflow` has no effect on a table box, so the table becomes a block.
+  // Classed tables, like the comparison tool's, keep their own layout.
+  table:not([class]) {
+    display: block;
+    width: max-content;
+    max-width: 100%;
+    overflow-x: auto;
+  }
 }
 
 .ais-ChatMessage-text {
@@ -85,6 +100,29 @@
   background-color: rgba(var(--ais-muted-color-rgb), 0.1);
   padding: calc(var(--ais-spacing) * 0.75);
   border-radius: var(--ais-border-radius-md);
+}
+
+// A queued message is content, not a disabled control: its text is muted
+// rather than faded, so it keeps a 4.5:1 contrast on the bubble.
+.ais-ChatMessage--queued .ais-ChatMessage-message {
+  color: rgba(var(--ais-muted-color-rgb), var(--ais-muted-color-alpha));
+}
+
+// Holds the queued state as text for screen readers only.
+.ais-ChatMessage--queued .ais-ChatMessage-leading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ais-ChatMessage-removeQueued {
+  min-width: 24px;
+  min-height: 24px;
 }
 
 .ais-ChatMessage-actions {

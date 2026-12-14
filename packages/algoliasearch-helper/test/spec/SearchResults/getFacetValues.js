@@ -311,6 +311,36 @@ test('getFacetValues introduces numeric disjunctive refinements', function () {
   expect(facetValues.length).toBe(2);
 });
 
+test('getFacetValues introduces escaped disjunctive refinements', function () {
+  var searchParams = new SearchParameters({
+    index: 'instant_search',
+    disjunctiveFacets: ['type'],
+    disjunctiveFacetsRefinements: {
+      type: ['\\-5'],
+    },
+  });
+
+  var result = {
+    query: '',
+    facets: {
+      type: {
+        dogs: 1,
+      },
+    },
+  };
+
+  var results = new SearchResults(searchParams, [result, result]);
+
+  var facetValues = results.getFacetValues('type');
+
+  var expected = [
+    { name: '-5', escapedValue: '\\-5', count: 0, isRefined: true },
+    { name: 'dogs', escapedValue: 'dogs', count: 1, isRefined: false },
+  ];
+
+  expect(facetValues).toEqual(expected);
+});
+
 test('getFacetValues(hierarchical) returns escaped facet values', function () {
   var searchParams = new SearchParameters({
     index: 'instant_search',
@@ -751,60 +781,16 @@ test('getFacetValues(facetName) prefers the "main" facet result (disjunctive)', 
   expect(facetValues).toEqual(expected);
 });
 
-test('getFacetValues(facetName) prefers the "main" facet result (hierarchical) (persistHierarchicalRootCount: true)', function () {
+test('getFacetValues(facetName) prefers the "main" facet result (hierarchical)', function () {
   var data = require('./getFacetValues/hierarchical-non-exhaustive.json');
   var searchParams = new SearchParameters(data.state);
-  var result = new SearchResults(searchParams, data.content.results, {
-    persistHierarchicalRootCount: true,
-  });
+  var result = new SearchResults(searchParams, data.content.results);
 
   var facetValues = result.getFacetValues('brand').data;
 
   var expected = [
     {
       count: 1000,
-      data: null,
-      isRefined: true,
-      name: 'Apple',
-      escapedValue: 'Apple',
-      path: 'Apple',
-      exhaustive: true,
-    },
-    {
-      count: 551,
-      data: null,
-      isRefined: false,
-      name: 'Insignia™',
-      escapedValue: 'Insignia™',
-      path: 'Insignia™',
-      exhaustive: true,
-    },
-    {
-      count: 551,
-      data: null,
-      isRefined: false,
-      name: 'Samsung',
-      escapedValue: 'Samsung',
-      path: 'Samsung',
-      exhaustive: true,
-    },
-  ];
-
-  expect(facetValues).toEqual(expected);
-});
-
-test('getFacetValues(facetName) prefers the "main" facet result (hierarchical) (persistHierarchicalRootCount: false)', function () {
-  var data = require('./getFacetValues/hierarchical-non-exhaustive.json');
-  var searchParams = new SearchParameters(data.state);
-  var result = new SearchResults(searchParams, data.content.results, {
-    persistHierarchicalRootCount: false,
-  });
-
-  var facetValues = result.getFacetValues('brand').data;
-
-  var expected = [
-    {
-      count: 50,
       data: null,
       isRefined: true,
       name: 'Apple',

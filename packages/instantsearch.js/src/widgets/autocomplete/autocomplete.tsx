@@ -1,5 +1,25 @@
 /** @jsx h */
 
+import { type ChatRenderState } from 'instantsearch-core';
+import { createFeedContainer } from 'instantsearch-core';
+import {
+  connectAutocomplete,
+  connectFeeds,
+  connectSearchBox,
+} from 'instantsearch-core';
+import {
+  getPromptSuggestionHits,
+  isPromptSuggestion,
+  openChat,
+} from 'instantsearch-core/internal';
+import {
+  createDocumentationMessageGenerator,
+  noop,
+  warn,
+  walkIndex,
+} from 'instantsearch-core/internal';
+import { index } from 'instantsearch-core/internal';
+import { suitComponent as component } from 'instantsearch-core/internal';
 import {
   createAutocompleteComponent,
   createAutocompleteDetachedContainerComponent,
@@ -15,39 +35,26 @@ import {
   createAutocompleteStorage,
   createAutocompleteSuggestionComponent,
   cx,
-  getPromptSuggestionHits,
-  isPromptSuggestion,
+  isSameQuery,
 } from 'instantsearch-ui-components';
 import { Fragment, h, render } from 'preact';
 import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
 
 import TemplateComponent from '../../components/Template/Template';
-import connectFeeds from '../../connectors/feeds/connectFeeds';
-import { createFeedContainer } from '../../connectors/feeds/FeedContainer';
-import { connectAutocomplete, connectSearchBox } from '../../connectors/index';
 import { Highlight, ReverseHighlight } from '../../helpers/components';
-import { isChatBusy, openChat } from '../../lib/chat';
-import { component } from '../../lib/suit';
 import { prepareTemplateProps } from '../../lib/templating';
-import {
-  createDocumentationMessageGenerator,
-  find,
-  getContainerNode,
-  noop,
-  warn,
-  walkIndex,
-} from '../../lib/utils';
+import { getContainerNode } from '../../lib/utils';
 import configure from '../configure/configure';
-import index from '../index/index';
 
+import type { PreparedTemplateProps } from '../../lib/templating';
+import type { Template } from '../../types';
+import type { PlainSearchParameters } from 'algoliasearch-helper';
 import type {
   AutocompleteConnectorParams,
   AutocompleteRenderState,
   AutocompleteWidgetDescription,
   TransformItemsIndicesConfig,
-} from '../../connectors/autocomplete/connectAutocomplete';
-import type { ChatRenderState } from '../../connectors/chat/connectChat';
-import type { PreparedTemplateProps } from '../../lib/templating';
+} from 'instantsearch-core';
 import type {
   BaseHit,
   Hit,
@@ -56,11 +63,9 @@ import type {
   InstantSearch,
   Renderer,
   RendererOptions,
-  Template,
   Widget,
   WidgetFactory,
-} from '../../types';
-import type { PlainSearchParameters } from 'algoliasearch-helper';
+} from 'instantsearch-core';
 import type {
   AutocompleteClassNames,
   AutocompleteIndexClassNames,
@@ -209,7 +214,7 @@ type RendererParams<TItem extends BaseHit> = {
       PreparedTemplateProps<NonNullable<IndexConfig<TItem>['templates']>>
     >;
     isolatedIndex: IndexWidget | undefined;
-    targetIndex: IndexWidget | undefined;
+    parentIndex: IndexWidget | undefined;
     templateProps:
       | PreparedTemplateProps<NonNullable<AutocompleteTemplates>>
       | undefined;
@@ -230,6 +235,7 @@ type RendererParams<TItem extends BaseHit> = {
   | 'placeholder'
   | 'autofocus'
   | 'aiMode'
+  | 'submitTarget'
 > & {
     showRecent:
       | Exclude<IndicesAutocompleteWidgetParams<TItem>['showRecent'], boolean>
@@ -249,11 +255,11 @@ const createRenderer = <TItem extends BaseHit>(
     if (isFirstRendering) {
       const showRecentObj = rendererParams.showRecent;
       let isolatedIndex = connectorParams.instantSearchInstance.mainIndex;
-      let targetIndex = connectorParams.instantSearchInstance.mainIndex;
-      walkIndex(targetIndex, (childIndex) => {
+      let parentIndex = connectorParams.instantSearchInstance.mainIndex;
+      walkIndex(parentIndex, (childIndex) => {
         if (childIndex.getIndexId() === `ais-autocomplete-${instanceId}`) {
           isolatedIndex = childIndex;
-          targetIndex = childIndex.parent!;
+          parentIndex = childIndex.parent!;
         }
       });
 
@@ -283,8 +289,6 @@ const createRenderer = <TItem extends BaseHit>(
           defaultTemplates: {} as unknown as NonNullable<
             typeof showRecentObj.templates
           >,
-          templatesConfig:
-            connectorParams.instantSearchInstance.templatesConfig,
           templates: showRecentObj.templates,
         });
 
@@ -321,13 +325,11 @@ const createRenderer = <TItem extends BaseHit>(
       rendererParams.renderState = {
         indexTemplateProps: [],
         isolatedIndex,
-        targetIndex,
+        parentIndex,
         templateProps: prepareTemplateProps({
           defaultTemplates: {} as unknown as NonNullable<
             typeof rendererParams.templates
           >,
-          templatesConfig:
-            connectorParams.instantSearchInstance.templatesConfig,
           templates: rendererParams.templates,
         }),
         RecentSearchComponent,
@@ -360,6 +362,7 @@ type AutocompleteWrapperProps<TItem extends BaseHit> = Pick<
   | 'detachedMediaQuery'
   | 'translations'
   | 'aiMode'
+  | 'submitTarget'
 > &
   Pick<AutocompleteRenderState, 'indices' | 'refine'> &
   RendererOptions<Partial<AutocompleteWidgetParams<TItem>>>;
@@ -383,25 +386,27 @@ function AutocompleteWrapper<TItem extends BaseHit>({
   detachedMediaQuery,
   translations,
   aiMode,
+  submitTarget = 'page',
 }: AutocompleteWrapperProps<TItem>) {
-  const { isolatedIndex, targetIndex } = renderState;
+  const { isolatedIndex, parentIndex } = renderState;
+  const submitsToPanel = submitTarget === 'panel';
 
   const searchboxQuery = isolatedIndex?.getHelper()?.state.query;
-  const targetIndexQuery = targetIndex?.getHelper()?.state.query;
+  const parentIndexQuery = parentIndex?.getHelper()?.state.query;
 
   const [localQuery, setLocalQuery] = useState(
-    searchboxQuery !== undefined ? searchboxQuery : (targetIndexQuery ?? '')
+    searchboxQuery !== undefined ? searchboxQuery : (parentIndexQuery ?? '')
   );
 
   useEffect(() => {
     // When the isolated index has a defined query (including ''), use it.
     // Only fall back to the target index query when not yet set (undefined).
     const query =
-      searchboxQuery !== undefined ? searchboxQuery : targetIndexQuery;
+      searchboxQuery !== undefined ? searchboxQuery : parentIndexQuery;
     if (query !== undefined) {
       setLocalQuery(query);
     }
-  }, [searchboxQuery, targetIndexQuery]);
+  }, [searchboxQuery, parentIndexQuery]);
 
   const resolvedDetachedMediaQuery = useMemo(
     () =>
@@ -519,9 +524,8 @@ function AutocompleteWrapper<TItem extends BaseHit>({
       showRecent
         ? autocompleteIndex.hits.filter(
             (suggestionHit) =>
-              !find(
-                storageHits,
-                (storageHit) => storageHit.query === suggestionHit.query
+              !storageHits.find((storageHit) =>
+                isSameQuery(storageHit.query, suggestionHit.query)
               )
           )
         : autocompleteIndex.hits;
@@ -579,7 +583,7 @@ function AutocompleteWrapper<TItem extends BaseHit>({
   };
 
   const isSearchPage =
-    targetIndex
+    parentIndex
       ?.getWidgets()
       .some(({ $$type }) =>
         ['ais.hits', 'ais.infiniteHits'].includes($$type)
@@ -588,14 +592,20 @@ function AutocompleteWrapper<TItem extends BaseHit>({
   const onRefine = (query: string) => {
     setLocalQuery(query);
     refineAutocomplete(query);
-    instantSearchInstance.setUiState((uiState) => ({
-      ...uiState,
-      [targetIndex!.getIndexId()]: {
-        ...uiState[targetIndex!.getIndexId()],
-        query,
-      },
-      [isolatedIndex!.getIndexId()]: { query },
-    }));
+    if (!submitsToPanel) {
+      const parentIndexId = parentIndex!.getIndexId();
+      const isolatedIndexId = isolatedIndex!.getIndexId();
+      instantSearchInstance.setUiState((uiState) => ({
+        ...uiState,
+        [parentIndexId]: {
+          ...uiState[parentIndexId],
+          query,
+        },
+        ...(isolatedIndexId !== parentIndexId && {
+          [isolatedIndexId]: { query },
+        }),
+      }));
+    }
     query.length > 0 && storage.onAdd(query);
   };
 
@@ -610,11 +620,30 @@ function AutocompleteWrapper<TItem extends BaseHit>({
     allIndicesEmpty && recentEmpty && !hasNoResultsTemplate && !templates.panel;
 
   const getChatRenderState = () =>
-    instantSearchInstance.renderState[targetIndex!.getIndexId()]?.chat as
+    instantSearchInstance.renderState[parentIndex!.getIndexId()]?.chat as
       | Partial<ChatRenderState>
       | undefined;
 
+  const submitQuery = (query: string, source: 'input' | 'item') => {
+    if (
+      !submitsToPanel &&
+      !isSearchPage &&
+      typeof getSearchPageURL !== 'undefined'
+    ) {
+      const indexUiState =
+        instantSearchInstance.getUiState()[parentIndex!.getIndexId()];
+      if (source === 'input' && query) {
+        storage.onAdd(query);
+      }
+      window.location.href = getSearchPageURL({ ...indexUiState, query });
+      return;
+    }
+
+    onRefine(query);
+  };
+
   const {
+    submitQuery: handleFormSubmit,
     getInputProps,
     getItemProps,
     getPanelProps,
@@ -626,6 +655,7 @@ function AutocompleteWrapper<TItem extends BaseHit>({
     indices: indicesForPropGettersWithPromptSuggestions,
     indicesConfig: indicesConfigForPropGetters,
     onRefine,
+    onSubmitQuery: (query) => submitQuery(query, 'input'),
     onSelect:
       userOnSelect ??
       (({ query, item, setQuery, url }) => {
@@ -640,6 +670,9 @@ function AutocompleteWrapper<TItem extends BaseHit>({
               })
             ) {
               setQuery('');
+              // The chat is the destination, whatever the `submitTarget`.
+              setIsOpen(false);
+              setIsModalOpen(false);
             }
             return;
           }
@@ -661,27 +694,21 @@ function AutocompleteWrapper<TItem extends BaseHit>({
           return;
         }
 
-        if (!isSearchPage && typeof getSearchPageURL !== 'undefined') {
-          const indexUiState =
-            instantSearchInstance.getUiState()[targetIndex!.getIndexId()];
-          window.location.href = getSearchPageURL({ ...indexUiState, query });
-          return;
-        }
-
-        setQuery(query);
+        submitQuery(query, 'item');
       }),
     onApply: (query: string) => {
       refineAutocomplete(query);
     },
     onSubmit: () => {
       // Close the detached modal when form is submitted
-      if (isDetached) {
+      if (isDetached && !submitsToPanel) {
         setIsModalOpen(false);
       }
     },
     placeholder,
     isDetached,
     shouldHidePanel: shouldHideEmptyPanel,
+    closeOnSubmit: !submitsToPanel,
     autoFocus: autofocus,
   });
 
@@ -730,8 +757,7 @@ function AutocompleteWrapper<TItem extends BaseHit>({
   }
 
   indicesForPanel.forEach(({ indexId, indexName, hits }, i) => {
-    const currentIndexConfig = find(
-      indicesConfig,
+    const currentIndexConfig = indicesConfig.find(
       (config) => config.indexName === indexName
     );
 
@@ -744,7 +770,6 @@ function AutocompleteWrapper<TItem extends BaseHit>({
         defaultTemplates: {} as unknown as NonNullable<
           IndexConfig<TItem>['templates']
         >,
-        templatesConfig: instantSearchInstance.templatesConfig,
         templates: currentIndexConfig.templates,
       });
     }
@@ -809,7 +834,7 @@ function AutocompleteWrapper<TItem extends BaseHit>({
           __indexName: indexName,
         }))}
         getItemProps={getItemProps}
-        sendEvent={find(indices, (idx) => idx.indexId === indexId)?.sendEvent}
+        sendEvent={indices.find((idx) => idx.indexId === indexId)?.sendEvent}
         classNames={currentIndexConfig.cssClasses}
       />
     );
@@ -829,6 +854,7 @@ function AutocompleteWrapper<TItem extends BaseHit>({
   const searchBoxContent = (
     <AutocompleteSearchBox
       query={localQuery}
+      onSubmitQuery={handleFormSubmit}
       inputProps={{
         ...inputProps,
         onFocus: (event: unknown) => {
@@ -873,9 +899,6 @@ function AutocompleteWrapper<TItem extends BaseHit>({
               }
             }
           : undefined
-      }
-      aiModeButtonDisabled={
-        aiMode ? isChatBusy(getChatRenderState()) : undefined
       }
       classNames={cssClasses}
     />
@@ -1134,6 +1157,17 @@ type BaseAutocompleteWidgetParams<TItem extends BaseHit> = {
    * Requires a Chat widget on the same index.
    */
   aiMode?: boolean;
+
+  /**
+   * Where a submitted query goes (Enter, or selecting a suggestion or a recent
+   * search):
+   * - `'page'`: the parent index is refined, or `getSearchPageURL` navigates.
+   * - `'panel'`: only the autocomplete's query is updated and the panel stays
+   *   open. `getSearchPageURL` is ignored, but items with a URL still
+   *   navigate and prompt suggestions still open the chat.
+   * @default 'page'
+   */
+  submitTarget?: 'page' | 'panel';
 };
 
 export type IndicesAutocompleteWidgetParams<TItem extends BaseHit> =
@@ -1188,7 +1222,6 @@ export function autocomplete<TItem extends BaseHit = BaseHit>(
   const isFeedsMode = feeds !== undefined;
   const {
     container,
-    escapeHTML,
     showQuerySuggestions,
     showPromptSuggestions,
     showRecent,
@@ -1204,6 +1237,7 @@ export function autocomplete<TItem extends BaseHit = BaseHit>(
     detachedMediaQuery,
     translations: userTranslations = {},
     aiMode,
+    submitTarget,
   } = safeWidgetParams;
 
   if (isFeedsMode && indices !== undefined) {
@@ -1427,6 +1461,9 @@ export function autocomplete<TItem extends BaseHit = BaseHit>(
   let parentRef: IndexWidget | null | undefined;
   let instanceRef: InstantSearch | null = null;
   let activated = false;
+  // A query refined before activation (e.g. clearing the detached search
+  // button), which takes precedence over the parent query.
+  let pendingQuery: string | undefined;
 
   const activate = () => {
     if (activated || !parentRef || !isolatedTree || !instanceRef) return;
@@ -1436,9 +1473,14 @@ export function autocomplete<TItem extends BaseHit = BaseHit>(
     // parent's own state hasn't changed; cancel it so only the isolated tree
     // searches on activation.
     instanceRef.scheduleSearch.cancel();
-    const parentQuery = parentRef.getHelper()?.state.query;
-    if (parentQuery) {
-      isolatedTree.getHelper()?.setQuery(parentQuery);
+    if (pendingQuery !== undefined) {
+      isolatedTree.getHelper()?.setQuery(pendingQuery);
+      pendingQuery = undefined;
+    } else {
+      const parentQuery = parentRef.getHelper()?.state.query;
+      if (parentQuery) {
+        isolatedTree.getHelper()?.setQuery(parentQuery);
+      }
     }
     isolatedTree.scheduleLocalSearch();
   };
@@ -1461,7 +1503,7 @@ export function autocomplete<TItem extends BaseHit = BaseHit>(
     renderState: {
       indexTemplateProps: [],
       isolatedIndex: undefined,
-      targetIndex: undefined,
+      parentIndex: undefined,
       templateProps: undefined,
       RecentSearchComponent: AutocompleteRecentSearch,
       recentSearchHeaderComponent: undefined,
@@ -1469,6 +1511,7 @@ export function autocomplete<TItem extends BaseHit = BaseHit>(
     },
     templates,
     aiMode,
+    submitTarget,
   });
 
   const makeWidget = connectAutocomplete(specializedRenderer, () =>
@@ -1536,7 +1579,6 @@ export function autocomplete<TItem extends BaseHit = BaseHit>(
           ...feedContainers,
           {
             ...makeWidget({
-              escapeHTML,
               transformItems: effectiveTransformItems,
               future: { undefinedEmptyQuery: true },
             }),
@@ -1566,7 +1608,6 @@ export function autocomplete<TItem extends BaseHit = BaseHit>(
         ),
         {
           ...makeWidget({
-            escapeHTML,
             transformItems: effectiveTransformItems,
             future: { undefinedEmptyQuery: true },
           }),
@@ -1588,7 +1629,9 @@ export function autocomplete<TItem extends BaseHit = BaseHit>(
         parentRef = parent;
         instanceRef = instantSearchInstance;
         isolatedTree = buildTree(instantSearchInstance);
-        renderShell(specializedRenderer, instantSearchInstance);
+        renderShell(specializedRenderer, instantSearchInstance, (query) => {
+          pendingQuery = query;
+        });
       },
       render() {},
       dispose({ parent }) {
@@ -1600,7 +1643,7 @@ export function autocomplete<TItem extends BaseHit = BaseHit>(
         parentRef = undefined;
         instanceRef = null;
         activated = false;
-        return undefined;
+        pendingQuery = undefined;
       },
     };
   }
@@ -1611,13 +1654,14 @@ function renderShell<TItem extends BaseHit>(
     AutocompleteRenderState,
     Partial<AutocompleteWidgetParams<TItem>>
   >,
-  instantSearchInstance: InstantSearch
+  instantSearchInstance: InstantSearch,
+  refine: AutocompleteRenderState['refine']
 ) {
   renderer(
     {
       instantSearchInstance,
       indices: [],
-      refine: noop,
+      refine,
       currentRefinement: '',
       widgetParams: {},
     } as AutocompleteRenderState &

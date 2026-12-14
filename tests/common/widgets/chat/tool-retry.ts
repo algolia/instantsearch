@@ -11,8 +11,8 @@ import type {
   HttpChatTransportInitOptions,
   UIMessage,
   UIMessageChunk,
-} from 'instantsearch.js/es/lib/ai-lite';
-import type { Tool } from 'instantsearch.js/es/widgets/chat/chat';
+} from 'instantsearch.js';
+import type { Tool } from 'instantsearch.js';
 
 function chunksToResponse(chunks: UIMessageChunk[]): Response {
   return new Response(
@@ -105,7 +105,16 @@ export function createToolRetryTests(
               },
             },
           },
-          vue: {},
+          vue: {
+            transport,
+            persistence: false,
+            tools: {
+              save: {
+                retryOnError: true,
+                onToolCall,
+              },
+            },
+          },
         },
       });
 
@@ -115,6 +124,11 @@ export function createToolRetryTests(
         document.querySelector('.ais-ChatPrompt-textarea')!,
         'Save this'
       );
+
+      await act(async () => {
+        await wait(0);
+      });
+
       userEvent.click(document.querySelector('.ais-ChatPrompt-submit')!);
 
       await waitFor(() => {

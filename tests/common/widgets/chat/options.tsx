@@ -6,25 +6,22 @@ import {
 import { wait } from '@instantsearch/testutils';
 import { waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import {
-  Chat,
-  DisplayResultsToolType,
-  GroupedResultsToolType,
-  SearchIndexToolType,
-} from 'instantsearch.js/es/lib/chat';
+import { Chat } from 'instantsearch-core/internal';
 import {
   chatInlineLayout,
   chatSidePanelLayout,
-} from 'instantsearch.js/es/templates';
+  GroupedResultsToolType,
+  SearchIndexToolType,
+} from 'instantsearch.js';
 import { createElement as createPreactElement } from 'preact';
 import React from 'react';
 import { ChatInlineLayout, ChatSidePanelLayout } from 'react-instantsearch';
 
-import { createDefaultWidgetParams, openChat } from './utils';
+import { createDefaultWidgetParams, createVueElement, openChat } from './utils';
 
 import type { ChatWidgetSetup } from '.';
 import type { TestOptions } from '../../common';
-import type { ClientSideToolShouldRenderContext } from 'instantsearch-ui-components';
+import type { ClientSideToolShouldRenderContext } from 'instantsearch.js';
 
 export function createOptionsTests(
   setup: ChatWidgetSetup,
@@ -42,7 +39,7 @@ export function createOptionsTests(
         widgetParams: {
           javascript: createDefaultWidgetParams(),
           react: createDefaultWidgetParams(),
-          vue: {},
+          vue: createDefaultWidgetParams(),
         },
       });
 
@@ -66,7 +63,7 @@ export function createOptionsTests(
         widgetParams: {
           javascript: createDefaultWidgetParams(),
           react: createDefaultWidgetParams(),
-          vue: {},
+          vue: createDefaultWidgetParams(),
         },
       });
 
@@ -94,7 +91,10 @@ export function createOptionsTests(
             ...createDefaultWidgetParams(),
             requiresSearch: false,
           },
-          vue: {},
+          vue: {
+            ...createDefaultWidgetParams(),
+            requiresSearch: false,
+          },
         },
       });
 
@@ -122,7 +122,10 @@ export function createOptionsTests(
             ...createDefaultWidgetParams(),
             renderChat: false,
           },
-          vue: {},
+          vue: {
+            ...createDefaultWidgetParams(),
+            renderChat: false,
+          },
         },
       });
 
@@ -152,7 +155,11 @@ export function createOptionsTests(
             renderRefinements: true,
             requiresSearch: false,
           },
-          vue: {},
+          vue: {
+            ...createDefaultWidgetParams(),
+            renderRefinements: true,
+            requiresSearch: false,
+          },
         },
       });
 
@@ -185,7 +192,10 @@ export function createOptionsTests(
             ...createDefaultWidgetParams(chat),
             initialUserMessage: 'Hello, AI!',
           },
-          vue: {},
+          vue: {
+            ...createDefaultWidgetParams(chat),
+            initialUserMessage: 'Hello, AI!',
+          },
         },
       });
 
@@ -226,7 +236,10 @@ export function createOptionsTests(
             ...createDefaultWidgetParams(chat),
             initialUserMessage: 'Hello, AI!',
           },
-          vue: {},
+          vue: {
+            ...createDefaultWidgetParams(chat),
+            initialUserMessage: 'Hello, AI!',
+          },
         },
       });
 
@@ -269,7 +282,16 @@ export function createOptionsTests(
               },
             ],
           },
-          vue: {},
+          vue: {
+            ...createDefaultWidgetParams(chat),
+            initialMessages: [
+              {
+                id: '1',
+                role: 'assistant',
+                parts: [{ type: 'text', text: 'Welcome! How can I help?' }],
+              },
+            ],
+          },
         },
       });
 
@@ -325,7 +347,16 @@ export function createOptionsTests(
               },
             ],
           },
-          vue: {},
+          vue: {
+            ...createDefaultWidgetParams(chat),
+            initialMessages: [
+              {
+                id: '2',
+                role: 'assistant',
+                parts: [{ type: 'text', text: 'Welcome! How can I help?' }],
+              },
+            ],
+          },
         },
       });
 
@@ -358,7 +389,7 @@ export function createOptionsTests(
         widgetParams: {
           javascript: createDefaultWidgetParams(chat),
           react: createDefaultWidgetParams(chat),
-          vue: {},
+          vue: createDefaultWidgetParams(chat),
         },
       });
 
@@ -368,6 +399,11 @@ export function createOptionsTests(
         document.querySelector('.ais-ChatPrompt-textarea')!,
         'Hello, world!'
       );
+
+      await act(async () => {
+        await wait(0);
+      });
+
       userEvent.click(document.querySelector('.ais-ChatPrompt-submit')!);
 
       await act(async () => {
@@ -375,6 +411,155 @@ export function createOptionsTests(
       });
 
       expect(sendMessageSpy).toHaveBeenCalledWith({ text: 'Hello, world!' });
+    });
+
+    test('sends messages when Enter is pressed in the prompt', async () => {
+      const searchClient = createSearchClient();
+
+      const chat = new Chat({});
+      const sendMessageSpy = jest
+        .spyOn(chat, 'sendMessage')
+        .mockResolvedValue(undefined);
+
+      await setup({
+        instantSearchOptions: {
+          indexName: 'indexName',
+          searchClient,
+        },
+        widgetParams: {
+          javascript: createDefaultWidgetParams(chat),
+          react: createDefaultWidgetParams(chat),
+          vue: createDefaultWidgetParams(chat),
+        },
+      });
+
+      await openChat(act);
+
+      const textarea = document.querySelector('.ais-ChatPrompt-textarea')!;
+      userEvent.type(textarea, 'Hello, world!');
+
+      await act(async () => {
+        await wait(0);
+      });
+
+      userEvent.type(textarea, '{enter}');
+
+      await act(async () => {
+        await wait(0);
+      });
+
+      expect(sendMessageSpy).toHaveBeenCalledWith({ text: 'Hello, world!' });
+    });
+
+    test('does not send on Enter when the page already handled the key', async () => {
+      const searchClient = createSearchClient();
+
+      const chat = new Chat({});
+      const sendMessageSpy = jest
+        .spyOn(chat, 'sendMessage')
+        .mockResolvedValue(undefined);
+
+      await setup({
+        instantSearchOptions: {
+          indexName: 'indexName',
+          searchClient,
+        },
+        widgetParams: {
+          javascript: createDefaultWidgetParams(chat),
+          react: createDefaultWidgetParams(chat),
+          vue: createDefaultWidgetParams(chat),
+        },
+      });
+
+      await openChat(act);
+
+      const textarea = document.querySelector('.ais-ChatPrompt-textarea')!;
+      userEvent.type(textarea, 'Hello, world!');
+
+      await act(async () => {
+        await wait(0);
+      });
+
+      const preventEnter = (event: KeyboardEvent) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+        }
+      };
+      document.addEventListener('keydown', preventEnter, true);
+
+      userEvent.type(textarea, '{enter}');
+
+      await act(async () => {
+        await wait(0);
+      });
+
+      document.removeEventListener('keydown', preventEnter, true);
+
+      expect(sendMessageSpy).not.toHaveBeenCalled();
+    });
+
+    test('does not send on Enter that confirms an accent or IME composition', async () => {
+      const searchClient = createSearchClient();
+
+      const chat = new Chat({});
+      const sendMessageSpy = jest
+        .spyOn(chat, 'sendMessage')
+        .mockResolvedValue(undefined);
+
+      await setup({
+        instantSearchOptions: {
+          indexName: 'indexName',
+          searchClient,
+        },
+        widgetParams: {
+          javascript: createDefaultWidgetParams(chat),
+          react: createDefaultWidgetParams(chat),
+          vue: createDefaultWidgetParams(chat),
+        },
+      });
+
+      await openChat(act);
+
+      const textarea = document.querySelector('.ais-ChatPrompt-textarea')!;
+      userEvent.type(textarea, 'Hello, world!');
+
+      await act(async () => {
+        await wait(0);
+      });
+
+      const composingEnter = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        isComposing: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      const confirmingEnter = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        cancelable: true,
+      });
+      Object.defineProperty(confirmingEnter, 'keyCode', { value: 229 });
+
+      await act(async () => {
+        textarea.dispatchEvent(composingEnter);
+        textarea.dispatchEvent(confirmingEnter);
+        await wait(0);
+      });
+
+      expect(sendMessageSpy).not.toHaveBeenCalled();
+
+      await act(async () => {
+        textarea.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'Enter',
+            bubbles: true,
+            cancelable: true,
+          })
+        );
+        await wait(0);
+      });
+
+      expect(sendMessageSpy).toHaveBeenCalledTimes(1);
     });
 
     test('sends messages with context attached as metadata.turnContext', async () => {
@@ -398,7 +583,7 @@ export function createOptionsTests(
             context: contextValue,
           },
           react: { ...createDefaultWidgetParams(chat), context: contextValue },
-          vue: {},
+          vue: { ...createDefaultWidgetParams(chat), context: contextValue },
         },
       });
 
@@ -408,6 +593,11 @@ export function createOptionsTests(
         document.querySelector('.ais-ChatPrompt-textarea')!,
         'Hello, world!'
       );
+
+      await act(async () => {
+        await wait(0);
+      });
+
       userEvent.click(document.querySelector('.ais-ChatPrompt-submit')!);
 
       await act(async () => {
@@ -444,7 +634,7 @@ export function createOptionsTests(
             context: contextFn,
           },
           react: { ...createDefaultWidgetParams(chat), context: contextFn },
-          vue: {},
+          vue: { ...createDefaultWidgetParams(chat), context: contextFn },
         },
       });
 
@@ -454,6 +644,11 @@ export function createOptionsTests(
         document.querySelector('.ais-ChatPrompt-textarea')!,
         'Hello!'
       );
+
+      await act(async () => {
+        await wait(0);
+      });
+
       userEvent.click(document.querySelector('.ais-ChatPrompt-submit')!);
 
       await act(async () => {
@@ -512,7 +707,7 @@ export function createOptionsTests(
             context: contextValue,
           },
           react: { ...createDefaultWidgetParams(chat), context: contextValue },
-          vue: {},
+          vue: { ...createDefaultWidgetParams(chat), context: contextValue },
         },
       });
 
@@ -522,6 +717,11 @@ export function createOptionsTests(
         document.querySelector('.ais-ChatPrompt-textarea')!,
         'Hello!'
       );
+
+      await act(async () => {
+        await wait(0);
+      });
+
       userEvent.click(document.querySelector('.ais-ChatPrompt-submit')!);
 
       await act(async () => {
@@ -546,13 +746,17 @@ export function createOptionsTests(
         widgetParams: {
           javascript: createDefaultWidgetParams(),
           react: createDefaultWidgetParams(),
-          vue: {},
+          vue: createDefaultWidgetParams(),
         },
       });
 
       await openChat(act);
 
       userEvent.click(document.querySelector('.ais-ChatHeader-close')!);
+
+      await act(async () => {
+        await wait(0);
+      });
 
       expect(document.querySelector('.ais-Chat-container')).not.toHaveClass(
         'ais-Chat-container--open'
@@ -570,13 +774,17 @@ export function createOptionsTests(
         widgetParams: {
           javascript: createDefaultWidgetParams(),
           react: createDefaultWidgetParams(),
-          vue: {},
+          vue: createDefaultWidgetParams(),
         },
       });
 
       await openChat(act);
 
       userEvent.click(document.querySelector('.ais-ChatHeader-maximize')!);
+
+      await act(async () => {
+        await wait(0);
+      });
 
       expect(document.querySelector('.ais-Chat')).toHaveClass(
         'ais-ChatOverlayLayout--maximized'
@@ -586,6 +794,10 @@ export function createOptionsTests(
       );
 
       userEvent.click(document.querySelector('.ais-ChatHeader-maximize')!);
+
+      await act(async () => {
+        await wait(0);
+      });
 
       expect(document.querySelector('.ais-Chat')).not.toHaveClass(
         'ais-ChatOverlayLayout--maximized'
@@ -607,7 +819,7 @@ export function createOptionsTests(
         widgetParams: {
           javascript: createDefaultWidgetParams(chat),
           react: createDefaultWidgetParams(chat),
-          vue: {},
+          vue: createDefaultWidgetParams(chat),
         },
       });
 
@@ -679,7 +891,13 @@ export function createOptionsTests(
                 container: 'CONTAINER',
               },
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(),
+              classNames: {
+                root: 'ROOT',
+                container: 'CONTAINER',
+              },
+            },
           },
         });
 
@@ -749,7 +967,18 @@ export function createOptionsTests(
                 },
               },
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              classNames: {
+                message: {
+                  root: 'MESSAGE-ROOT',
+                  container: 'MESSAGE-CONTAINER',
+                  content: 'MESSAGE-CONTENT',
+                  message: 'MESSAGE-MESSAGE',
+                  actions: 'MESSAGE-ACTIONS',
+                },
+              },
+            },
           },
         });
 
@@ -800,7 +1029,7 @@ export function createOptionsTests(
           widgetParams: {
             javascript: createDefaultWidgetParams(chat),
             react: createDefaultWidgetParams(chat),
-            vue: {},
+            vue: createDefaultWidgetParams(chat),
           },
         });
 
@@ -828,7 +1057,7 @@ export function createOptionsTests(
           widgetParams: {
             javascript: createDefaultWidgetParams(chat),
             react: createDefaultWidgetParams(chat),
-            vue: {},
+            vue: createDefaultWidgetParams(chat),
           },
         });
 
@@ -868,7 +1097,7 @@ export function createOptionsTests(
           widgetParams: {
             javascript: createDefaultWidgetParams(chat),
             react: createDefaultWidgetParams(chat),
-            vue: {},
+            vue: createDefaultWidgetParams(chat),
           },
         });
 
@@ -913,7 +1142,7 @@ export function createOptionsTests(
           widgetParams: {
             javascript: createDefaultWidgetParams(chat),
             react: createDefaultWidgetParams(chat),
-            vue: {},
+            vue: createDefaultWidgetParams(chat),
           },
         });
 
@@ -960,7 +1189,7 @@ export function createOptionsTests(
           widgetParams: {
             javascript: createDefaultWidgetParams(chat),
             react: createDefaultWidgetParams(chat),
-            vue: {},
+            vue: createDefaultWidgetParams(chat),
           },
         });
 
@@ -1007,7 +1236,7 @@ export function createOptionsTests(
           widgetParams: {
             javascript: createDefaultWidgetParams(chat),
             react: createDefaultWidgetParams(chat),
-            vue: {},
+            vue: createDefaultWidgetParams(chat),
           },
         });
 
@@ -1063,7 +1292,8 @@ export function createOptionsTests(
                 [SearchIndexToolType]: {
                   streamInput: true,
                   templates: {
-                    layout: '<div id="tool-content">streaming...</div>',
+                    layout: (_, { html }) =>
+                      html`<div id="tool-content">streaming...</div>`,
                   },
                 },
               },
@@ -1079,7 +1309,20 @@ export function createOptionsTests(
                 },
               },
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              tools: {
+                [SearchIndexToolType]: {
+                  streamInput: true,
+                  layoutComponent: () =>
+                    createVueElement(
+                      'div',
+                      { id: 'tool-content' },
+                      'streaming...'
+                    ),
+                },
+              },
+            },
           },
         });
 
@@ -1158,7 +1401,21 @@ export function createOptionsTests(
                 },
               },
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              tools: {
+                [SearchIndexToolType]: {
+                  streamInput: true,
+                  shouldRender,
+                  layoutComponent: () =>
+                    createVueElement(
+                      'div',
+                      { id: 'tool-content' },
+                      'streaming...'
+                    ),
+                },
+              },
+            },
           },
         });
 
@@ -1215,7 +1472,7 @@ export function createOptionsTests(
           widgetParams: {
             javascript: createDefaultWidgetParams(chat),
             react: createDefaultWidgetParams(chat),
-            vue: {},
+            vue: createDefaultWidgetParams(chat),
           },
         });
 
@@ -1264,7 +1521,7 @@ export function createOptionsTests(
           widgetParams: {
             javascript: createDefaultWidgetParams(chat),
             react: createDefaultWidgetParams(chat),
-            vue: {},
+            vue: createDefaultWidgetParams(chat),
           },
         });
 
@@ -1287,7 +1544,7 @@ export function createOptionsTests(
           widgetParams: {
             javascript: createDefaultWidgetParams(chat),
             react: createDefaultWidgetParams(chat),
-            vue: {},
+            vue: createDefaultWidgetParams(chat),
           },
         });
 
@@ -1340,7 +1597,10 @@ export function createOptionsTests(
               ...createDefaultWidgetParams(chat),
               loaderPosition: 'message-inline',
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              loaderPosition: 'message-inline',
+            },
           },
         });
 
@@ -1391,7 +1651,10 @@ export function createOptionsTests(
               ...createDefaultWidgetParams(chat),
               shouldShowLoader,
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              shouldShowLoader,
+            },
           },
         });
 
@@ -1424,7 +1687,7 @@ export function createOptionsTests(
           widgetParams: {
             javascript: createDefaultWidgetParams(chat),
             react: createDefaultWidgetParams(chat),
-            vue: {},
+            vue: createDefaultWidgetParams(chat),
           },
         });
 
@@ -1516,7 +1779,7 @@ export function createOptionsTests(
           widgetParams: {
             javascript: createDefaultWidgetParams(chat),
             react: createDefaultWidgetParams(chat),
-            vue: {},
+            vue: createDefaultWidgetParams(chat),
           },
         });
 
@@ -1558,8 +1821,10 @@ export function createOptionsTests(
               tools: {
                 hello: {
                   templates: {
-                    layout:
-                      '<div id="tool-content">The message said hello!</div>',
+                    layout: (_, { html }) =>
+                      html`<div id="tool-content">
+                        The message said hello!
+                      </div>`,
                   },
                 },
               },
@@ -1574,7 +1839,19 @@ export function createOptionsTests(
                 },
               },
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              tools: {
+                hello: {
+                  layoutComponent: () =>
+                    createVueElement(
+                      'div',
+                      { id: 'tool-content' },
+                      'The message said hello!'
+                    ),
+                },
+              },
+            },
           },
         });
 
@@ -1624,8 +1901,10 @@ export function createOptionsTests(
                 hello: {
                   shouldRender,
                   templates: {
-                    layout:
-                      '<div id="tool-content">The message said hello!</div>',
+                    layout: (_, { html }) =>
+                      html`<div id="tool-content">
+                        The message said hello!
+                      </div>`,
                   },
                 },
               },
@@ -1641,7 +1920,20 @@ export function createOptionsTests(
                 },
               },
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              tools: {
+                hello: {
+                  shouldRender,
+                  layoutComponent: () =>
+                    createVueElement(
+                      'div',
+                      { id: 'tool-content' },
+                      'The message said hello!'
+                    ),
+                },
+              },
+            },
           },
         });
 
@@ -1710,12 +2002,14 @@ export function createOptionsTests(
                 hello: {
                   matchesToolName,
                   templates: {
-                    layout: '<div id="tool-content">Hello!</div>',
+                    layout: (_, { html }) =>
+                      html`<div id="tool-content">Hello!</div>`,
                   },
                 },
                 goodbye: {
                   templates: {
-                    layout: '<div id="other-tool-content">Goodbye!</div>',
+                    layout: (_, { html }) =>
+                      html`<div id="other-tool-content">Goodbye!</div>`,
                   },
                 },
               },
@@ -1734,7 +2028,24 @@ export function createOptionsTests(
                 },
               },
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              tools: {
+                hello: {
+                  matchesToolName,
+                  layoutComponent: () =>
+                    createVueElement('div', { id: 'tool-content' }, 'Hello!'),
+                },
+                goodbye: {
+                  layoutComponent: () =>
+                    createVueElement(
+                      'div',
+                      { id: 'other-tool-content' },
+                      'Goodbye!'
+                    ),
+                },
+              },
+            },
           },
         });
 
@@ -1790,8 +2101,10 @@ export function createOptionsTests(
                 hello: {
                   shouldRender,
                   templates: {
-                    layout:
-                      '<div id="tool-content">The message said hello!</div>',
+                    layout: (_, { html }) =>
+                      html`<div id="tool-content">
+                        The message said hello!
+                      </div>`,
                   },
                 },
               },
@@ -1807,7 +2120,20 @@ export function createOptionsTests(
                 },
               },
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              tools: {
+                hello: {
+                  shouldRender,
+                  layoutComponent: () =>
+                    createVueElement(
+                      'div',
+                      { id: 'tool-content' },
+                      'The message said hello!'
+                    ),
+                },
+              },
+            },
           },
         });
 
@@ -1853,7 +2179,8 @@ export function createOptionsTests(
                 hello: {
                   ...tool,
                   templates: {
-                    layout: '<div id="tool-content">streaming...</div>',
+                    layout: (_, { html }) =>
+                      html`<div id="tool-content">streaming...</div>`,
                   },
                 },
               },
@@ -1869,7 +2196,20 @@ export function createOptionsTests(
                 },
               },
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              tools: {
+                hello: {
+                  ...tool,
+                  layoutComponent: () =>
+                    createVueElement(
+                      'div',
+                      { id: 'tool-content' },
+                      'streaming...'
+                    ),
+                },
+              },
+            },
           },
         });
 
@@ -1938,8 +2278,10 @@ export function createOptionsTests(
               tools: {
                 [SearchIndexToolType]: {
                   templates: {
-                    layout:
-                      '<div id="tool-content">The message said hello!</div>',
+                    layout: (_, { html }) =>
+                      html`<div id="tool-content">
+                        The message said hello!
+                      </div>`,
                   },
                 },
               },
@@ -1954,7 +2296,19 @@ export function createOptionsTests(
                 },
               },
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              tools: {
+                [SearchIndexToolType]: {
+                  layoutComponent: () =>
+                    createVueElement(
+                      'div',
+                      { id: 'tool-content' },
+                      'The message said hello!'
+                    ),
+                },
+              },
+            },
           },
         });
 
@@ -2018,7 +2372,10 @@ export function createOptionsTests(
               ...createDefaultWidgetParams(chat),
               renderRefinements: true,
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              renderRefinements: true,
+            },
           },
         });
 
@@ -2102,7 +2459,10 @@ export function createOptionsTests(
               ...createDefaultWidgetParams(chat),
               renderRefinements: true,
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              renderRefinements: true,
+            },
           },
         });
 
@@ -2196,7 +2556,10 @@ export function createOptionsTests(
               ...createDefaultWidgetParams(chat),
               renderRefinements: true,
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              renderRefinements: true,
+            },
           },
         });
 
@@ -2290,7 +2653,10 @@ export function createOptionsTests(
               ...createDefaultWidgetParams(chat),
               renderRefinements: true,
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              renderRefinements: true,
+            },
           },
         });
 
@@ -2418,7 +2784,42 @@ export function createOptionsTests(
               },
               renderRefinements: true,
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              tools: {
+                hello: {
+                  layoutComponent: ({
+                    context: { applyFilters },
+                  }: {
+                    context: {
+                      applyFilters: (params: {
+                        query: string;
+                        facetFilters: string[][];
+                      }) => void;
+                    };
+                  }) =>
+                    createVueElement(
+                      'button',
+                      {
+                        class: 'ais-ChatToolHelloViewAll',
+                        on: {
+                          click: () => {
+                            applyFilters({
+                              query: 'test',
+                              facetFilters: [
+                                ['brand:Apple'],
+                                ['category:Laptops'],
+                              ],
+                            });
+                          },
+                        },
+                      },
+                      'View All'
+                    ),
+                },
+              },
+              renderRefinements: true,
+            },
           },
         });
 
@@ -2489,7 +2890,7 @@ export function createOptionsTests(
           widgetParams: {
             javascript: createDefaultWidgetParams(chat),
             react: createDefaultWidgetParams(chat),
-            vue: {},
+            vue: createDefaultWidgetParams(chat),
           },
         });
 
@@ -2539,7 +2940,7 @@ export function createOptionsTests(
           widgetParams: {
             javascript: createDefaultWidgetParams(chat),
             react: createDefaultWidgetParams(chat),
-            vue: {},
+            vue: createDefaultWidgetParams(chat),
           },
         });
 
@@ -2562,7 +2963,7 @@ export function createOptionsTests(
           widgetParams: {
             javascript: createDefaultWidgetParams(chat),
             react: createDefaultWidgetParams(chat),
-            vue: {},
+            vue: createDefaultWidgetParams(chat),
           },
         });
 
@@ -2638,7 +3039,7 @@ export function createOptionsTests(
           widgetParams: {
             javascript: createDefaultWidgetParams(chat),
             react: createDefaultWidgetParams(chat),
-            vue: {},
+            vue: createDefaultWidgetParams(chat),
           },
         });
 
@@ -2745,7 +3146,7 @@ export function createOptionsTests(
             widgetParams: {
               javascript: createDefaultWidgetParams(chat),
               react: createDefaultWidgetParams(chat),
-              vue: {},
+              vue: createDefaultWidgetParams(chat),
             },
           });
 
@@ -2832,7 +3233,7 @@ export function createOptionsTests(
                 templates: {
                   item: (hit) =>
                     createPreactElement('img', {
-                      src: (hit as typeof hit & { thumbnail_url: string })
+                      src: (hit as unknown as { thumbnail_url: string })
                         .thumbnail_url,
                       alt: '',
                     }),
@@ -2843,14 +3244,22 @@ export function createOptionsTests(
                 itemComponent: ({ item }) => (
                   <img
                     src={
-                      (item as typeof item & { thumbnail_url: string })
+                      (item as unknown as { thumbnail_url: string })
                         .thumbnail_url
                     }
                     alt=""
                   />
                 ),
               },
-              vue: {},
+              vue: {
+                ...createDefaultWidgetParams(chat),
+                itemComponent: ({
+                  item,
+                }: {
+                  item: { thumbnail_url: string };
+                }) =>
+                  createVueElement('img', { src: item.thumbnail_url, alt: '' }),
+              },
             },
           });
 
@@ -2887,7 +3296,7 @@ export function createOptionsTests(
             widgetParams: {
               javascript: createDefaultWidgetParams(chat),
               react: createDefaultWidgetParams(chat),
-              vue: {},
+              vue: createDefaultWidgetParams(chat),
             },
           });
 
@@ -2969,7 +3378,7 @@ export function createOptionsTests(
             widgetParams: {
               javascript: createDefaultWidgetParams(chat),
               react: createDefaultWidgetParams(chat),
-              vue: {},
+              vue: createDefaultWidgetParams(chat),
             },
           });
 
@@ -3022,7 +3431,7 @@ export function createOptionsTests(
             widgetParams: {
               javascript: createDefaultWidgetParams(chat),
               react: createDefaultWidgetParams(chat),
-              vue: {},
+              vue: createDefaultWidgetParams(chat),
             },
           });
 
@@ -3083,7 +3492,8 @@ export function createOptionsTests(
                 tools: {
                   [SearchIndexToolType]: {
                     templates: {
-                      layout: '<div id="tool-content">custom search</div>',
+                      layout: (_, { html }) =>
+                        html`<div id="tool-content">custom search</div>`,
                     },
                   },
                 },
@@ -3098,7 +3508,19 @@ export function createOptionsTests(
                   },
                 },
               },
-              vue: {},
+              vue: {
+                ...createDefaultWidgetParams(chat),
+                tools: {
+                  [SearchIndexToolType]: {
+                    layoutComponent: () =>
+                      createVueElement(
+                        'div',
+                        { id: 'tool-content' },
+                        'custom search'
+                      ),
+                  },
+                },
+              },
             },
           });
 
@@ -3154,7 +3576,7 @@ export function createOptionsTests(
             widgetParams: {
               javascript: createDefaultWidgetParams(chat),
               react: createDefaultWidgetParams(chat),
-              vue: {},
+              vue: createDefaultWidgetParams(chat),
             },
           });
 
@@ -3196,7 +3618,8 @@ export function createOptionsTests(
                 tools: {
                   [toolType]: {
                     templates: {
-                      layout: '<div id="custom-display">custom display</div>',
+                      layout: (_, { html }) =>
+                        html`<div id="custom-display">custom display</div>`,
                     },
                   },
                 },
@@ -3211,7 +3634,19 @@ export function createOptionsTests(
                   },
                 },
               },
-              vue: {},
+              vue: {
+                ...createDefaultWidgetParams(chat),
+                tools: {
+                  [toolType]: {
+                    layoutComponent: () =>
+                      createVueElement(
+                        'div',
+                        { id: 'custom-display' },
+                        'custom display'
+                      ),
+                  },
+                },
+              },
             },
           });
 
@@ -3237,7 +3672,7 @@ export function createOptionsTests(
             widgetParams: {
               javascript: createDefaultWidgetParams(chat),
               react: createDefaultWidgetParams(chat),
-              vue: {},
+              vue: createDefaultWidgetParams(chat),
             },
           });
 
@@ -3304,7 +3739,14 @@ export function createOptionsTests(
                   },
                 },
               },
-              vue: {},
+              vue: {
+                ...createDefaultWidgetParams(chat),
+                tools: {
+                  [toolType]: {
+                    onToolCall: jest.fn(),
+                  },
+                },
+              },
             },
           });
 
@@ -3358,7 +3800,8 @@ export function createOptionsTests(
                   [toolType]: {
                     streamInput: false,
                     templates: {
-                      layout: '<div id="custom-display">custom display</div>',
+                      layout: (_, { html }) =>
+                        html`<div id="custom-display">custom display</div>`,
                     },
                   },
                 },
@@ -3374,7 +3817,20 @@ export function createOptionsTests(
                   },
                 },
               },
-              vue: {},
+              vue: {
+                ...createDefaultWidgetParams(chat),
+                tools: {
+                  [toolType]: {
+                    streamInput: false,
+                    layoutComponent: () =>
+                      createVueElement(
+                        'div',
+                        { id: 'custom-display' },
+                        'custom display'
+                      ),
+                  },
+                },
+              },
             },
           });
 
@@ -3404,8 +3860,7 @@ export function createOptionsTests(
       // two tests only pin that an agent configured before the rename — legacy
       // tool name, legacy flag — still resolves to the same tool.
       describe('legacy algolia_display_results tool name', () => {
-        // eslint-disable-next-line typescript/no-deprecated
-        const legacyToolType = DisplayResultsToolType;
+        const legacyToolType = 'algolia_display_results';
         const legacyMetadata = { displayResultsEnabled: true };
 
         test('renders Grouped Results and skips the search index tool', async () => {
@@ -3447,7 +3902,7 @@ export function createOptionsTests(
             widgetParams: {
               javascript: createDefaultWidgetParams(chat),
               react: createDefaultWidgetParams(chat),
-              vue: {},
+              vue: createDefaultWidgetParams(chat),
             },
           });
 
@@ -3501,7 +3956,7 @@ export function createOptionsTests(
             widgetParams: {
               javascript: createDefaultWidgetParams(chat),
               react: createDefaultWidgetParams(chat),
-              vue: {},
+              vue: createDefaultWidgetParams(chat),
             },
           });
 
@@ -3609,7 +4064,7 @@ export function createOptionsTests(
           widgetParams: {
             javascript: createDefaultWidgetParams(chat),
             react: createDefaultWidgetParams(chat),
-            vue: {},
+            vue: createDefaultWidgetParams(chat),
           },
         });
 
@@ -3685,7 +4140,7 @@ export function createOptionsTests(
           widgetParams: {
             javascript: createDefaultWidgetParams(chat),
             react: createDefaultWidgetParams(chat),
-            vue: {},
+            vue: createDefaultWidgetParams(chat),
           },
         });
 
@@ -3750,7 +4205,7 @@ export function createOptionsTests(
             widgetParams: {
               javascript: createDefaultWidgetParams(chat),
               react: createDefaultWidgetParams(chat),
-              vue: {},
+              vue: createDefaultWidgetParams(chat),
             },
           });
 
@@ -3854,7 +4309,7 @@ export function createOptionsTests(
           widgetParams: {
             javascript: createDefaultWidgetParams(chat),
             react: createDefaultWidgetParams(chat),
-            vue: {},
+            vue: createDefaultWidgetParams(chat),
           },
         });
 
@@ -3944,7 +4399,7 @@ export function createOptionsTests(
           widgetParams: {
             javascript: createDefaultWidgetParams(chat),
             react: createDefaultWidgetParams(chat),
-            vue: {},
+            vue: createDefaultWidgetParams(chat),
           },
         });
 
@@ -3996,7 +4451,7 @@ export function createOptionsTests(
           widgetParams: {
             javascript: createDefaultWidgetParams(chat),
             react: createDefaultWidgetParams(chat),
-            vue: {},
+            vue: createDefaultWidgetParams(chat),
           },
         });
 
@@ -4084,7 +4539,18 @@ export function createOptionsTests(
                 </div>
               ),
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(),
+              layoutComponent: (props: { promptComponent: unknown }) =>
+                createVueElement('div', { class: 'custom-layout' }, [
+                  createVueElement(
+                    'span',
+                    { class: 'custom-layout-title' },
+                    'My Custom Chat'
+                  ),
+                  props.promptComponent,
+                ]),
+            },
           },
         });
 
@@ -4153,7 +4619,27 @@ export function createOptionsTests(
                 </div>
               ),
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              layoutComponent: (props: {
+                promptComponent: unknown;
+                sendMessage: (message: { text: string }) => void;
+              }) =>
+                createVueElement('div', { class: 'custom-layout' }, [
+                  props.promptComponent,
+                  createVueElement(
+                    'button',
+                    {
+                      class: 'custom-send',
+                      on: {
+                        click: () =>
+                          props.sendMessage({ text: 'hello from layout' }),
+                      },
+                    },
+                    'Send'
+                  ),
+                ]),
+            },
           },
         });
 
@@ -4200,7 +4686,21 @@ export function createOptionsTests(
                 </div>
               ),
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(chat),
+              layoutComponent: (props: {
+                promptComponent: unknown;
+                status: string;
+              }) =>
+                createVueElement('div', { class: 'custom-layout' }, [
+                  props.promptComponent,
+                  createVueElement(
+                    'span',
+                    { class: 'custom-status' },
+                    props.status
+                  ),
+                ]),
+            },
           },
         });
 
@@ -4239,7 +4739,10 @@ export function createOptionsTests(
               ...createDefaultWidgetParams(),
               layoutComponent: ChatInlineLayout,
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(),
+              layout: 'inline',
+            },
           },
         });
 
@@ -4277,7 +4780,10 @@ export function createOptionsTests(
               ...createDefaultWidgetParams(),
               layoutComponent: ChatSidePanelLayout,
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(),
+              layout: 'sidePanel',
+            },
           },
         });
 
@@ -4326,7 +4832,11 @@ export function createOptionsTests(
                 />
               ),
             },
-            vue: {},
+            vue: {
+              ...createDefaultWidgetParams(),
+              layout: 'sidePanel',
+              layoutProps: { parentElement: '#sidepanel-parent' },
+            },
           },
         });
 

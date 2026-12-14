@@ -152,7 +152,7 @@ describe('Carousel', () => {
               class="ais-Carousel"
             >
               <button
-                aria-controls="ais-Carousel-2"
+                aria-controls="ais-Carousel-0"
                 aria-label="Previous"
                 class="ais-Carousel-navigation ais-Carousel-navigation--previous"
                 hidden=""
@@ -167,7 +167,7 @@ describe('Carousel', () => {
                 aria-live="polite"
                 aria-roledescription="carousel"
                 class="ais-Carousel-list"
-                id="ais-Carousel-2"
+                id="ais-Carousel-0"
                 tabindex="0"
               >
                 <li
@@ -190,7 +190,7 @@ describe('Carousel', () => {
                 </li>
               </ol>
               <button
-                aria-controls="ais-Carousel-2"
+                aria-controls="ais-Carousel-0"
                 aria-label="Next"
                 class="ais-Carousel-navigation ais-Carousel-navigation--next"
                 title="Next"
@@ -229,7 +229,7 @@ describe('Carousel', () => {
           class="ais-Carousel"
         >
           <button
-            aria-controls="ais-Carousel-3"
+            aria-controls="ais-Carousel-0"
             aria-label="Previous button label"
             class="ais-Carousel-navigation ais-Carousel-navigation--previous"
             hidden=""
@@ -254,7 +254,7 @@ describe('Carousel', () => {
             aria-live="polite"
             aria-roledescription="carousel"
             class="ais-Carousel-list"
-            id="ais-Carousel-3"
+            id="ais-Carousel-0"
             tabindex="0"
           >
             <li
@@ -277,7 +277,7 @@ describe('Carousel', () => {
             </li>
           </ol>
           <button
-            aria-controls="ais-Carousel-3"
+            aria-controls="ais-Carousel-0"
             aria-label="Next button label"
             class="ais-Carousel-navigation ais-Carousel-navigation--next"
             title="Next button title"

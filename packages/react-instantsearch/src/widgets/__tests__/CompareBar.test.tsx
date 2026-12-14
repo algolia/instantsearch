@@ -10,7 +10,7 @@ import { InstantSearch, useCompare } from 'react-instantsearch-core';
 
 import { CompareBar } from '../CompareBar';
 
-import type { CompareRenderState } from 'instantsearch.js/es/connectors/compare/connectCompare';
+import type { CompareRenderState } from 'instantsearch-core';
 
 // Bridges the shared compare selection out of the React tree so tests can
 // drive it the same way a per-hit "Compare" toggle would.
@@ -19,12 +19,14 @@ function CompareController({
 }: {
   onRenderState: (renderState: CompareRenderState) => void;
 }) {
-  const renderState = useCompare();
+  const renderState = useCompare({ configurationId: 'algolia_comparison_abc' });
   onRenderState(renderState);
   return null;
 }
 
-function renderCompareBar(props: React.ComponentProps<typeof CompareBar> = {}) {
+function renderCompareBar(
+  props: Partial<React.ComponentProps<typeof CompareBar>> = {}
+) {
   let compareState: CompareRenderState | undefined;
 
   const utils = render(
@@ -34,7 +36,7 @@ function renderCompareBar(props: React.ComponentProps<typeof CompareBar> = {}) {
           compareState = renderState;
         }}
       />
-      <CompareBar {...props} />
+      <CompareBar configurationId="algolia_comparison_abc" {...props} />
     </InstantSearch>
   );
 
@@ -61,6 +63,22 @@ describe('CompareBar', () => {
     expect(screen.getByText('MacBook Pro 16')).toBeInTheDocument();
     expect(screen.getByText('2 of 3')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Compare 2' })).toBeEnabled();
+  });
+
+  test('shows the items transformed by `transformItems`', () => {
+    const transformItems = (items: Array<{ objectID: string }>) =>
+      items.map((item) => ({ ...item, name: `Item ${item.objectID}` }));
+    const { getCompareState } = renderCompareBar({ transformItems });
+
+    act(() => {
+      getCompareState().toggleItem({ objectID: 'A', name: 'MacBook Pro 14' });
+      getCompareState().toggleItem({ objectID: 'B', name: 'MacBook Pro 16' });
+    });
+
+    expect(screen.getByText('Item A')).toBeInTheDocument();
+    expect(screen.getByText('Item B')).toBeInTheDocument();
+    expect(screen.queryByText('MacBook Pro 14')).not.toBeInTheDocument();
+    expect(screen.getByText('2 of 3')).toBeInTheDocument();
   });
 
   test('disables the call-to-action below `minItems` and shows the hint', () => {
@@ -101,6 +119,25 @@ describe('CompareBar', () => {
     expect(getCompareState().items).toEqual([]);
   });
 
+  test('keeps focus in the bar after removing an item', async () => {
+    const { getCompareState } = renderCompareBar();
+
+    act(() => {
+      getCompareState().toggleItem({ objectID: 'A', name: 'A' });
+      getCompareState().toggleItem({ objectID: 'B', name: 'B' });
+      getCompareState().toggleItem({ objectID: 'C', name: 'C' });
+    });
+
+    const removeButton = (name: string) =>
+      screen.getByRole('button', { name: `Remove ${name} from comparison` });
+
+    await userEvent.click(removeButton('A'));
+    expect(removeButton('B')).toHaveFocus();
+
+    await userEvent.click(removeButton('C'));
+    expect(removeButton('B')).toHaveFocus();
+  });
+
   test('applies custom class names and translations', () => {
     const { container, getCompareState } = renderCompareBar({
       classNames: { root: 'ROOTCLASS' },
@@ -112,6 +149,8 @@ describe('CompareBar', () => {
     });
 
     expect(container.querySelector('.ais-CompareBar')).toHaveClass('ROOTCLASS');
-    expect(screen.getByText('Side by side')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Side by side' })
+    ).toHaveClass('ais-CompareBar-title');
   });
 });

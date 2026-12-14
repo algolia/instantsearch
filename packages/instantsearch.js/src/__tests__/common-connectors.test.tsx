@@ -3,7 +3,6 @@
  */
 import { runTestSuites } from '@instantsearch/tests';
 import * as suites from '@instantsearch/tests/connectors';
-
 import {
   connectBreadcrumb,
   connectCurrentRefinements,
@@ -18,14 +17,15 @@ import {
   connectRelatedProducts,
   connectFrequentlyBoughtTogether,
   connectTrendingItems,
+  connectRecommendedForYou,
   connectTrendingFacets,
   connectLookingSimilar,
   connectChat,
-  connectFilterSuggestions,
-} from '../connectors';
-import instantsearch from '../index.es';
-import { noop } from '../lib/utils';
-import { refinementList } from '../widgets';
+  connectCompare,
+} from 'instantsearch-core';
+
+import { instantsearch } from '../index.es';
+import { chat, refinementList } from '../widgets';
 
 import type { InstantSearch, Widget } from '../index.es';
 import type { TestOptionsMap, TestSetupsMap } from '@instantsearch/tests';
@@ -417,12 +417,7 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
     });
 
     const search = instantsearch(instantSearchOptions)
-      .addWidgets([
-        customRelatedProducts({
-          container: document.body.appendChild(document.createElement('div')),
-          ...widgetParams,
-        }),
-      ])
+      .addWidgets([widget])
       .on('error', () => {
         /*
          * prevent rethrowing InstantSearch errors, so tests can be asserted.
@@ -454,12 +449,7 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
     });
 
     const search = instantsearch(instantSearchOptions)
-      .addWidgets([
-        customFrequentlyBoughtTogether({
-          container: document.body.appendChild(document.createElement('div')),
-          ...widgetParams,
-        }),
-      ])
+      .addWidgets([widget])
       .on('error', () => {
         /*
          * prevent rethrowing InstantSearch errors, so tests can be asserted.
@@ -488,12 +478,39 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
     });
 
     const search = instantsearch(instantSearchOptions)
-      .addWidgets([
-        customTrendingItems({
-          container: document.body.appendChild(document.createElement('div')),
-          ...widgetParams,
-        }),
-      ])
+      .addWidgets([widget])
+      .on('error', () => {
+        /*
+         * prevent rethrowing InstantSearch errors, so tests can be asserted.
+         * IRL this isn't needed, as the error doesn't stop execution.
+         */
+      });
+
+    addWidgetToggleUi(search, widget);
+
+    search.start();
+  },
+  createRecommendedForYouConnectorTests({
+    instantSearchOptions,
+    widgetParams,
+  }) {
+    const customRecommendedForYou = connectRecommendedForYou<{
+      container: HTMLElement;
+    }>((renderOptions) => {
+      renderOptions.widgetParams.container.innerHTML = `
+        <ul>${renderOptions.items
+          .map((item) => `<li>${item.objectID}</li>`)
+          .join('')}</ul>
+      `;
+    });
+
+    const widget = customRecommendedForYou({
+      container: document.body.appendChild(document.createElement('div')),
+      ...widgetParams,
+    });
+
+    const search = instantsearch(instantSearchOptions)
+      .addWidgets([widget])
       .on('error', () => {
         /*
          * prevent rethrowing InstantSearch errors, so tests can be asserted.
@@ -522,12 +539,7 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
     });
 
     const search = instantsearch(instantSearchOptions)
-      .addWidgets([
-        customTrendingFacets({
-          container: document.body.appendChild(document.createElement('div')),
-          ...widgetParams,
-        }),
-      ])
+      .addWidgets([widget])
       .on('error', () => {
         /*
          * prevent rethrowing InstantSearch errors, so tests can be asserted.
@@ -627,63 +639,125 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
       })
       .start();
   },
-  createFilterSuggestionsConnectorTests({
-    instantSearchOptions,
-    widgetParams,
-  }) {
-    const customFilterSuggestions = connectFilterSuggestions<{
+  createCompareConnectorTests({ instantSearchOptions, widgetParams }) {
+    const {
+      products = [],
+      renderChat = true,
+      ...connectorParams
+    } = widgetParams;
+
+    const result = document.body.appendChild(document.createElement('output'));
+    result.setAttribute('data-testid', 'Compare-result');
+
+    function createTestElement(
+      tagName: string,
+      testId: string,
+      { text = '', onClick }: { text?: string; onClick?: () => void } = {}
+    ) {
+      const element = document.createElement(tagName);
+      element.setAttribute('data-testid', testId);
+      element.textContent = text;
+      if (onClick) {
+        element.addEventListener('click', onClick);
+      }
+      return element;
+    }
+
+    const customCompare = connectCompare<{
       container: HTMLElement;
     }>((renderOptions) => {
-      const { suggestions, refine, isLoading } = renderOptions;
-      renderOptions.widgetParams.container.innerHTML = `
-        <div data-testid="FilterSuggestions-root">
-          ${
-            isLoading
-              ? '<div data-testid="FilterSuggestions-loading">Loading...</div>'
-              : ''
-          }
-          <ul data-testid="FilterSuggestions-list">
-            ${suggestions
-              .map(
-                (suggestion) =>
-                  `<li data-testid="FilterSuggestions-item">
-                    <button data-testid="FilterSuggestions-refine" data-attribute="${suggestion.attribute}" data-value="${suggestion.value}">
-                      ${suggestion.label} (${suggestion.count})
-                    </button>
-                  </li>`
-              )
-              .join('')}
-          </ul>
-        </div>
-      `;
+      const {
+        items,
+        isSelected,
+        addItem,
+        removeItem,
+        toggleItem,
+        clearItems,
+        canAddItems,
+        canCompare,
+        minItems,
+        maxItems,
+        compare,
+        widgetParams: { container },
+      } = renderOptions;
 
-      renderOptions.widgetParams.container
-        .querySelectorAll('[data-testid="FilterSuggestions-refine"]')
-        .forEach((button) => {
-          button.addEventListener('click', () => {
-            const attribute = (button as HTMLElement).dataset.attribute!;
-            const value = (button as HTMLElement).dataset.value!;
-            refine(attribute, value);
-          });
+      const list = document.createElement('ul');
+      items.forEach((item) => {
+        const listItem = createTestElement('li', 'Compare-item', {
+          text: item.objectID,
         });
+        listItem.setAttribute('data-object-id', item.objectID);
+        list.appendChild(listItem);
+      });
+
+      container.textContent = '';
+      container.append(
+        list,
+        createTestElement('span', 'Compare-minItems', { text: `${minItems}` }),
+        createTestElement('span', 'Compare-maxItems', { text: `${maxItems}` }),
+        createTestElement('span', 'Compare-canAddItems', {
+          text: `${canAddItems}`,
+        }),
+        createTestElement('span', 'Compare-canCompare', {
+          text: `${canCompare}`,
+        }),
+        ...products.flatMap((product) => {
+          const toggle = createTestElement(
+            'button',
+            `Compare-toggle-${product.objectID}`,
+            { onClick: () => toggleItem(product) }
+          );
+          toggle.setAttribute(
+            'aria-pressed',
+            String(isSelected(product.objectID))
+          );
+
+          return [
+            createTestElement('button', `Compare-add-${product.objectID}`, {
+              onClick: () => addItem(product),
+            }),
+            createTestElement('button', `Compare-remove-${product.objectID}`, {
+              onClick: () => removeItem(product.objectID),
+            }),
+            toggle,
+          ];
+        }),
+        createTestElement('button', 'Compare-clear', { onClick: clearItems }),
+        createTestElement('button', 'Compare-compare', {
+          onClick: () => {
+            result.textContent = String(compare());
+          },
+        })
+      );
     });
 
-    const search = instantsearch(instantSearchOptions)
+    instantsearch(instantSearchOptions)
       .addWidgets([
-        customFilterSuggestions({
+        customCompare({
           container: document.body.appendChild(document.createElement('div')),
-          ...widgetParams,
+          ...connectorParams,
         }),
-        connectRefinementList(noop)({ attribute: 'brand' }),
+        ...(renderChat
+          ? [
+              chat({
+                container: document.body.appendChild(
+                  document.createElement('div')
+                ),
+                // A dedicated id: the `agentId` the chat suites use keys
+                // persisted messages in `sessionStorage` that leak across tests
+                // in this file.
+                agentId: 'compareChatAgentId',
+              }),
+            ]
+          : []),
       ])
       .on('error', () => {
         /*
          * prevent rethrowing InstantSearch errors, so tests can be asserted.
          * IRL this isn't needed, as the error doesn't stop execution.
          */
-      });
-
-    search.start();
+      })
+      .start();
   },
 };
 
@@ -717,8 +791,9 @@ const testOptions: TestOptionsMap<TestSuites> = {
   createTrendingItemsConnectorTests: undefined,
   createTrendingFacetsConnectorTests: undefined,
   createLookingSimilarConnectorTests: undefined,
+  createRecommendedForYouConnectorTests: undefined,
   createChatConnectorTests: undefined,
-  createFilterSuggestionsConnectorTests: undefined,
+  createCompareConnectorTests: undefined,
 };
 
 describe('Common connector tests (InstantSearch.js)', () => {

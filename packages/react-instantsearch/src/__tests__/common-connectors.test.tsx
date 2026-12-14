@@ -4,10 +4,11 @@
 import { runTestSuites } from '@instantsearch/tests';
 import * as suites from '@instantsearch/tests/connectors';
 import { act, render } from '@testing-library/react';
-import { connectRatingMenu } from 'instantsearch.js/es/connectors';
+import { connectRatingMenu } from 'instantsearch-core';
 import React, { useState } from 'react';
 
 import {
+  Chat,
   InstantSearch,
   RefinementList,
   useRefinementList,
@@ -23,9 +24,10 @@ import {
   useRelatedProducts,
   useFrequentlyBoughtTogether,
   useTrendingItems,
+  useRecommendedForYou,
   useTrendingFacets,
   useLookingSimilar,
-  useFilterSuggestions,
+  useCompare,
 } from '..';
 
 import type {
@@ -41,15 +43,16 @@ import type {
   UseRelatedProductsProps,
   UseFrequentlyBoughtTogetherProps,
   UseTrendingItemsProps,
+  UseRecommendedForYouProps,
   UseTrendingFacetsProps,
   UseLookingSimilarProps,
-  UseFilterSuggestionsProps,
+  UseCompareProps,
 } from '..';
 import type { TestOptionsMap, TestSetupsMap } from '@instantsearch/tests';
 import type {
   RatingMenuConnectorParams,
   RatingMenuWidgetDescription,
-} from 'instantsearch.js/es/connectors/rating-menu/connectRatingMenu';
+} from 'instantsearch-core';
 
 type TestSuites = typeof suites;
 const testSuites: TestSuites = suites;
@@ -411,6 +414,34 @@ const testSetups: TestSetupsMap<TestSuites, 'react'> = {
 
     render(<App />);
   },
+  createRecommendedForYouConnectorTests: ({
+    instantSearchOptions,
+    widgetParams,
+  }) => {
+    function CustomRecommendedForYou(props: UseRecommendedForYouProps) {
+      const { items } = useRecommendedForYou(props);
+
+      return (
+        <ul>
+          {items.map((item) => (
+            <li key={item.objectID}>{item.objectID}</li>
+          ))}
+        </ul>
+      );
+    }
+
+    function App() {
+      const [visible, setVisible] = useState(true);
+      return (
+        <InstantSearch {...instantSearchOptions}>
+          {visible && <CustomRecommendedForYou {...widgetParams} />}
+          <button onClick={() => setVisible(!visible)}>toggle</button>
+        </InstantSearch>
+      );
+    }
+
+    render(<App />);
+  },
   createTrendingFacetsConnectorTests: ({
     instantSearchOptions,
     widgetParams,
@@ -468,38 +499,81 @@ const testSetups: TestSetupsMap<TestSuites, 'react'> = {
     render(<App />);
   },
   createChatConnectorTests: () => {},
-  createFilterSuggestionsConnectorTests: ({
-    instantSearchOptions,
-    widgetParams,
-  }) => {
-    function CustomFilterSuggestions(props: UseFilterSuggestionsProps) {
-      const { suggestions, refine, isLoading } = useFilterSuggestions(props);
-      useRefinementList({ attribute: 'brand' });
+  createCompareConnectorTests: ({ instantSearchOptions, widgetParams }) => {
+    const {
+      products = [],
+      renderChat = true,
+      ...connectorParams
+    } = widgetParams;
+
+    function CustomCompare(props: UseCompareProps) {
+      const [result, setResult] = useState('');
+      const {
+        items,
+        isSelected,
+        addItem,
+        removeItem,
+        toggleItem,
+        clearItems,
+        canAddItems,
+        canCompare,
+        minItems,
+        maxItems,
+        compare,
+      } = useCompare(props);
 
       return (
-        <div data-testid="FilterSuggestions-root">
-          {isLoading && (
-            <div data-testid="FilterSuggestions-loading">Loading...</div>
-          )}
-          <ul data-testid="FilterSuggestions-list">
-            {suggestions.map((suggestion) => (
-              <li key={`${suggestion.attribute}-${suggestion.value}`}>
-                <button
-                  data-testid="FilterSuggestions-refine"
-                  onClick={() => refine(suggestion.attribute, suggestion.value)}
-                >
-                  {suggestion.label} ({suggestion.count})
-                </button>
+        <div>
+          <ul>
+            {items.map((item) => (
+              <li
+                key={item.objectID}
+                data-testid="Compare-item"
+                data-object-id={item.objectID}
+              >
+                {item.objectID}
               </li>
             ))}
           </ul>
+          <span data-testid="Compare-minItems">{minItems}</span>
+          <span data-testid="Compare-maxItems">{maxItems}</span>
+          <span data-testid="Compare-canAddItems">{String(canAddItems)}</span>
+          <span data-testid="Compare-canCompare">{String(canCompare)}</span>
+          {products.map((product) => (
+            <React.Fragment key={product.objectID}>
+              <button
+                data-testid={`Compare-add-${product.objectID}`}
+                onClick={() => addItem(product)}
+              />
+              <button
+                data-testid={`Compare-remove-${product.objectID}`}
+                onClick={() => removeItem(product.objectID)}
+              />
+              <button
+                data-testid={`Compare-toggle-${product.objectID}`}
+                aria-pressed={isSelected(product.objectID)}
+                onClick={() => toggleItem(product)}
+              />
+            </React.Fragment>
+          ))}
+          <button data-testid="Compare-clear" onClick={clearItems} />
+          <button
+            data-testid="Compare-compare"
+            onClick={() => setResult(String(compare()))}
+          />
+          <output data-testid="Compare-result">{result}</output>
         </div>
       );
     }
 
     render(
       <InstantSearch {...instantSearchOptions}>
-        <CustomFilterSuggestions {...widgetParams} />
+        <CustomCompare {...connectorParams} />
+        {/*
+          A dedicated id: the `agentId` the chat suites use keys persisted
+          messages in `sessionStorage` that leak across tests in this file.
+        */}
+        {renderChat && <Chat agentId="compareChatAgentId" />}
       </InstantSearch>
     );
   },
@@ -526,9 +600,10 @@ const testOptions: TestOptionsMap<TestSuites> = {
   createFrequentlyBoughtTogetherConnectorTests: { act },
   createTrendingItemsConnectorTests: { act },
   createTrendingFacetsConnectorTests: { act },
-  createLookingSimilarConnectorTests: { act, skippedTests: { options: true } },
+  createLookingSimilarConnectorTests: { act },
+  createRecommendedForYouConnectorTests: { act },
   createChatConnectorTests: { act, skippedTests: { options: true } },
-  createFilterSuggestionsConnectorTests: { act },
+  createCompareConnectorTests: { act },
 };
 
 describe('Common connector tests (React InstantSearch)', () => {
