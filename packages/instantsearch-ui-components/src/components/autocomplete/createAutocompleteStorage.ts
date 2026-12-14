@@ -16,6 +16,17 @@ type UseStorageParams<TItem extends Record<string, unknown>> = {
   suggestionsIndexName?: string;
 } & Pick<Parameters<UsePropGetters<TItem>>[0], 'indices' | 'indicesConfig'>;
 
+/**
+ * Whether two queries are the same, ignoring casing.
+ */
+export function isSameQuery(a: unknown, b: unknown): boolean {
+  return (
+    typeof a === 'string' &&
+    typeof b === 'string' &&
+    a.toLowerCase() === b.toLowerCase()
+  );
+}
+
 export function createAutocompleteStorage({
   useEffect,
   useMemo,
@@ -69,9 +80,8 @@ export function createAutocompleteStorage({
               ...index,
               hits: index.hits.filter(
                 (hit) =>
-                  !find(
-                    storageHits,
-                    (storageHit) => storageHit.query === hit.query
+                  !find(storageHits, (storageHit) =>
+                    isSameQuery(storageHit.query, hit.query)
                   )
               ),
             }
@@ -189,7 +199,9 @@ export function createStorage({
       storage.setItems([query, ...storage.getItems()]);
     },
     onRemove(query: string) {
-      storage.setItems(storage.getItems().filter((q) => q !== query));
+      storage.setItems(
+        storage.getItems().filter((q) => !isSameQuery(q, query))
+      );
 
       updateListener?.();
     },
