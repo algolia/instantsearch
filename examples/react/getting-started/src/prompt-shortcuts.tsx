@@ -118,6 +118,29 @@ function Product({ hit }: { hit: ProductHit }) {
   );
 }
 
+type ChatProductHit = Hit<{
+  name?: string;
+  title?: string;
+  asin?: string;
+  image?: string;
+  brand?: string;
+}>;
+
+function ChatProduct({ item }: { item: ChatProductHit }) {
+  const title = item.name || item.title || item.asin || item.objectID;
+  return (
+    <article className="ais-Carousel-hit shortcut-product">
+      {item.image && (
+        <div className="ais-Carousel-hit-image">
+          <img src={item.image} alt="" />
+        </div>
+      )}
+      <strong className="ais-Carousel-hit-title">{title}</strong>
+      {item.brand && <small>{item.brand}</small>}
+    </article>
+  );
+}
+
 createRoot(document.getElementById('root')!).render(
   <InstantSearch
     searchClient={searchClient}
@@ -136,6 +159,9 @@ createRoot(document.getElementById('root')!).render(
       attributesToHighlight={[]}
     />
     <PromptShortcuts />
-    <Chat agentId="eedef238-5468-470d-bc37-f99fa741bd25" />
+    <Chat
+      agentId="eedef238-5468-470d-bc37-f99fa741bd25"
+      itemComponent={ChatProduct}
+    />
   </InstantSearch>
 );

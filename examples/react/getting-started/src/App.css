@@ -160,6 +160,19 @@ em {
   grid-auto-columns: calc(22% - 0.5rem) !important;
 }
 
+.ais-Carousel-list:has(.shortcut-product) {
+  grid-auto-columns: var(--ais-carousel-item-width) !important;
+}
+
+.shortcut-product {
+  overflow-wrap: anywhere;
+}
+
+.shortcut-product .ais-Carousel-hit-image img {
+  height: 6rem;
+  object-fit: contain;
+}
+
 .ais-Carousel::before,
 .ais-Carousel::after {
   position: absolute;

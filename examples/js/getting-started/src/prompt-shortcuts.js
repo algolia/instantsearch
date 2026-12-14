@@ -45,6 +45,21 @@ const shortcuts = connectChatTrigger((state, isFirstRender) => {
 search.addWidgets([
   chat({
     container: '#chat',
+    templates: {
+      item(item, { html }) {
+        const title = item.name || item.title || item.asin || item.objectID;
+        return html`
+          <article class="ais-Carousel-hit shortcut-product">
+            ${item.image &&
+            html`<div class="ais-Carousel-hit-image">
+              <img src=${item.image} alt="" />
+            </div>`}
+            <strong class="ais-Carousel-hit-title">${title}</strong>
+            ${item.brand && html`<small>${item.brand}</small>`}
+          </article>
+        `;
+      },
+    },
     agentId: 'eedef238-5468-470d-bc37-f99fa741bd25',
   }),
   shortcuts(),
