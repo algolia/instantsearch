@@ -63,7 +63,7 @@ export function hydrateSearchClient(
                 ? {
                     params: serializeQueryParameters(
                       requestParams?.[idx] ||
-                        deserializeQueryParameters(result.params)
+                        deserializeQueryParameters(result.params || '')
                     ),
                   }
                 : {}),

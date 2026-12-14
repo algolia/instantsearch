@@ -493,7 +493,7 @@ function createMockedSearchClient(
   response: ReturnType<typeof createMultiSearchResponse>
 ) {
   return createSearchClient({
-    // @ts-expect-error - doesn't properly handle multi index, expects all responses to be of the same type
+    // @ts-ignore v3 and v4 client types expect all responses to be of the same type
     search: jest.fn(() => Promise.resolve(response)),
   });
 }

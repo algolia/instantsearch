@@ -10,7 +10,7 @@
     "website:examples": "vite build --outDir ../../../website/examples/js/media --base /examples/js/media"
   },
   "dependencies": {
-    "algoliasearch": "5.1.1",
+    "algoliasearch": "5.67.0",
     "algoliasearch-helper": "3.30.4",
     "date-fns": "2.25.0",
     "htm": "^3.0.0",

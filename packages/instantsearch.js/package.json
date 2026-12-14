@@ -58,7 +58,7 @@
     "@instantsearch/mocks": "1.133.0",
     "@instantsearch/tests": "1.133.0",
     "@instantsearch/testutils": "1.122.0",
-    "algoliasearch": "5.1.1",
+    "algoliasearch": "5.67.0",
     "places.js": "1.17.1"
   }
 }

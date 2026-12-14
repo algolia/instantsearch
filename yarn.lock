@@ -57,6 +57,18 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@algolia/abtesting@npm:1.33.0":
+  version: 1.33.0
+  resolution: "@algolia/abtesting@npm:1.33.0"
+  dependencies:
+    "@algolia/client-common": "npm:5.67.0"
+    "@algolia/requester-browser-xhr": "npm:5.67.0"
+    "@algolia/requester-fetch": "npm:5.67.0"
+    "@algolia/requester-node-http": "npm:5.67.0"
+  checksum: 10c0/b2ea4cce48652dcd6540140da2bb3f302cd3fabfb6f34ba9e798f38213797de0936c44da2bc9a73d6c2f25a148f0500f62b4e1d427c78c4f4471664820506ed8
+  languageName: node
+  linkType: hard
+
 "@algolia/cache-browser-local-storage@npm:4.23.2":
   version: 4.23.2
   resolution: "@algolia/cache-browser-local-storage@npm:4.23.2"
@@ -82,14 +94,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@algolia/client-abtesting@npm:5.1.1":
-  version: 5.1.1
-  resolution: "@algolia/client-abtesting@npm:5.1.1"
+"@algolia/client-abtesting@npm:5.67.0":
+  version: 5.67.0
+  resolution: "@algolia/client-abtesting@npm:5.67.0"
   dependencies:
-    "@algolia/client-common": "npm:5.1.1"
-    "@algolia/requester-browser-xhr": "npm:5.1.1"
-    "@algolia/requester-node-http": "npm:5.1.1"
-  checksum: 10c0/342ffe383966e4813e0a3a3d0d663e4e9fa7f342876ed548d9f52977c3119f5e1d2b63e0bc526453eef7884ed6bcc44e79928b911b891ca40296b4d7314e478b
+    "@algolia/client-common": "npm:5.67.0"
+    "@algolia/requester-browser-xhr": "npm:5.67.0"
+    "@algolia/requester-fetch": "npm:5.67.0"
+    "@algolia/requester-node-http": "npm:5.67.0"
+  checksum: 10c0/67429c6450f244fdfbf2bb728aeb0ad789012ae5c6423aba14dac64465469506d7bd1c06ead5836fdb4db499c2310907d8a216fff3ed9a7e8a36730f578c3998
   languageName: node
   linkType: hard
 
@@ -116,14 +129,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@algolia/client-analytics@npm:5.1.1":
-  version: 5.1.1
-  resolution: "@algolia/client-analytics@npm:5.1.1"
+"@algolia/client-analytics@npm:5.67.0":
+  version: 5.67.0
+  resolution: "@algolia/client-analytics@npm:5.67.0"
   dependencies:
-    "@algolia/client-common": "npm:5.1.1"
-    "@algolia/requester-browser-xhr": "npm:5.1.1"
-    "@algolia/requester-node-http": "npm:5.1.1"
-  checksum: 10c0/fc11980c12b95064844da3c52b341e4993a3c3df5b0bc2e65db4ab14a56c9e3728c3815fbfd1e8375b7f49514c7bf6b04a96e57e564fc87b34b633d054a9700f
+    "@algolia/client-common": "npm:5.67.0"
+    "@algolia/requester-browser-xhr": "npm:5.67.0"
+    "@algolia/requester-fetch": "npm:5.67.0"
+    "@algolia/requester-node-http": "npm:5.67.0"
+  checksum: 10c0/01ac18c1bb08709bc27115a431e3062efd7965e8b98f01f00d5696e4001436e0b628630639d74129decc6aa3ed75ce49f89981b0bde2846218f8557d95fd64a4
   languageName: node
   linkType: hard
 
@@ -137,10 +151,22 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@algolia/client-common@npm:5.1.1":
-  version: 5.1.1
-  resolution: "@algolia/client-common@npm:5.1.1"
-  checksum: 10c0/df5f5b89d6fd227c030377dd6a5ccfa3927b69fcd889caf927eda96245b191a9931aea00131aa58c6b53f6ae3f7d5bdd8c854e104dadc39dfe19c184e7a21f74
+"@algolia/client-common@npm:5.67.0":
+  version: 5.67.0
+  resolution: "@algolia/client-common@npm:5.67.0"
+  checksum: 10c0/87ddbd70a9d4017ea3261cf573e820ea75bbc7793d9a5b2e776cc9400de5c171dbd3335340ffe58fb3fc85274317a0b8a848d321f2543e9d49dbff7c1cf73f85
+  languageName: node
+  linkType: hard
+
+"@algolia/client-insights@npm:5.67.0":
+  version: 5.67.0
+  resolution: "@algolia/client-insights@npm:5.67.0"
+  dependencies:
+    "@algolia/client-common": "npm:5.67.0"
+    "@algolia/requester-browser-xhr": "npm:5.67.0"
+    "@algolia/requester-fetch": "npm:5.67.0"
+    "@algolia/requester-node-http": "npm:5.67.0"
+  checksum: 10c0/f3c3cbd349a5939152b61efc88e345e525071bcfc8cee0d48ab3b8a84e8e298a35e1ffc8274c00b7e2d5c977f537b2ca6a18f4cea131f950e7ece0bec7c7417c
   languageName: node
   linkType: hard
 
@@ -155,14 +181,27 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@algolia/client-personalization@npm:5.1.1":
-  version: 5.1.1
-  resolution: "@algolia/client-personalization@npm:5.1.1"
+"@algolia/client-personalization@npm:5.67.0":
+  version: 5.67.0
+  resolution: "@algolia/client-personalization@npm:5.67.0"
   dependencies:
-    "@algolia/client-common": "npm:5.1.1"
-    "@algolia/requester-browser-xhr": "npm:5.1.1"
-    "@algolia/requester-node-http": "npm:5.1.1"
-  checksum: 10c0/388adee82d526cca37095786c63a84aa8289c10dd4fb229b16bee67a7b3c84537a0bfcbe251394a6bd0ed7f6b76a1a56801b44a38e744b67e3a2be9956a3f5b7
+    "@algolia/client-common": "npm:5.67.0"
+    "@algolia/requester-browser-xhr": "npm:5.67.0"
+    "@algolia/requester-fetch": "npm:5.67.0"
+    "@algolia/requester-node-http": "npm:5.67.0"
+  checksum: 10c0/774ca97cb7c105f136a17a45f3eaecfea611c6db2aead77999296a9668e78043e5f7567e7c218f52778848e4432319818c6e88e82a60bce3ac7405b39392c2e8
+  languageName: node
+  linkType: hard
+
+"@algolia/client-query-suggestions@npm:5.67.0":
+  version: 5.67.0
+  resolution: "@algolia/client-query-suggestions@npm:5.67.0"
+  dependencies:
+    "@algolia/client-common": "npm:5.67.0"
+    "@algolia/requester-browser-xhr": "npm:5.67.0"
+    "@algolia/requester-fetch": "npm:5.67.0"
+    "@algolia/requester-node-http": "npm:5.67.0"
+  checksum: 10c0/11e079c62aa6fc58568bd43600d27d9b0c52a904e25d1f6cad8f9684e8b34cfd2b3e59a73662fc22512475272cdfec9eb3f7c4d91914f588dbee57c1fad3c9b2
   languageName: node
   linkType: hard
 
@@ -177,14 +216,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@algolia/client-search@npm:5.1.1":
-  version: 5.1.1
-  resolution: "@algolia/client-search@npm:5.1.1"
+"@algolia/client-search@npm:5.67.0":
+  version: 5.67.0
+  resolution: "@algolia/client-search@npm:5.67.0"
   dependencies:
-    "@algolia/client-common": "npm:5.1.1"
-    "@algolia/requester-browser-xhr": "npm:5.1.1"
-    "@algolia/requester-node-http": "npm:5.1.1"
-  checksum: 10c0/9f7669ebf4d7cf710455da5433d15b4ed15a9b50a7476b0725b9215dc488bccaef1ad67911bb1b676f6a2f8fcb612b86a8fcffc863716aa96bdc619ff950df9b
+    "@algolia/client-common": "npm:5.67.0"
+    "@algolia/requester-browser-xhr": "npm:5.67.0"
+    "@algolia/requester-fetch": "npm:5.67.0"
+    "@algolia/requester-node-http": "npm:5.67.0"
+  checksum: 10c0/7b40f190b7b560bb9db9fdb2fd0b3fb08cd85031b0d7ec554531d36dafa91fe38d70b9c4ead96f85153f1b6b51cdb2d6b9c0a12ab1822bef3284883cd386c938
   languageName: node
   linkType: hard
 
@@ -192,6 +232,18 @@ __metadata:
   version: 4.0.1
   resolution: "@algolia/events@npm:4.0.1"
   checksum: 10c0/f398d815c6ed21ac08f6caadf1e9155add74ac05d99430191c3b1f1335fd91deaf468c6b304e6225c9885d3d44c06037c53def101e33d9c22daff175b2a65ca9
+  languageName: node
+  linkType: hard
+
+"@algolia/ingestion@npm:1.67.0":
+  version: 1.67.0
+  resolution: "@algolia/ingestion@npm:1.67.0"
+  dependencies:
+    "@algolia/client-common": "npm:5.67.0"
+    "@algolia/requester-browser-xhr": "npm:5.67.0"
+    "@algolia/requester-fetch": "npm:5.67.0"
+    "@algolia/requester-node-http": "npm:5.67.0"
+  checksum: 10c0/4f0f68141f63d80d924c61dc835c805aedb78a27c86c964dd434102c8e34853cb674fa92399b10260d8d8816552ca7cf186649929792b65ceb73c05313b762aa
   languageName: node
   linkType: hard
 
@@ -208,6 +260,18 @@ __metadata:
   dependencies:
     "@algolia/logger-common": "npm:4.23.2"
   checksum: 10c0/0b744837ac320b29baea13fd3121eb6dadbc875ade034d81db32d81f8a4ece9ab8c4758415e92798bdce642e9b543e433c6784d70128ed95e26b401275fa2738
+  languageName: node
+  linkType: hard
+
+"@algolia/monitoring@npm:1.67.0":
+  version: 1.67.0
+  resolution: "@algolia/monitoring@npm:1.67.0"
+  dependencies:
+    "@algolia/client-common": "npm:5.67.0"
+    "@algolia/requester-browser-xhr": "npm:5.67.0"
+    "@algolia/requester-fetch": "npm:5.67.0"
+    "@algolia/requester-node-http": "npm:5.67.0"
+  checksum: 10c0/df15e3607eb43feb4f711745b020c8a24dc5e93c7120f9e5833458b78e4acad3678ced2896e7c342677e3218eaad646b046030a824adbcdd5d015ab1ed4dd698
   languageName: node
   linkType: hard
 
@@ -230,14 +294,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@algolia/recommend@npm:5.1.1":
-  version: 5.1.1
-  resolution: "@algolia/recommend@npm:5.1.1"
+"@algolia/recommend@npm:5.67.0":
+  version: 5.67.0
+  resolution: "@algolia/recommend@npm:5.67.0"
   dependencies:
-    "@algolia/client-common": "npm:5.1.1"
-    "@algolia/requester-browser-xhr": "npm:5.1.1"
-    "@algolia/requester-node-http": "npm:5.1.1"
-  checksum: 10c0/b65faf1f39a945beaaf7c4279ab043e25bcf1f189dc7032f32d1799df3dc8d47d57e5b6ca095e25d2aef5579bc13c6770ee9fcfe043207d6bb622047b86cadb4
+    "@algolia/client-common": "npm:5.67.0"
+    "@algolia/requester-browser-xhr": "npm:5.67.0"
+    "@algolia/requester-fetch": "npm:5.67.0"
+    "@algolia/requester-node-http": "npm:5.67.0"
+  checksum: 10c0/f4d444c1a01ac7dac6fa5b5a89d3d302383072acaa6cb00a8e01bd27a95039b008bf95031e707c90a2ecbc68b4dc16c830d562eff49460b13f44a477948422ea
   languageName: node
   linkType: hard
 
@@ -250,12 +315,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@algolia/requester-browser-xhr@npm:5.1.1":
-  version: 5.1.1
-  resolution: "@algolia/requester-browser-xhr@npm:5.1.1"
+"@algolia/requester-browser-xhr@npm:5.67.0":
+  version: 5.67.0
+  resolution: "@algolia/requester-browser-xhr@npm:5.67.0"
   dependencies:
-    "@algolia/client-common": "npm:5.1.1"
-  checksum: 10c0/4ee51f9d02081fecb64260e4579001e733e4c8ef2321d1d68c533ad88aac78086fb84c811b28912554c8de19fe72eb938c2d1c8bca77fc41b3b637c4fdf9f83d
+    "@algolia/client-common": "npm:5.67.0"
+  checksum: 10c0/b8d14f7b28f17cc7e9eedc84cbf470ba20eb8d6a7aee2ec4334c3e7e433a3151509c3edcd8f315d8f403ba093531322a6f613a58e40191ad69087551e1b8a94b
   languageName: node
   linkType: hard
 
@@ -263,6 +328,15 @@ __metadata:
   version: 4.23.2
   resolution: "@algolia/requester-common@npm:4.23.2"
   checksum: 10c0/1bed13d55aab60f333fc790b51acedd038db54de517a14d1aaaf929b243a79c417fe8397d66e004bc3139f043c98002b4df96c03fce8d3a2dbf6011cce1c2303
+  languageName: node
+  linkType: hard
+
+"@algolia/requester-fetch@npm:5.67.0":
+  version: 5.67.0
+  resolution: "@algolia/requester-fetch@npm:5.67.0"
+  dependencies:
+    "@algolia/client-common": "npm:5.67.0"
+  checksum: 10c0/40f6d8fce0916c9265c704e37da55d9ca7608ea12c517c9c54d5f357bc65703d1da604a69c13ce839e1a000af0622dd743abff4070fb2f83809ebb5ea92e9400
   languageName: node
   linkType: hard
 
@@ -275,12 +349,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@algolia/requester-node-http@npm:5.1.1":
-  version: 5.1.1
-  resolution: "@algolia/requester-node-http@npm:5.1.1"
+"@algolia/requester-node-http@npm:5.67.0":
+  version: 5.67.0
+  resolution: "@algolia/requester-node-http@npm:5.67.0"
   dependencies:
-    "@algolia/client-common": "npm:5.1.1"
-  checksum: 10c0/bbc286dfa7b677e6afb1e389d4225069f9666fcd3552f5153cd226162447a509d88d0333d2c16da7b55760f0152aa2b83c33f76388e8ee7e1a37c97768fa803e
+    "@algolia/client-common": "npm:5.67.0"
+  checksum: 10c0/23bf19a68b32e72d7cad41b8034d23ab5012c01d024817b86da5564b6df22b9a1e2c7650371a345b4746910cb4c5ff20978766880e44363de4e879f1ea1fa35e
   languageName: node
   linkType: hard
 
@@ -10666,19 +10740,25 @@ __metadata:
   languageName: node
   linkType: hard
 
-"algoliasearch-v5@npm:algoliasearch@5.1.1, algoliasearch@npm:5.1.1":
-  version: 5.1.1
-  resolution: "algoliasearch@npm:5.1.1"
+"algoliasearch-v5@npm:algoliasearch@5.67.0, algoliasearch@npm:5.67.0":
+  version: 5.67.0
+  resolution: "algoliasearch@npm:5.67.0"
   dependencies:
-    "@algolia/client-abtesting": "npm:5.1.1"
-    "@algolia/client-analytics": "npm:5.1.1"
-    "@algolia/client-common": "npm:5.1.1"
-    "@algolia/client-personalization": "npm:5.1.1"
-    "@algolia/client-search": "npm:5.1.1"
-    "@algolia/recommend": "npm:5.1.1"
-    "@algolia/requester-browser-xhr": "npm:5.1.1"
-    "@algolia/requester-node-http": "npm:5.1.1"
-  checksum: 10c0/c75c9c322a5ae0e6ba492c5d64e0b382138723f40145facd65531b70ff186130deb692f7d209530954eff3f7f3c1729017f38f429947b61d02f67a0fb9febe55
+    "@algolia/abtesting": "npm:1.33.0"
+    "@algolia/client-abtesting": "npm:5.67.0"
+    "@algolia/client-analytics": "npm:5.67.0"
+    "@algolia/client-common": "npm:5.67.0"
+    "@algolia/client-insights": "npm:5.67.0"
+    "@algolia/client-personalization": "npm:5.67.0"
+    "@algolia/client-query-suggestions": "npm:5.67.0"
+    "@algolia/client-search": "npm:5.67.0"
+    "@algolia/ingestion": "npm:1.67.0"
+    "@algolia/monitoring": "npm:1.67.0"
+    "@algolia/recommend": "npm:5.67.0"
+    "@algolia/requester-browser-xhr": "npm:5.67.0"
+    "@algolia/requester-fetch": "npm:5.67.0"
+    "@algolia/requester-node-http": "npm:5.67.0"
+  checksum: 10c0/4112fc2629da7a39e87ba7481518e734220e1c3dfc52ea3ac71664af52e1ce47b2ab4cdfcfdb35e57cefaf26c6d494d572a24b43c52c9b9d0a52d2f0e459fa7b
   languageName: node
   linkType: hard
 
@@ -14628,11 +14708,11 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "create-instantsearch-app@workspace:packages/create-instantsearch-app"
   dependencies:
-    "@algolia/client-common": "npm:5.1.1"
+    "@algolia/client-common": "npm:5.67.0"
     "@instantsearch/testutils": "npm:1.122.0"
     "@metalsmith/in-place": "npm:4.6.0"
     "@metalsmith/remove": "npm:1.3.0"
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     chalk: "npm:3.0.0"
     commander: "npm:4.1.1"
     inquirer: "npm:8.2.0"
@@ -17558,7 +17638,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "example-instantsearch-calendar-widget@workspace:examples/js/calendar-widget"
   dependencies:
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-helper: "npm:3.30.4"
     instantsearch-ui-components: "npm:0.47.0"
     instantsearch.css: "npm:8.26.0"
@@ -17572,7 +17652,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "example-instantsearch-default-theme@workspace:examples/js/default-theme"
   dependencies:
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-helper: "npm:3.30.4"
     instantsearch-ui-components: "npm:0.47.0"
     instantsearch.css: "npm:8.26.0"
@@ -17586,7 +17666,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "example-instantsearch-ecommerce-umd@workspace:examples/js/e-commerce-umd"
   dependencies:
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     instantsearch.css: "npm:8.26.0"
     instantsearch.js: "npm:4.124.0"
     vite: "npm:5.0.7"
@@ -17598,7 +17678,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "example-instantsearch-ecommerce@workspace:examples/js/e-commerce"
   dependencies:
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-helper: "npm:3.30.4"
     instantsearch-ui-components: "npm:0.47.0"
     instantsearch.css: "npm:8.26.0"
@@ -17612,7 +17692,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "example-instantsearch-getting-started@workspace:examples/js/getting-started"
   dependencies:
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-helper: "npm:3.30.4"
     instantsearch-ui-components: "npm:0.47.0"
     instantsearch.css: "npm:8.26.0"
@@ -17626,7 +17706,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "example-instantsearch-media@workspace:examples/js/media"
   dependencies:
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-helper: "npm:3.30.4"
     date-fns: "npm:2.25.0"
     htm: "npm:^3.0.0"
@@ -17642,7 +17722,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "example-instantsearch-query-suggestions@workspace:examples/js/query-suggestions"
   dependencies:
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-helper: "npm:3.30.4"
     instantsearch-ui-components: "npm:0.47.0"
     instantsearch.css: "npm:8.26.0"
@@ -17660,7 +17740,7 @@ __metadata:
     "@preact/preset-vite": "npm:2.10.5"
     "@tailwindcss/vite": "npm:4.1.3"
     "@types/google.maps": "npm:3.58.1"
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-helper: "npm:3.30.4"
     instantsearch-ui-components: "npm:0.47.0"
     instantsearch.css: "npm:8.26.0"
@@ -17678,7 +17758,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "example-instantsearch-tourism@workspace:examples/js/tourism"
   dependencies:
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-helper: "npm:3.30.4"
     instantsearch-ui-components: "npm:0.47.0"
     instantsearch.css: "npm:8.26.0"
@@ -17694,7 +17774,7 @@ __metadata:
   dependencies:
     "@types/react": "npm:19.0.3"
     "@vitejs/plugin-react": "npm:4.2.1"
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-helper: "npm:3.30.4"
     instantsearch-ui-components: "npm:0.47.0"
     instantsearch.css: "npm:8.26.0"
@@ -17715,7 +17795,7 @@ __metadata:
   dependencies:
     "@types/react": "npm:19.0.3"
     "@vitejs/plugin-react": "npm:4.2.1"
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-helper: "npm:3.30.4"
     instantsearch-ui-components: "npm:0.47.0"
     instantsearch.css: "npm:8.26.0"
@@ -17737,7 +17817,7 @@ __metadata:
   dependencies:
     "@types/react": "npm:19.0.3"
     "@vitejs/plugin-react": "npm:4.2.1"
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-helper: "npm:3.30.4"
     instantsearch-ui-components: "npm:0.47.0"
     instantsearch.css: "npm:8.26.0"
@@ -17758,7 +17838,7 @@ __metadata:
   dependencies:
     "@types/node": "npm:17.0.40"
     "@types/react": "npm:19.0.3"
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-helper: "npm:3.30.4"
     eslint: "npm:^9.0.0"
     eslint-config-next: "npm:16.0.7"
@@ -17780,7 +17860,7 @@ __metadata:
   dependencies:
     "@types/node": "npm:17.0.40"
     "@types/react": "npm:19.0.3"
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     eslint: "npm:^9.0.0"
     eslint-config-next: "npm:16.0.7"
     instantsearch.css: "npm:8.26.0"
@@ -17799,7 +17879,7 @@ __metadata:
   dependencies:
     "@types/node": "npm:17.0.40"
     "@types/react": "npm:19.0.3"
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-helper: "npm:3.30.4"
     eslint: "npm:^9.0.0"
     eslint-config-next: "npm:16.0.7"
@@ -17821,7 +17901,7 @@ __metadata:
   dependencies:
     "@types/react": "npm:19.0.3"
     "@vitejs/plugin-react": "npm:4.2.1"
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-helper: "npm:3.30.4"
     instantsearch-ui-components: "npm:0.47.0"
     instantsearch.css: "npm:8.26.0"
@@ -17843,7 +17923,7 @@ __metadata:
     "@expo/metro-runtime": "npm:~5.0.5"
     "@react-native-async-storage/async-storage": "npm:2.1.2"
     "@types/react": "npm:~19.0.10"
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     expo: "npm:~53.0.0"
     expo-status-bar: "npm:~2.2.3"
     instantsearch.js: "npm:4.124.0"
@@ -17862,7 +17942,7 @@ __metadata:
   resolution: "example-react-instantsearch-server-side-rendering@workspace:examples/react/ssr"
   dependencies:
     "@vitejs/plugin-react": "npm:4.2.1"
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-helper: "npm:3.30.4"
     express: "npm:4.17.1"
     instantsearch-ui-components: "npm:0.47.0"
@@ -17879,7 +17959,7 @@ __metadata:
   resolution: "example-vue-instantsearch-default-theme@workspace:examples/vue/default-theme"
   dependencies:
     "@vitejs/plugin-vue2": "npm:2.3.1"
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-helper: "npm:3.30.4"
     instantsearch-ui-components: "npm:0.47.0"
     instantsearch.css: "npm:8.26.0"
@@ -17897,7 +17977,7 @@ __metadata:
   resolution: "example-vue-instantsearch-e-commerce@workspace:examples/vue/e-commerce"
   dependencies:
     "@vitejs/plugin-vue2": "npm:2.3.1"
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-helper: "npm:3.30.4"
     instantsearch-ui-components: "npm:0.47.0"
     instantsearch.css: "npm:8.26.0"
@@ -17916,7 +17996,7 @@ __metadata:
   resolution: "example-vue-instantsearch-getting-started@workspace:examples/vue/getting-started"
   dependencies:
     "@vitejs/plugin-vue2": "npm:2.3.1"
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-helper: "npm:3.30.4"
     instantsearch-ui-components: "npm:0.47.0"
     instantsearch.css: "npm:8.26.0"
@@ -17934,7 +18014,7 @@ __metadata:
   resolution: "example-vue-instantsearch-media@workspace:examples/vue/media"
   dependencies:
     "@vitejs/plugin-vue2": "npm:2.3.1"
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-helper: "npm:3.30.4"
     instantsearch-ui-components: "npm:0.47.0"
     instantsearch.css: "npm:8.26.0"
@@ -17951,7 +18031,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "example-vue-instantsearch-nuxt@workspace:examples/vue/nuxt"
   dependencies:
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-helper: "npm:3.30.4"
     cross-env: "npm:^5.2.0"
     css-loader: "npm:^4.3.0"
@@ -17969,7 +18049,7 @@ __metadata:
   resolution: "example-vue-instantsearch-query-suggestions@workspace:examples/vue/query-suggestions"
   dependencies:
     "@vitejs/plugin-vue2": "npm:2.3.1"
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-helper: "npm:3.30.4"
     instantsearch-ui-components: "npm:0.47.0"
     instantsearch.css: "npm:8.26.0"
@@ -17989,7 +18069,7 @@ __metadata:
     "@akryum/vue-cli-plugin-ssr": "npm:^0.5.0"
     "@vue/cli-plugin-babel": "npm:^3.4.1"
     "@vue/cli-service": "npm:^3.4.1"
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-helper: "npm:3.30.4"
     instantsearch-ui-components: "npm:0.47.0"
     instantsearch.css: "npm:8.26.0"
@@ -21476,8 +21556,8 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "instantsearch-web@workspace:."
   dependencies:
-    "@algolia/client-common": "npm:5.1.1"
-    "@algolia/client-search": "npm:5.1.1"
+    "@algolia/client-common": "npm:5.67.0"
+    "@algolia/client-search": "npm:5.67.0"
     "@babel/core": "npm:7.29.7"
     "@babel/plugin-proposal-class-properties": "npm:7.14.5"
     "@babel/preset-env": "npm:7.15.6"
@@ -21516,10 +21596,10 @@ __metadata:
     "@wdio/selenium-standalone-service": "npm:5.16.5"
     "@wdio/spec-reporter": "npm:5.16.5"
     "@wdio/static-server-service": "npm:5.16.5"
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-v3: "npm:algoliasearch@3.35.0"
     algoliasearch-v4: "npm:algoliasearch@4.23.2"
-    algoliasearch-v5: "npm:algoliasearch@5.1.1"
+    algoliasearch-v5: "npm:algoliasearch@5.67.0"
     babel-jest: "npm:27.4.6"
     doctoc: "patch:doctoc@npm%3A1.4.0#~/.yarn/patches/doctoc-npm-1.4.0-cd22da6a57.patch"
     enzyme: "npm:3.11.0"
@@ -21591,7 +21671,7 @@ __metadata:
     "@types/google.maps": "npm:^3.55.12"
     "@types/hogan.js": "npm:^3.0.0"
     "@types/qs": "npm:^6.5.3"
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-helper: "npm:3.30.4"
     hogan.js: "npm:^3.0.2"
     htm: "npm:^3.0.0"
@@ -38927,7 +39007,7 @@ __metadata:
     "@vue/server-renderer": "npm:3.2.47"
     "@vue/test-utils": "npm:1.3.0"
     "@vue/test-utils2": "npm:@vue/test-utils@2.0.0-rc.11"
-    algoliasearch: "npm:5.1.1"
+    algoliasearch: "npm:5.67.0"
     algoliasearch-helper: "npm:3.30.4"
     babel-preset-vue: "npm:2.0.2"
     instantsearch-ui-components: "npm:0.47.0"

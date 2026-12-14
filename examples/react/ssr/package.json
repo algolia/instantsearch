@@ -13,7 +13,7 @@
     "vite": "5.0.7"
   },
   "dependencies": {
-    "algoliasearch": "5.1.1",
+    "algoliasearch": "5.67.0",
     "algoliasearch-helper": "3.30.4",
     "express": "4.17.1",
     "instantsearch-ui-components": "0.47.0",
