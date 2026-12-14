@@ -7,6 +7,7 @@ import type {
   HighlightResult,
   LookingSimilarQuery,
   RankingInfo,
+  RecommendedForYouQuery,
   RecommendResponse,
   RelatedProductsQuery,
   SearchClient,
@@ -46,6 +47,7 @@ declare namespace algoliasearchHelper {
     lastResults: SearchResults | null;
     lastRecommendResults: RecommendResults | null;
     _recommendCache: RecommendResults['_rawResults'];
+    _currentNbRecommendQueries: number;
     derivedHelpers: DerivedHelper[];
 
     on(
@@ -315,6 +317,9 @@ declare namespace algoliasearchHelper {
     addLookingSimilar(
       params: RecommendParametersWithId<LookingSimilarQuery>
     ): this;
+    addRecommendedForYou(
+      params: RecommendParametersWithId<RecommendedForYouQuery>
+    ): this;
     removeNumericRefinement(
       facet: string,
       operator?: SearchParameters.Operator,
@@ -342,6 +347,7 @@ declare namespace algoliasearchHelper {
     removeTrendingItems(id: number): this;
     removeTrendingFacets(id: number): this;
     removeLookingSimilar(id: number): this;
+    removeRecommendedForYou(id: number): this;
     toggleFacetExclusion(facet: string, value: string): this;
     /**
      * @deprecated since version 2.4.0, see {@link AlgoliaSearchHelper#toggleFacetExclusion}
@@ -1648,6 +1654,9 @@ declare namespace algoliasearchHelper {
     ): RecommendParameters;
     addLookingSimilar(
       params: RecommendParametersWithId<LookingSimilarQuery>
+    ): RecommendParameters;
+    addRecommendedForYou(
+      params: RecommendParametersWithId<RecommendedForYouQuery>
     ): RecommendParameters;
   }
 

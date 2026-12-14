@@ -67,6 +67,12 @@ RecommendParameters.prototype = {
     );
   },
 
+  addRecommendedForYou: function (params) {
+    return this.addParams(
+      Object.assign({}, params, { model: 'recommended-for-you' })
+    );
+  },
+
   _buildQueries: function (indexName, cache) {
     return this.params
       .filter(function (params) {
