@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [7.57.0](https://github.com/algolia/instantsearch/compare/react-instantsearch-core@7.56.0...react-instantsearch-core@7.57.0) (2026-12-14)
+
+
+### Bug Fixes
+
+* **recommend:** hydrate Recommend widgets with InstantSearchNext ([#7487](https://github.com/algolia/instantsearch/issues/7487)) ([6f55651](https://github.com/algolia/instantsearch/commit/6f55651faa60d707708cee489b6afa985972add2))
+
+
+### Features
+
+* **recommend:** add Recommended-For-You React and Vue widgets ([#7494](https://github.com/algolia/instantsearch/issues/7494)) ([43d8d4c](https://github.com/algolia/instantsearch/commit/43d8d4ca4fd0be5787b6f709dbc7b1613b0be37a))
+
+
+
+
+
 # [7.56.0](https://github.com/algolia/instantsearch/compare/react-instantsearch-core@7.55.1...react-instantsearch-core@7.56.0) (2026-12-08)
 
 

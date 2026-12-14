@@ -1,6 +1,6 @@
 {
   "name": "example-instantsearch-showcase",
-  "version": "1.29.0",
+  "version": "1.30.0",
   "private": true,
   "scripts": {
     "dev": "vite",
@@ -12,10 +12,10 @@
   "dependencies": {
     "@googlemaps/js-api-loader": "2.0.2",
     "algoliasearch": "5.67.0",
-    "algoliasearch-helper": "3.30.4",
-    "instantsearch-ui-components": "0.47.0",
-    "instantsearch.css": "8.26.0",
-    "instantsearch.js": "4.124.0",
+    "algoliasearch-helper": "3.31.0",
+    "instantsearch-ui-components": "0.48.0",
+    "instantsearch.css": "8.27.0",
+    "instantsearch.js": "4.125.0",
     "lucide-preact": "1.7.0",
     "nouislider": "15.8.1",
     "preact": "10.29.0"

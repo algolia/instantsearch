@@ -1,9 +1,9 @@
 {
   "name": "@instantsearch/mocks",
-  "version": "1.133.0",
+  "version": "1.134.0",
   "private": true,
   "dependencies": {
-    "algoliasearch-helper": "3.30.4",
-    "instantsearch.js": "4.124.0"
+    "algoliasearch-helper": "3.31.0",
+    "instantsearch.js": "4.125.0"
   }
 }

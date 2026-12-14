@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.5.0](https://github.com/algolia/instantsearch/compare/react-instantsearch-nextjs@1.4.18...react-instantsearch-nextjs@1.5.0) (2026-12-14)
+
+
+### Bug Fixes
+
+* **recommend:** hydrate Recommend widgets with InstantSearchNext ([#7487](https://github.com/algolia/instantsearch/issues/7487)) ([6f55651](https://github.com/algolia/instantsearch/commit/6f55651faa60d707708cee489b6afa985972add2))
+
+
+### Features
+
+* **recommend:** add Recommended-For-You connector ([#7492](https://github.com/algolia/instantsearch/issues/7492)) ([781d33e](https://github.com/algolia/instantsearch/commit/781d33e4ff72c5f7c5c7252ba33530b72f04d36a))
+
+
+
+
+
 ## [1.4.18](https://github.com/algolia/instantsearch/compare/react-instantsearch-nextjs@1.4.17...react-instantsearch-nextjs@1.4.18) (2026-12-08)
 
 **Note:** Version bump only for package react-instantsearch-nextjs

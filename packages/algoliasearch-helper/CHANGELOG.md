@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [3.31.0](https://github.com/algolia/instantsearch/compare/algoliasearch-helper@3.30.4...algoliasearch-helper@3.31.0) (2026-12-14)
+
+
+### Bug Fixes
+
+* **recommend:** match each Recommend response to the queries it sent ([#7488](https://github.com/algolia/instantsearch/issues/7488)) ([2bb3c13](https://github.com/algolia/instantsearch/commit/2bb3c13cb301e02c2bf452921e4a0ab8dffaf88a))
+
+
+### Features
+
+* **recommend:** add recommended-for-you model to the helper ([#7491](https://github.com/algolia/instantsearch/issues/7491)) ([e1a3d0b](https://github.com/algolia/instantsearch/commit/e1a3d0b1787ff2d8296384066a33d6d30d6c2564))
+
+
+
+
+
 ## [3.30.4](https://github.com/algolia/instantsearch/compare/algoliasearch-helper@3.30.3...algoliasearch-helper@3.30.4) (2026-12-08)
 
 
