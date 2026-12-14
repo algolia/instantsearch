@@ -3,6 +3,25 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [7.57.0](https://github.com/algolia/instantsearch/compare/react-instantsearch@7.56.0...react-instantsearch@7.57.0) (2026-12-14)
+
+
+### Bug Fixes
+
+* **autocomplete:** dedupe recent searches case-insensitively ([#7489](https://github.com/algolia/instantsearch/issues/7489)) ([4fa568c](https://github.com/algolia/instantsearch/commit/4fa568c8c22af15442792f22c7978285b58c00c0))
+* **recommend:** fix issues shared by the Recommend widgets ([#7496](https://github.com/algolia/instantsearch/issues/7496)) ([f4e6b0f](https://github.com/algolia/instantsearch/commit/f4e6b0fe557f5569f4e95868adfeb29a5f86f0a0))
+
+
+### Features
+
+* **recommend:** add Recommended-For-You connector ([#7492](https://github.com/algolia/instantsearch/issues/7492)) ([781d33e](https://github.com/algolia/instantsearch/commit/781d33e4ff72c5f7c5c7252ba33530b72f04d36a))
+* **recommend:** add Recommended-For-You JS widget ([#7493](https://github.com/algolia/instantsearch/issues/7493)) ([77421f4](https://github.com/algolia/instantsearch/commit/77421f44d4576b4cb296ef7ce0ca3d893a6e2ad1))
+* **recommend:** add Recommended-For-You React and Vue widgets ([#7494](https://github.com/algolia/instantsearch/issues/7494)) ([43d8d4c](https://github.com/algolia/instantsearch/commit/43d8d4ca4fd0be5787b6f709dbc7b1613b0be37a))
+
+
+
+
+
 # [7.56.0](https://github.com/algolia/instantsearch/compare/react-instantsearch@7.55.1...react-instantsearch@7.56.0) (2026-12-08)
 
 

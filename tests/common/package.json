@@ -1,9 +1,9 @@
 {
   "name": "@instantsearch/tests",
   "private": true,
-  "version": "1.133.0",
+  "version": "1.134.0",
   "description": "Common tests for all InstantSearch flavors.",
   "dependencies": {
-    "instantsearch.js": "4.124.0"
+    "instantsearch.js": "4.125.0"
   }
 }

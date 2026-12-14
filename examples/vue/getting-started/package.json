@@ -1,6 +1,6 @@
 {
   "name": "example-vue-instantsearch-getting-started",
-  "version": "1.93.0",
+  "version": "1.94.0",
   "private": true,
   "scripts": {
     "dev": "vite",
@@ -9,12 +9,12 @@
   },
   "dependencies": {
     "algoliasearch": "5.67.0",
-    "algoliasearch-helper": "3.30.4",
-    "instantsearch-ui-components": "0.47.0",
-    "instantsearch.css": "8.26.0",
-    "instantsearch.js": "4.124.0",
+    "algoliasearch-helper": "3.31.0",
+    "instantsearch-ui-components": "0.48.0",
+    "instantsearch.css": "8.27.0",
+    "instantsearch.js": "4.125.0",
     "vue": "2.7.14",
-    "vue-instantsearch": "4.34.0"
+    "vue-instantsearch": "4.35.0"
   },
   "devDependencies": {
     "@vitejs/plugin-vue2": "2.3.1",

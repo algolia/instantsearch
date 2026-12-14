@@ -3,6 +3,25 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.48.0](https://github.com/algolia/instantsearch/compare/instantsearch-ui-components@0.47.0...instantsearch-ui-components@0.48.0) (2026-12-14)
+
+
+### Bug Fixes
+
+* **autocomplete:** dedupe recent searches case-insensitively ([#7489](https://github.com/algolia/instantsearch/issues/7489)) ([4fa568c](https://github.com/algolia/instantsearch/commit/4fa568c8c22af15442792f22c7978285b58c00c0))
+* **autocomplete:** match recent searches case-insensitively ([#7483](https://github.com/algolia/instantsearch/issues/7483)) ([b4fd631](https://github.com/algolia/instantsearch/commit/b4fd63192728f440a779cf8e708a02cb434fea49))
+* **chat:** handle both shortcut decline codes ([#7485](https://github.com/algolia/instantsearch/issues/7485)) ([5a7389c](https://github.com/algolia/instantsearch/commit/5a7389c184d177737b155d1f9f3bb41884a97746))
+* **recommend:** fix issues shared by the Recommend widgets ([#7496](https://github.com/algolia/instantsearch/issues/7496)) ([f4e6b0f](https://github.com/algolia/instantsearch/commit/f4e6b0fe557f5569f4e95868adfeb29a5f86f0a0))
+
+
+### Features
+
+* **recommend:** add Recommended-For-You JS widget ([#7493](https://github.com/algolia/instantsearch/issues/7493)) ([77421f4](https://github.com/algolia/instantsearch/commit/77421f44d4576b4cb296ef7ce0ca3d893a6e2ad1))
+
+
+
+
+
 # [0.47.0](https://github.com/algolia/instantsearch/compare/instantsearch-ui-components@0.46.1...instantsearch-ui-components@0.47.0) (2026-12-08)
 
 

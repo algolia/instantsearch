@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [8.27.0](https://github.com/algolia/instantsearch/compare/instantsearch.css@8.26.0...instantsearch.css@8.27.0) (2026-12-14)
+
+
+### Features
+
+* **recommend:** add Recommended-For-You JS widget ([#7493](https://github.com/algolia/instantsearch/issues/7493)) ([77421f4](https://github.com/algolia/instantsearch/commit/77421f44d4576b4cb296ef7ce0ca3d893a6e2ad1))
+
+
+
+
+
 # [8.26.0](https://github.com/algolia/instantsearch/compare/instantsearch.css@8.25.1...instantsearch.css@8.26.0) (2026-12-08)
 
 
