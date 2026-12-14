@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./src/index.css" />
+    <link rel="stylesheet" href="./src/app.css" />
+    <title>InstantSearch.js — Chat prompt shortcuts</title>
+  </head>
+  <body>
+    <header class="header">
+      <h1 class="header-title"><a href="./">Getting started</a></h1>
+      <p class="header-subtitle">Chat prompt shortcuts</p>
+    </header>
+    <main class="container">
+      <p>
+        To get answers, enable the four Chat actions in Agent Studio and set
+        your app ID, search-only API key, index, agent ID and trigger IDs in
+        <code>src/prompt-shortcuts.js</code>.
+      </p>
+      <article>
+        <h2>Choosing headphones for your commute</h2>
+        <p id="article-text">
+          Noise cancellation reduces the steady hum of a train, while
+          transparency mode lets you hear announcements. Over-ear headphones
+          spread pressure over a larger area, but earbuds take up less room in a
+          bag. For long journeys, check battery life with noise cancellation
+          turned on.
+        </p>
+        <button
+          type="button"
+          id="summarize-article"
+          class="ais-Button ais-Button--md ais-Button--outline"
+        >
+          Summarize this article
+        </button>
+      </article>
+      <h2>Search products</h2>
+      <div id="searchbox"></div>
+      <button
+        type="button"
+        id="summarize-results"
+        class="ais-Button ais-Button--md ais-Button--outline"
+        disabled
+      >
+        Summarize these results
+      </button>
+      <div id="hits"></div>
+      <div id="chat"></div>
+    </main>
+    <script type="module" src="./src/prompt-shortcuts.js"></script>
+  </body>
+</html>
