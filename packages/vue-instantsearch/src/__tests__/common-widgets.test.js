@@ -37,6 +37,7 @@ import {
   AisExperimentalAutocomplete,
   AisFrequentlyBoughtTogether,
   AisLookingSimilar,
+  AisRecommendedForYou,
   AisTrendingItems,
   AisTrendingFacets,
   AisChat,
@@ -595,8 +596,24 @@ const testSetups = {
 
     await nextTick();
   },
-  // The Vue component comes in its own change.
-  createRecommendedForYouWidgetTests() {},
+  async createRecommendedForYouWidgetTests({
+    instantSearchOptions,
+    widgetParams,
+  }) {
+    mountApp(
+      {
+        render: renderCompat((h) =>
+          h(AisInstantSearch, { props: instantSearchOptions }, [
+            h(AisRecommendedForYou, { props: widgetParams }),
+            h(GlobalErrorSwallower),
+          ])
+        ),
+      },
+      document.body.appendChild(document.createElement('div'))
+    );
+
+    await nextTick();
+  },
   async createLookingSimilarWidgetTests({
     instantSearchOptions,
     widgetParams,
@@ -885,9 +902,7 @@ const testOptions = {
   createTrendingItemsWidgetTests: undefined,
   createTrendingFacetsWidgetTests: undefined,
   createLookingSimilarWidgetTests: undefined,
-  createRecommendedForYouWidgetTests: {
-    skippedTests: { 'RecommendedForYou widget common tests': true },
-  },
+  createRecommendedForYouWidgetTests: undefined,
   createPoweredByWidgetTests: undefined,
   createDynamicWidgetsWidgetTests: undefined,
   createChatWidgetTests: {

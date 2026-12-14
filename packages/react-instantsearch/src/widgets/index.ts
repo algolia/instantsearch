@@ -26,6 +26,7 @@ export * from './Snippet';
 export * from './SortBy';
 export * from './Stats';
 export * from './ToggleRefinement';
+export * from './RecommendedForYou';
 export * from './TrendingItems';
 export * from './TrendingFacets';
 export * from './FilterSuggestions';

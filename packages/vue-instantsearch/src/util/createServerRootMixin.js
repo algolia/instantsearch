@@ -162,7 +162,9 @@ function augmentInstantSearch(instantSearchOptions, cloneComponent) {
 
     widget.render({
       helper: localHelper,
-      results,
+      // A Recommend widget gets its own results, or none: given the search
+      // results, it would render the search hits as recommendations.
+      results: parent.getResultsForWidget(widget),
       scopedResults: parent.getScopedResults(),
       parent,
       state,

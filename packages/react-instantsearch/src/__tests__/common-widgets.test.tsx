@@ -30,6 +30,7 @@ import {
   RelatedProducts,
   FrequentlyBoughtTogether,
   TrendingItems,
+  RecommendedForYou,
   TrendingFacets,
   LookingSimilar,
   PoweredBy,
@@ -371,8 +372,14 @@ const testSetups: TestSetupsMap<TestSuites, 'react'> = {
       </InstantSearch>
     );
   },
-  // The React widget comes in its own change.
-  createRecommendedForYouWidgetTests() {},
+  createRecommendedForYouWidgetTests({ instantSearchOptions, widgetParams }) {
+    render(
+      <InstantSearch {...instantSearchOptions}>
+        <RecommendedForYou {...widgetParams} />
+        <GlobalErrorSwallower />
+      </InstantSearch>
+    );
+  },
   createLookingSimilarWidgetTests({ instantSearchOptions, widgetParams }) {
     render(
       <InstantSearch {...instantSearchOptions}>
@@ -596,10 +603,7 @@ const testOptions: TestOptionsMap<TestSuites> = {
   createTrendingItemsWidgetTests: { act },
   createTrendingFacetsWidgetTests: { act },
   createLookingSimilarWidgetTests: { act },
-  createRecommendedForYouWidgetTests: {
-    act,
-    skippedTests: { 'RecommendedForYou widget common tests': true },
-  },
+  createRecommendedForYouWidgetTests: { act },
   createPoweredByWidgetTests: { act },
   createMenuSelectWidgetTests: {
     act,

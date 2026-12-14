@@ -99,7 +99,11 @@ function getAllComponents() {
         // Like `AisChat`, a transport avoids the appId/apiKey requirement.
         props.agentId = 'agentId';
         props.transport = {};
-      } else if (name === 'AisTrendingItems' || name === 'AisChatTrigger') {
+      } else if (
+        name === 'AisTrendingItems' ||
+        name === 'AisRecommendedForYou' ||
+        name === 'AisChatTrigger'
+      ) {
         // no required props
       } else {
         props.attribute = 'attr';
