@@ -1,5 +1,5 @@
 import React from 'react';
-import algoliasearch from 'algoliasearch/lite';
+import { liteClient as algoliasearch } from 'algoliasearch/lite';
 import {
   Configure,
   Highlight,
@@ -12,7 +12,7 @@ import {
 
 import { Panel } from './Panel';
 
-import type { Hit } from 'instantsearch.js';
+import type { Hit } from 'react-instantsearch';
 
 import './App.css';
 
@@ -20,8 +20,6 @@ const searchClient = algoliasearch(
   'latency',
   '6be0576ff61c053d5f9a3225e2a90f76'
 );
-
-const future = { preserveSharedStateOnUnmount: true };
 
 export function App() {
   return (
@@ -39,7 +37,7 @@ export function App() {
       </header>
 
       <div className="container">
-        <InstantSearch searchClient={searchClient} indexName="instant_search" future={future} >
+        <InstantSearch searchClient={searchClient} indexName="instant_search" >
           <Configure hitsPerPage={8} />
           <div className="search-panel">
             <div className="search-panel__filters">

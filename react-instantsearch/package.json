@@ -7,10 +7,10 @@
     "start": "parcel index.html"
   },
   "dependencies": {
-    "algoliasearch": "4",
+    "algoliasearch": "5",
     "react": "18.1.0",
     "react-dom": "18.1.0",
-    "react-instantsearch": "7.56.0"
+    "react-instantsearch": ""
   },
   "devDependencies": {
     "@types/react": "18.0.15",

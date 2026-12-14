@@ -10,8 +10,8 @@
     "lint:fix": "npm run lint -- --fix"
   },
   "dependencies": {
-    "algoliasearch": "3.30.0",
-    "algoliasearch-helper": "3.31.0"
+    "algoliasearch": "5",
+    "algoliasearch-helper": "4.0.0"
   },
   "devDependencies": {
     "babel-eslint": "10.0.3",

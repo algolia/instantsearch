@@ -15,8 +15,6 @@ const searchClient = algoliasearch(
   '6be0576ff61c053d5f9a3225e2a90f76'
 );
 
-const future = { preserveSharedStateOnUnmount: true };
-
 export default function App() {
   const listRef = useRef<FlatList<ProductHit>>(null);
 
@@ -28,7 +26,6 @@ export default function App() {
           <InstantSearch
             searchClient={searchClient}
             indexName="instant_search"
-            future={future}
           >
             <SearchBox
               onChange={() =>
