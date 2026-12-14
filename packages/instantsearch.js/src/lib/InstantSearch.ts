@@ -237,6 +237,11 @@ class InstantSearch<
   public _mainHelperSearch?: AlgoliaSearchHelper['search'];
   public _hasSearchWidget: boolean = false;
   public _hasRecommendWidget: boolean = false;
+  /**
+   * Whether a recommended-for-you query was held back for lack of a user token,
+   * so the insights middleware knows to request it once a token is set.
+   */
+  public _hasHeldBackRecommendedForYou: boolean = false;
   public _insights: InstantSearchOptions['insights'];
   /**
    * The options the instance was created with, kept verbatim so consumers
@@ -624,7 +629,19 @@ See documentation: ${createDocumentationLink({
       }
 
       if (this._hasRecommendWidget) {
+        // Set again by the index widgets for this request, so it doesn't stay
+        // true after the held-back widget is removed or gets its own token.
+        this._hasHeldBackRecommendedForYou = false;
         mainHelper.recommend();
+
+        // No request is sent when every Recommend query is held back or
+        // cached, so no result comes to reset the status from `loading`.
+        if (
+          !this._hasSearchWidget &&
+          mainHelper._currentNbRecommendQueries === 0
+        ) {
+          this.scheduleRender();
+        }
       }
 
       return mainHelper;
@@ -792,6 +809,7 @@ See documentation: ${createDocumentationLink({
     this.mainHelper?.removeAllListeners();
     this.mainHelper = null;
     this.helper = null;
+    this._hasHeldBackRecommendedForYou = false;
 
     this.middleware.forEach(({ instance }) => {
       instance.unsubscribe();

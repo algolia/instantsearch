@@ -18,6 +18,7 @@ import {
   connectRelatedProducts,
   connectFrequentlyBoughtTogether,
   connectTrendingItems,
+  connectRecommendedForYou,
   connectTrendingFacets,
   connectLookingSimilar,
   connectChat,
@@ -506,6 +507,38 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
 
     search.start();
   },
+  createRecommendedForYouConnectorTests({
+    instantSearchOptions,
+    widgetParams,
+  }) {
+    const customRecommendedForYou = connectRecommendedForYou<{
+      container: HTMLElement;
+    }>((renderOptions) => {
+      renderOptions.widgetParams.container.innerHTML = `
+        <ul>${renderOptions.items
+          .map((item) => `<li>${item.objectID}</li>`)
+          .join('')}</ul>
+      `;
+    });
+
+    const widget = customRecommendedForYou({
+      container: document.body.appendChild(document.createElement('div')),
+      ...widgetParams,
+    });
+
+    const search = instantsearch(instantSearchOptions)
+      .addWidgets([widget])
+      .on('error', () => {
+        /*
+         * prevent rethrowing InstantSearch errors, so tests can be asserted.
+         * IRL this isn't needed, as the error doesn't stop execution.
+         */
+      });
+
+    addWidgetToggleUi(search, widget);
+
+    search.start();
+  },
   createTrendingFacetsConnectorTests({ instantSearchOptions, widgetParams }) {
     const customTrendingFacets = connectTrendingFacets<{
       container: HTMLElement;
@@ -838,6 +871,7 @@ const testOptions: TestOptionsMap<TestSuites> = {
   createTrendingItemsConnectorTests: undefined,
   createTrendingFacetsConnectorTests: undefined,
   createLookingSimilarConnectorTests: undefined,
+  createRecommendedForYouConnectorTests: undefined,
   createChatConnectorTests: undefined,
   createFilterSuggestionsConnectorTests: undefined,
   createCompareConnectorTests: undefined,

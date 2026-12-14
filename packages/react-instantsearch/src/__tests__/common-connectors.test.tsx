@@ -414,6 +414,8 @@ const testSetups: TestSetupsMap<TestSuites, 'react'> = {
 
     render(<App />);
   },
+  // The hook comes with the React widget.
+  createRecommendedForYouConnectorTests: () => {},
   createTrendingFacetsConnectorTests: ({
     instantSearchOptions,
     widgetParams,
@@ -608,6 +610,10 @@ const testOptions: TestOptionsMap<TestSuites> = {
   createTrendingItemsConnectorTests: { act },
   createTrendingFacetsConnectorTests: { act },
   createLookingSimilarConnectorTests: { act },
+  createRecommendedForYouConnectorTests: {
+    act,
+    skippedTests: { options: true, state: true },
+  },
   createChatConnectorTests: { act, skippedTests: { options: true } },
   createFilterSuggestionsConnectorTests: { act },
   createCompareConnectorTests: { act },

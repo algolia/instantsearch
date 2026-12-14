@@ -17,7 +17,13 @@ export function TriggerSearch() {
     }
     instantsearch._hasRecommendWidget && instantsearch.mainHelper?.recommend();
 
-    if (!instantsearch._hasSearchWidget && !instantsearch._hasRecommendWidget) {
+    // No Recommend request is sent when every Recommend query is held back or
+    // cached, so no result would come to resolve the wait.
+    const waitsForRecommend =
+      instantsearch._hasRecommendWidget &&
+      instantsearch.mainHelper!._currentNbRecommendQueries > 0;
+
+    if (!instantsearch._hasSearchWidget && !waitsForRecommend) {
       resolveWaitForResultsRef?.current?.();
     }
   }

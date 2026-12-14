@@ -46,6 +46,7 @@ export const createInstantSearch = (
     _createURL: jest.fn(() => '#'),
     _insights: undefined,
     _hasRecommendWidget: false,
+    _hasHeldBackRecommendedForYou: false,
     _hasSearchWidget: false,
     _manuallyResetScheduleSearch: false,
     _applyingUiState: undefined,

@@ -1,5 +1,7 @@
 import algoliasearchHelper from 'algoliasearch-helper';
 
+import { isUserTokenSet } from './isUserTokenSet';
+
 import type {
   PlainSearchParameters,
   RecommendParameters,
@@ -38,16 +40,29 @@ export function addInsightsToRecommendParameters(
       // v4 `TrendingFacetsQuery` doesn't include `queryParameters` or
       // `fallbackParameters`, but the v5 API and the helper support them, like
       // `connectTrendingFacets` does.
-      const { queryParameters, fallbackParameters } = params as {
+      const { model, queryParameters, fallbackParameters } = params as {
+        model?: string;
         queryParameters?: PlainSearchParameters;
         fallbackParameters?: PlainSearchParameters;
       };
+
+      // recommended-for-you is held back without a token, so a widget token
+      // left unset (`userToken: user?.id` for a signed-out user) doesn't hide
+      // the middleware's. Other models run fine without one, so they keep
+      // the widget's value as is.
+      const keepsInsightsUserToken =
+        model === 'recommended-for-you' &&
+        insightsParameters.userToken !== undefined &&
+        !isUserTokenSet(queryParameters?.userToken);
 
       return {
         ...params,
         queryParameters: {
           ...insightsParameters,
           ...queryParameters,
+          ...(keepsInsightsUserToken && {
+            userToken: insightsParameters.userToken,
+          }),
         },
         // Merged into a fallback the widget configured, never introduced: a
         // widget without `fallbackParameters` sends none today, and adding the

@@ -283,6 +283,7 @@ def build_rows(
         "frequently-bought-together",
         "trending-items",
         "looking-similar",
+        "recommended-for-you",
         "filter-suggestions",
         "chat",
     }:

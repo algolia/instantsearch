@@ -24,7 +24,7 @@ export function waitForResults(
   let requestParamsList: SearchOptions[];
   const client = helper.getClient();
   const waitsForSearch = search._hasSearchWidget;
-  const waitsForRecommend = !skipRecommend && search._hasRecommendWidget;
+  let waitsForRecommend = !skipRecommend && search._hasRecommendWidget;
 
   if (search.compositionID) {
     helper.setClient({
@@ -53,6 +53,12 @@ export function waitForResults(
   }
   if (waitsForRecommend) {
     helper.recommend();
+
+    // No request is sent when every Recommend query is held back or cached,
+    // so no result would come to resolve the wait.
+    if (helper._currentNbRecommendQueries === 0) {
+      waitsForRecommend = false;
+    }
   }
 
   if (!waitsForSearch && !waitsForRecommend) {
