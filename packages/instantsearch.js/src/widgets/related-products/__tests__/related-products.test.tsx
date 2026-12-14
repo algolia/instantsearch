@@ -311,6 +311,38 @@ describe('relatedProducts', () => {
       `);
     });
 
+    test('keeps the layout and its items mounted across renders', async () => {
+      const container = document.createElement('div');
+      const searchClient = createRecommendSearchClient();
+      const search = instantsearch({ indexName: 'indexName', searchClient });
+
+      search.addWidgets([
+        relatedProducts({
+          container,
+          objectIDs: ['1'],
+          templates: {
+            item: (hit, { html }) => html`<p>${hit.objectID}</p>`,
+            layout: carousel(),
+          },
+        }),
+      ]);
+      search.start();
+
+      await wait(0);
+
+      const list = container.querySelector('.ais-Carousel-list');
+      const item = container.querySelector('.ais-Carousel-item p');
+      expect(list).not.toBeNull();
+      expect(item).not.toBeNull();
+
+      // A search renders every widget again.
+      search.mainHelper!.setQuery('query').search();
+      await wait(0);
+
+      expect(container.querySelector('.ais-Carousel-list')).toBe(list);
+      expect(container.querySelector('.ais-Carousel-item p')).toBe(item);
+    });
+
     test('renders with a carousel layout without options using `html`', async () => {
       const container = document.createElement('div');
       const searchClient = createRecommendSearchClient();
@@ -473,7 +505,7 @@ describe('relatedProducts', () => {
               class="ais-Carousel ROOT"
             >
               <button
-                aria-controls="ais-Carousel-1"
+                aria-controls="ais-Carousel-0"
                 aria-label="Previous"
                 class="ais-Carousel-navigation NAVIGATION ais-Carousel-navigation--previous NAVIGATION_PREVIOUS"
                 hidden=""
@@ -488,7 +520,7 @@ describe('relatedProducts', () => {
                 aria-live="polite"
                 aria-roledescription="carousel"
                 class="ais-Carousel-list LIST ais-RelatedProducts-list"
-                id="ais-Carousel-1"
+                id="ais-Carousel-0"
                 tabindex="0"
               >
                 <li
@@ -511,7 +543,7 @@ describe('relatedProducts', () => {
                 </li>
               </ol>
               <button
-                aria-controls="ais-Carousel-1"
+                aria-controls="ais-Carousel-0"
                 aria-label="Next"
                 class="ais-Carousel-navigation NAVIGATION ais-Carousel-navigation--next NAVIGATION_NEXT"
                 title="Next"
@@ -707,7 +739,7 @@ describe('relatedProducts', () => {
               class="ais-Carousel"
             >
               <button
-                aria-controls="ais-Carousel-2"
+                aria-controls="ais-Carousel-0"
                 aria-label="Previous"
                 class="ais-Carousel-navigation ais-Carousel-navigation--previous"
                 hidden=""
@@ -732,7 +764,7 @@ describe('relatedProducts', () => {
                 aria-live="polite"
                 aria-roledescription="carousel"
                 class="ais-Carousel-list ais-RelatedProducts-list"
-                id="ais-Carousel-2"
+                id="ais-Carousel-0"
                 tabindex="0"
               >
                 <li
@@ -755,7 +787,7 @@ describe('relatedProducts', () => {
                 </li>
               </ol>
               <button
-                aria-controls="ais-Carousel-2"
+                aria-controls="ais-Carousel-0"
                 aria-label="Next"
                 class="ais-Carousel-navigation ais-Carousel-navigation--next"
                 title="Next"
@@ -833,7 +865,7 @@ describe('relatedProducts', () => {
               class="ais-Carousel ROOT"
             >
               <button
-                aria-controls="ais-Carousel-3"
+                aria-controls="ais-Carousel-0"
                 aria-label="Previous"
                 class="ais-Carousel-navigation NAVIGATION ais-Carousel-navigation--previous NAVIGATION_PREVIOUS"
                 hidden=""
@@ -848,7 +880,7 @@ describe('relatedProducts', () => {
                 aria-live="polite"
                 aria-roledescription="carousel"
                 class="ais-Carousel-list LIST ais-RelatedProducts-list"
-                id="ais-Carousel-3"
+                id="ais-Carousel-0"
                 tabindex="0"
               >
                 <li
@@ -871,7 +903,7 @@ describe('relatedProducts', () => {
                 </li>
               </ol>
               <button
-                aria-controls="ais-Carousel-3"
+                aria-controls="ais-Carousel-0"
                 aria-label="Next"
                 class="ais-Carousel-navigation NAVIGATION ais-Carousel-navigation--next NAVIGATION_NEXT"
                 title="Next"

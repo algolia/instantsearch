@@ -22,7 +22,6 @@ import type {
   WidgetFactory,
   Renderer,
   BaseHit,
-  RecommendResponse,
   Hit,
   TemplateWithBindEvent,
 } from '../../types';
@@ -45,6 +44,12 @@ type CreateRendererProps<THit extends NonNullable<object> = BaseHit> = {
   cssClasses: RecommendedForYouCSSClasses;
   renderState: {
     templateProps?: PreparedTemplateProps<RecommendedForYouTemplates<THit>>;
+    components?: {
+      headerComponent: RecommendedForYouUiProps<Hit>['headerComponent'];
+      itemComponent: RecommendedForYouUiProps<Hit>['itemComponent'];
+      emptyComponent: RecommendedForYouUiProps<Hit>['emptyComponent'];
+      layoutComponent: RecommendedForYouUiProps<Hit<THit>>['layout'];
+    };
   };
   templates: RecommendedForYouTemplates<THit>;
 };
@@ -59,7 +64,7 @@ function createRenderer<THit extends NonNullable<object> = BaseHit>({
   Partial<RecommendedForYouWidgetParams>
 > {
   return function renderer(
-    { items, results, instantSearchInstance, sendEvent },
+    { items, instantSearchInstance, sendEvent },
     isFirstRendering
   ) {
     if (isFirstRendering) {
@@ -74,84 +79,99 @@ function createRenderer<THit extends NonNullable<object> = BaseHit>({
       return;
     }
 
-    const headerComponent = (
-      templates.header
-        ? (data) => (
-            <TemplateComponent
-              {...renderState.templateProps}
-              templateKey="header"
-              rootTagName="fragment"
-              data={{
-                cssClasses: data.classNames,
-                items: data.items,
-              }}
-            />
-          )
-        : undefined
-    ) as RecommendedForYouUiProps<Hit>['headerComponent'];
-
-    const itemComponent: RecommendedForYouUiProps<Hit>['itemComponent'] =
-      templates.item
-        ? ({ item, sendEvent: _sendEvent, ...rootProps }) => {
-            return (
+    // Created once and reused: new components on each render would remount
+    // the layout, and a carousel would lose its scroll position.
+    if (!renderState.components) {
+      const headerComponent = (
+        templates.header
+          ? (data) => (
               <TemplateComponent
                 {...renderState.templateProps}
-                templateKey="item"
+                templateKey="header"
                 rootTagName="fragment"
-                data={item}
-                sendEvent={_sendEvent}
-                rootProps={{ ...rootProps }}
+                data={{
+                  cssClasses: data.classNames,
+                  items: data.items,
+                }}
               />
-            );
-          }
-        : undefined;
+            )
+          : undefined
+      ) as RecommendedForYouUiProps<Hit>['headerComponent'];
 
-    const emptyComponent = (
-      templates.empty
-        ? () => (
+      const itemComponent: RecommendedForYouUiProps<Hit>['itemComponent'] =
+        templates.item
+          ? ({ item, sendEvent: _sendEvent, ...rootProps }) => {
+              return (
+                <TemplateComponent
+                  {...renderState.templateProps}
+                  templateKey="item"
+                  rootTagName="fragment"
+                  data={item}
+                  sendEvent={_sendEvent}
+                  rootProps={{ ...rootProps }}
+                />
+              );
+            }
+          : undefined;
+
+      const emptyComponent = (
+        templates.empty
+          ? () => (
+              <TemplateComponent
+                {...renderState.templateProps}
+                templateKey="empty"
+                rootTagName="fragment"
+              />
+            )
+          : undefined
+      ) as RecommendedForYouUiProps<Hit>['emptyComponent'];
+
+      // The layout renders this as a component, so it needs the same identity
+      // on every render to keep the items mounted.
+      const layoutItemComponent = templates.item
+        ? ({ item }: { item: Hit<THit> }) => (
             <TemplateComponent
               {...renderState.templateProps}
-              templateKey="empty"
+              templateKey="item"
               rootTagName="fragment"
-              data={results}
-            />
-          )
-        : undefined
-    ) as RecommendedForYouUiProps<Hit>['emptyComponent'];
-
-    const layoutComponent = (
-      templates.layout
-        ? (data) => (
-            <TemplateComponent
-              {...renderState.templateProps}
-              templateKey="layout"
-              rootTagName="fragment"
-              data={{
-                sendEvent,
-                items: data.items,
-                templates: {
-                  item: templates.item
-                    ? ({ item }: { item: Hit<THit> }) => (
-                        <TemplateComponent
-                          {...renderState.templateProps}
-                          templateKey="item"
-                          rootTagName="fragment"
-                          data={item}
-                          sendEvent={sendEvent}
-                        />
-                      )
-                    : undefined,
-                },
-                cssClasses: {
-                  list: data.classNames.list,
-                  item: data.classNames.item,
-                },
-              }}
+              data={item}
               sendEvent={sendEvent}
             />
           )
-        : undefined
-    ) as RecommendedForYouUiProps<Hit<THit>>['layout'];
+        : undefined;
+
+      const layoutComponent = (
+        templates.layout
+          ? (data) => (
+              <TemplateComponent
+                {...renderState.templateProps}
+                templateKey="layout"
+                rootTagName="fragment"
+                data={{
+                  sendEvent,
+                  items: data.items,
+                  templates: { item: layoutItemComponent },
+                  cssClasses: {
+                    list: data.classNames.list,
+                    item: data.classNames.item,
+                  },
+                }}
+                sendEvent={sendEvent}
+              />
+            )
+          : undefined
+      ) as RecommendedForYouUiProps<Hit<THit>>['layout'];
+
+      renderState.components = {
+        headerComponent,
+        itemComponent,
+        emptyComponent,
+        layoutComponent,
+      };
+    }
+
+    const { headerComponent, itemComponent, emptyComponent, layoutComponent } =
+      renderState.components;
 
     render(
       <RecommendedForYou
@@ -177,7 +197,7 @@ export type RecommendedForYouTemplates<
   /**
    * Template to use when there are no results.
    */
-  empty: Template<RecommendResponse<Hit<THit>>>;
+  empty: Template;
 
   /**
    * Template to use for the header of the widget.

@@ -11,6 +11,8 @@ import React from 'react';
 import { Carousel } from '../../components/Carousel';
 import { RelatedProducts } from '../RelatedProducts';
 
+import type { Hit } from 'instantsearch.js';
+
 describe('RelatedProducts', () => {
   test('renders with translations', async () => {
     const client = createRecommendSearchClient({
@@ -139,6 +141,73 @@ describe('RelatedProducts', () => {
           </ul>
         </section>
         `);
+    });
+  });
+
+  test('keeps a custom layout mounted across renders', async () => {
+    const client = createRecommendSearchClient({
+      minimal: true,
+    });
+    const itemComponent = ({ item }: { item: { objectID: string } }) => (
+      <p>{item.objectID}</p>
+    );
+    const { container, rerender } = render(
+      <InstantSearchTestWrapper searchClient={client}>
+        <RelatedProducts
+          objectIDs={['1']}
+          itemComponent={itemComponent}
+          layoutComponent={Carousel}
+          translations={{ title: 'First' }}
+        />
+      </InstantSearchTestWrapper>
+    );
+
+    await waitFor(() => {
+      expect(container.querySelector('.ais-Carousel')).not.toBeNull();
+    });
+    const carousel = container.querySelector('.ais-Carousel');
+
+    rerender(
+      <InstantSearchTestWrapper searchClient={client}>
+        <RelatedProducts
+          objectIDs={['1']}
+          itemComponent={itemComponent}
+          layoutComponent={Carousel}
+          translations={{ title: 'Second' }}
+        />
+      </InstantSearchTestWrapper>
+    );
+
+    expect(
+      container.querySelector('.ais-RelatedProducts-title')
+    ).toHaveTextContent('Second');
+    expect(container.querySelector('.ais-Carousel')).toBe(carousel);
+  });
+
+  test('passes the item type to `transformItems`', async () => {
+    type Product = { objectID: string; name: string };
+    const client = createRecommendSearchClient({
+      minimal: true,
+    });
+    const transformItems = (items: Array<Hit<Product>>) =>
+      items.map((item) => ({ ...item, name: `Product ${item.objectID}` }));
+    const { container } = render(
+      <InstantSearchTestWrapper searchClient={client}>
+        <RelatedProducts<Product>
+          objectIDs={['1']}
+          transformItems={transformItems}
+          itemComponent={({ item }) => <span>{item.name}</span>}
+        />
+      </InstantSearchTestWrapper>
+    );
+
+    await waitFor(() => {
+      expect(
+        Array.from(
+          container.querySelectorAll('.ais-RelatedProducts-item'),
+          (item) => item.textContent
+        )
+      ).toEqual(['Product 1', 'Product 2']);
     });
   });
 
@@ -305,7 +374,7 @@ describe('RelatedProducts', () => {
             class="ais-Carousel ROOT"
           >
             <button
-              aria-controls="ais-Carousel-1"
+              aria-controls="ais-Carousel-0"
               aria-label="PREVIOUS_BUTTON_LABEL"
               class="ais-Carousel-navigation NAVIGATION ais-Carousel-navigation--previous NAVIGATION_PREVIOUS"
               hidden=""
@@ -320,7 +389,7 @@ describe('RelatedProducts', () => {
               aria-live="polite"
               aria-roledescription="carousel"
               class="ais-Carousel-list LIST ais-RelatedProducts-list"
-              id="ais-Carousel-1"
+              id="ais-Carousel-0"
               tabindex="0"
             >
               <li
@@ -343,7 +412,7 @@ describe('RelatedProducts', () => {
               </li>
             </ol>
             <button
-              aria-controls="ais-Carousel-1"
+              aria-controls="ais-Carousel-0"
               aria-label="NEXT_BUTTON_LABEL"
               class="ais-Carousel-navigation NAVIGATION ais-Carousel-navigation--next NAVIGATION_NEXT"
               title="NEXT_BUTTON_TITLE"

@@ -11,6 +11,8 @@ import React from 'react';
 import { Carousel } from '../../components/Carousel';
 import { TrendingItems } from '../TrendingItems';
 
+import type { Hit } from 'instantsearch.js';
+
 describe('TrendingItems', () => {
   test('renders with translations', async () => {
     const client = createRecommendSearchClient({
@@ -131,6 +133,70 @@ describe('TrendingItems', () => {
           </ul>
         </section>
         `);
+    });
+  });
+
+  test('keeps a custom layout mounted across renders', async () => {
+    const client = createRecommendSearchClient({
+      minimal: true,
+    });
+    const itemComponent = ({ item }: { item: { objectID: string } }) => (
+      <p>{item.objectID}</p>
+    );
+    const { container, rerender } = render(
+      <InstantSearchTestWrapper searchClient={client}>
+        <TrendingItems
+          itemComponent={itemComponent}
+          layoutComponent={Carousel}
+          translations={{ title: 'First' }}
+        />
+      </InstantSearchTestWrapper>
+    );
+
+    await waitFor(() => {
+      expect(container.querySelector('.ais-Carousel')).not.toBeNull();
+    });
+    const carousel = container.querySelector('.ais-Carousel');
+
+    rerender(
+      <InstantSearchTestWrapper searchClient={client}>
+        <TrendingItems
+          itemComponent={itemComponent}
+          layoutComponent={Carousel}
+          translations={{ title: 'Second' }}
+        />
+      </InstantSearchTestWrapper>
+    );
+
+    expect(
+      container.querySelector('.ais-TrendingItems-title')
+    ).toHaveTextContent('Second');
+    expect(container.querySelector('.ais-Carousel')).toBe(carousel);
+  });
+
+  test('passes the item type to `transformItems`', async () => {
+    type Product = { objectID: string; name: string };
+    const client = createRecommendSearchClient({
+      minimal: true,
+    });
+    const transformItems = (items: Array<Hit<Product>>) =>
+      items.map((item) => ({ ...item, name: `Product ${item.objectID}` }));
+    const { container } = render(
+      <InstantSearchTestWrapper searchClient={client}>
+        <TrendingItems<Product>
+          transformItems={transformItems}
+          itemComponent={({ item }) => <span>{item.name}</span>}
+        />
+      </InstantSearchTestWrapper>
+    );
+
+    await waitFor(() => {
+      expect(
+        Array.from(
+          container.querySelectorAll('.ais-TrendingItems-item'),
+          (item) => item.textContent
+        )
+      ).toEqual(['Product 1', 'Product 2']);
     });
   });
 
@@ -292,7 +358,7 @@ describe('TrendingItems', () => {
             class="ais-Carousel ROOT"
           >
             <button
-              aria-controls="ais-Carousel-1"
+              aria-controls="ais-Carousel-0"
               aria-label="PREVIOUS_BUTTON_LABEL"
               class="ais-Carousel-navigation NAVIGATION ais-Carousel-navigation--previous NAVIGATION_PREVIOUS"
               hidden=""
@@ -307,7 +373,7 @@ describe('TrendingItems', () => {
               aria-live="polite"
               aria-roledescription="carousel"
               class="ais-Carousel-list LIST ais-TrendingItems-list"
-              id="ais-Carousel-1"
+              id="ais-Carousel-0"
               tabindex="0"
             >
               <li
@@ -330,7 +396,7 @@ describe('TrendingItems', () => {
               </li>
             </ol>
             <button
-              aria-controls="ais-Carousel-1"
+              aria-controls="ais-Carousel-0"
               aria-label="NEXT_BUTTON_LABEL"
               class="ais-Carousel-navigation NAVIGATION ais-Carousel-navigation--next NAVIGATION_NEXT"
               title="NEXT_BUTTON_TITLE"

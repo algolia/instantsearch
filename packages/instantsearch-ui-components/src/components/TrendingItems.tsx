@@ -26,24 +26,25 @@ export function createTrendingItemsComponent({
   createElement,
   Fragment,
 }: Renderer) {
+  // Created once, so that renders reuse the same components instead of
+  // remounting them.
+  const DefaultEmpty = createDefaultEmptyComponent({ createElement, Fragment });
+  const DefaultHeader = createDefaultHeaderComponent({
+    createElement,
+    Fragment,
+  });
+  const DefaultItem = createDefaultItemComponent({ createElement, Fragment });
+  const DefaultLayout = createListComponent({ createElement, Fragment });
+
   return function TrendingItems<TObject>(
     userProps: TrendingItemsProps<TObject>
   ) {
     const {
       classNames = {},
-      emptyComponent: EmptyComponent = createDefaultEmptyComponent({
-        createElement,
-        Fragment,
-      }),
-      headerComponent: HeaderComponent = createDefaultHeaderComponent({
-        createElement,
-        Fragment,
-      }),
-      itemComponent: ItemComponent = createDefaultItemComponent({
-        createElement,
-        Fragment,
-      }),
-      layout: Layout = createListComponent({ createElement, Fragment }),
+      emptyComponent: EmptyComponent = DefaultEmpty,
+      headerComponent: HeaderComponent = DefaultHeader,
+      itemComponent: ItemComponent = DefaultItem,
+      layout: Layout = DefaultLayout,
       items,
       status,
       translations: userTranslations,
@@ -53,12 +54,11 @@ export function createTrendingItemsComponent({
 
     const translations: Required<RecommendTranslations> = {
       title: 'Trending items',
-      sliderLabel: 'Trending items',
       ...userTranslations,
     };
 
     const cssClasses: RecommendClassNames = {
-      root: cx('ais-TrendingItems', classNames.root),
+      root: cx('ais-TrendingItems', classNames.root, props.className),
       emptyRoot: cx(
         'ais-TrendingItems',
         classNames.root,

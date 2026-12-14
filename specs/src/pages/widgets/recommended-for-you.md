@@ -55,7 +55,4 @@ translations:
   - name: title
     default: 'Recommended for you'
     description: The text for the header element
-  - name: sliderLabel
-    default: 'Recommended for you'
-    description: The label for the horizontal slider
 ---

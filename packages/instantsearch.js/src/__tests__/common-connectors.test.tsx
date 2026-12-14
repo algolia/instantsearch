@@ -419,12 +419,7 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
     });
 
     const search = instantsearch(instantSearchOptions)
-      .addWidgets([
-        customRelatedProducts({
-          container: document.body.appendChild(document.createElement('div')),
-          ...widgetParams,
-        }),
-      ])
+      .addWidgets([widget])
       .on('error', () => {
         /*
          * prevent rethrowing InstantSearch errors, so tests can be asserted.
@@ -456,12 +451,7 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
     });
 
     const search = instantsearch(instantSearchOptions)
-      .addWidgets([
-        customFrequentlyBoughtTogether({
-          container: document.body.appendChild(document.createElement('div')),
-          ...widgetParams,
-        }),
-      ])
+      .addWidgets([widget])
       .on('error', () => {
         /*
          * prevent rethrowing InstantSearch errors, so tests can be asserted.
@@ -490,12 +480,7 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
     });
 
     const search = instantsearch(instantSearchOptions)
-      .addWidgets([
-        customTrendingItems({
-          container: document.body.appendChild(document.createElement('div')),
-          ...widgetParams,
-        }),
-      ])
+      .addWidgets([widget])
       .on('error', () => {
         /*
          * prevent rethrowing InstantSearch errors, so tests can be asserted.
@@ -556,12 +541,7 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
     });
 
     const search = instantsearch(instantSearchOptions)
-      .addWidgets([
-        customTrendingFacets({
-          container: document.body.appendChild(document.createElement('div')),
-          ...widgetParams,
-        }),
-      ])
+      .addWidgets([widget])
       .on('error', () => {
         /*
          * prevent rethrowing InstantSearch errors, so tests can be asserted.

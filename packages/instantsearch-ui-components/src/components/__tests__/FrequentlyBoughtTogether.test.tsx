@@ -287,6 +287,48 @@ describe('FrequentlyBoughtTogether', () => {
     `);
   });
 
+  test('keeps a custom `className` on the root element with items', () => {
+    const { container } = render(
+      <FrequentlyBoughtTogether
+        status="idle"
+        items={[{ objectID: '1', __position: 1 }]}
+        className="custom"
+        itemComponent={ItemComponent}
+        sendEvent={jest.fn()}
+      />
+    );
+
+    expect(
+      container.querySelector('.ais-FrequentlyBoughtTogether')
+    ).toHaveClass('custom');
+  });
+
+  test('keeps the default layout mounted across renders', () => {
+    const { container, rerender } = render(
+      <FrequentlyBoughtTogether
+        status="idle"
+        items={[{ objectID: '1', __position: 1 }]}
+        sendEvent={jest.fn()}
+      />
+    );
+    const list = container.querySelector('.ais-FrequentlyBoughtTogether-list');
+
+    rerender(
+      <FrequentlyBoughtTogether
+        status="idle"
+        items={[
+          { objectID: '1', __position: 1 },
+          { objectID: '2', __position: 2 },
+        ]}
+        sendEvent={jest.fn()}
+      />
+    );
+
+    expect(container.querySelector('.ais-FrequentlyBoughtTogether-list')).toBe(
+      list
+    );
+  });
+
   test('forwards `div` props to the root element', () => {
     const { container } = render(
       <FrequentlyBoughtTogether
