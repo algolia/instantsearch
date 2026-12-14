@@ -32,7 +32,7 @@ function PromptShortcuts() {
   const { results } = useInstantSearch();
 
   return (
-    <main className="container">
+    <main className="container prompt-shortcuts">
       <p>
         To get answers, enable the four Chat actions in Agent Studio and set
         your app ID, search-only API key, index, agent ID and trigger IDs in{' '}
@@ -88,30 +88,32 @@ function Product({ hit }: { hit: ProductHit }) {
     <article>
       <h3>{name}</h3>
       <p>{description}</p>
-      <button
-        type="button"
-        className="ais-Button ais-Button--md ais-Button--primary"
-        onClick={() =>
-          openChat({
-            shortcut: { id: 'explain_this_product' },
-            turnContext: { product: JSON.stringify(product) },
-          })
-        }
-      >
-        Explain this product
-      </button>
-      <button
-        type="button"
-        className="ais-Button ais-Button--md ais-Button--outline"
-        onClick={() =>
-          openChat({
-            shortcut: { id: 'show_more_like_this' },
-            turnContext: { product: JSON.stringify(product) },
-          })
-        }
-      >
-        Show more like this
-      </button>
+      <div className="shortcut-actions">
+        <button
+          type="button"
+          className="ais-Button ais-Button--md ais-Button--primary"
+          onClick={() =>
+            openChat({
+              shortcut: { id: 'explain_this_product' },
+              turnContext: { product: JSON.stringify(product) },
+            })
+          }
+        >
+          Explain this product
+        </button>
+        <button
+          type="button"
+          className="ais-Button ais-Button--md ais-Button--outline"
+          onClick={() =>
+            openChat({
+              shortcut: { id: 'show_more_like_this' },
+              turnContext: { product: JSON.stringify(product) },
+            })
+          }
+        >
+          Show more like this
+        </button>
+      </div>
     </article>
   );
 }

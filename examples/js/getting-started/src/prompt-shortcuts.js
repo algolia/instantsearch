@@ -63,28 +63,30 @@ search.addWidgets([
           <article>
             <h3>${name}</h3>
             <p>${description}</p>
-            <button
-              type="button"
-              class="ais-Button ais-Button--md ais-Button--primary"
-              onClick=${() =>
-                openChat({
-                  shortcut: { id: 'explain_this_product' },
-                  turnContext: { product: JSON.stringify(product) },
-                })}
-            >
-              Explain this product
-            </button>
-            <button
-              type="button"
-              class="ais-Button ais-Button--md ais-Button--outline"
-              onClick=${() =>
-                openChat({
-                  shortcut: { id: 'show_more_like_this' },
-                  turnContext: { product: JSON.stringify(product) },
-                })}
-            >
-              Show more like this
-            </button>
+            <div class="shortcut-actions">
+              <button
+                type="button"
+                class="ais-Button ais-Button--md ais-Button--primary"
+                onClick=${() =>
+                  openChat({
+                    shortcut: { id: 'explain_this_product' },
+                    turnContext: { product: JSON.stringify(product) },
+                  })}
+              >
+                Explain this product
+              </button>
+              <button
+                type="button"
+                class="ais-Button ais-Button--md ais-Button--outline"
+                onClick=${() =>
+                  openChat({
+                    shortcut: { id: 'show_more_like_this' },
+                    turnContext: { product: JSON.stringify(product) },
+                  })}
+              >
+                Show more like this
+              </button>
+            </div>
           </article>
         `;
       },
