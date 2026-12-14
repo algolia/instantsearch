@@ -1,3 +1,4 @@
+import { ensureSatisfiesExpressionType } from './ensureSatisfiesExpressionType';
 import { replaceImports } from './replaceImports';
 
 import type {
@@ -77,6 +78,7 @@ export default function transform(
   const printOptions = options.printOptions || {
     quote: 'single',
   };
+  ensureSatisfiesExpressionType(j);
   const root = j(file.source);
   const jsxElements = root.findJSXElements();
 

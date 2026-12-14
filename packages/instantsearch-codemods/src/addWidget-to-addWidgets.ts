@@ -1,5 +1,7 @@
 /* eslint-disable no-shadow */
 
+import { ensureSatisfiesExpressionType } from './ensureSatisfiesExpressionType';
+
 import type { FileInfo, API, Options, Collection } from 'jscodeshift';
 
 export default function transform(
@@ -8,6 +10,7 @@ export default function transform(
   options: Options
 ) {
   const printOptions = options.printOptions || { quote: 'single' };
+  ensureSatisfiesExpressionType(j);
   const root = j(file.source);
 
   // replace xxx[from](arguments) to xxx[to]([arguments])

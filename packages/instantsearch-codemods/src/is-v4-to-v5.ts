@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import addWidgetToAddWidgets from './addWidget-to-addWidgets';
+import { ensureSatisfiesExpressionType } from './ensureSatisfiesExpressionType';
 
 import type { API, Collection, FileInfo, Options } from 'jscodeshift';
 
@@ -127,6 +128,9 @@ const HAS_NO_RESULTS_CONNECTORS =
 
 const todo = (text: string) => `TODO(instantsearch v5): ${text}`;
 
+const hasOwn = (object: Record<string, unknown>, key: string) =>
+  Object.prototype.hasOwnProperty.call(object, key);
+
 export default function transform(
   file: FileInfo,
   api: API,
@@ -134,6 +138,8 @@ export default function transform(
 ): string | undefined {
   const { jscodeshift: j } = api;
   const printOptions = options.printOptions || { quote: 'single' };
+
+  ensureSatisfiesExpressionType(j);
 
   // Only touch files that look like they use InstantSearch.
   if (!/instantsearch|algoliasearch/i.test(file.source)) {
@@ -289,7 +295,7 @@ export default function transform(
     collection
       .filter(
         (path: any) =>
-          path.node.name in IDENTIFIER_RENAMES &&
+          hasOwn(IDENTIFIER_RENAMES, path.node.name) &&
           !(
             keepExperimentalAutocompleteName &&
             path.node.name === 'AisExperimentalAutocomplete'
@@ -390,35 +396,67 @@ export default function transform(
     });
 
   // ---------------------------------------------------------------------------
-  // 4. `Hits` type -> `Hit[]`
+  // 4. `Hits` type -> `Hit[]`. `Hits` is also a React component, so only
+  //    replace the import when it is used as a type, and keep it when the
+  //    component is still rendered.
   // ---------------------------------------------------------------------------
-  root
-    .find(j.ImportDeclaration)
-    .filter((path) => isInstantSearchSource(path.node.source.value))
-    .forEach((path) => {
-      const specifiers = path.node.specifiers || [];
-      const hitsSpecifier = specifiers.find(
-        (s: any) =>
-          s.type === 'ImportSpecifier' &&
-          s.imported.name === 'Hits' &&
-          (!s.local || s.local.name === 'Hits')
-      );
-      if (hitsSpecifier) {
+  const hitsTypeReferences = root.find(j.TSTypeReference, {
+    typeName: { name: 'Hits' },
+  });
+  if (hitsTypeReferences.size() > 0) {
+    hitsTypeReferences.replaceWith(() =>
+      j.tsArrayType(j.tsTypeReference(j.identifier('Hit')))
+    );
+    root
+      .find(j.ImportDeclaration)
+      .filter((path) => isInstantSearchSource(path.node.source.value))
+      .forEach((path) => {
+        const specifiers = path.node.specifiers || [];
+        const hitsSpecifier = specifiers.find(
+          (s: any) =>
+            s.type === 'ImportSpecifier' &&
+            s.imported.name === 'Hits' &&
+            (!s.local || s.local.name === 'Hits')
+        );
+        if (!hitsSpecifier) return;
         const hasHit = specifiers.some(
           (s: any) => s.type === 'ImportSpecifier' && s.imported.name === 'Hit'
         );
-        path.node.specifiers = hasHit
-          ? specifiers.filter((s) => s !== hitsSpecifier)
-          : specifiers.map((s) =>
-              s === hitsSpecifier ? j.importSpecifier(j.identifier('Hit')) : s
+        const isStillUsedAsValue =
+          root.find(j.JSXIdentifier, { name: 'Hits' }).size() > 0 ||
+          root
+            .find(j.Identifier, { name: 'Hits' })
+            .filter((p: any) => {
+              const parent = p.parent.node;
+              return !(
+                parent.type === 'ImportSpecifier' ||
+                (j.MemberExpression.check(parent) &&
+                  parent.property === p.node &&
+                  !parent.computed) ||
+                ((parent.type === 'Property' ||
+                  parent.type === 'ObjectProperty') &&
+                  parent.key === p.node &&
+                  !parent.shorthand)
+              );
+            })
+            .size() > 0;
+        if (isStillUsedAsValue) {
+          if (!hasHit) {
+            specifiers.splice(
+              specifiers.indexOf(hitsSpecifier) + 1,
+              0,
+              j.importSpecifier(j.identifier('Hit'))
             );
-        root
-          .find(j.TSTypeReference, { typeName: { name: 'Hits' } })
-          .replaceWith(() =>
-            j.tsArrayType(j.tsTypeReference(j.identifier('Hit')))
-          );
-      }
-    });
+          }
+        } else {
+          path.node.specifiers = hasHit
+            ? specifiers.filter((s) => s !== hitsSpecifier)
+            : specifiers.map((s) =>
+                s === hitsSpecifier ? j.importSpecifier(j.identifier('Hit')) : s
+              );
+        }
+      });
+  }
 
   // ---------------------------------------------------------------------------
   // 5. Deep imports: `instantsearch.js` only exposes its root. React and Vue
@@ -455,9 +493,14 @@ export default function transform(
         .replace(/^instantsearch\.js(\/(es|cjs))?\/?/, '')
         .replace(/\.js$/, '')
         .replace(/(^|\/)index$/, '');
-      const renames = RENAMED_EXPORTS[deepPath.replace(/^lib\//, '')] || {};
+      const renameKey = deepPath.replace(/^lib\//, '');
+      const renames = hasOwn(RENAMED_EXPORTS, renameKey)
+        ? RENAMED_EXPORTS[renameKey]
+        : {};
       const defaultName =
-        DEEP_DEFAULT_EXPORTS[deepPath] || entryModuleExport(deepPath);
+        (hasOwn(DEEP_DEFAULT_EXPORTS, deepPath)
+          ? DEEP_DEFAULT_EXPORTS[deepPath]
+          : undefined) || entryModuleExport(deepPath);
       const specifiers: any[] = path.node.specifiers || [];
       const source =
         JS_ONLY_PATHS.test(deepPath) ||
@@ -482,7 +525,7 @@ export default function transform(
       specifiers
         .filter((s) => s.type === 'ImportNamespaceSpecifier')
         .forEach((s) => {
-          if (renames.history) {
+          if (hasOwn(renames, 'history')) {
             routersLocals.add(s.local.name);
           }
           root
@@ -490,7 +533,7 @@ export default function transform(
               object: { type: 'Identifier', name: s.local.name },
               computed: false,
             })
-            .filter((member: any) => member.node.property.name in renames)
+            .filter((member: any) => hasOwn(renames, member.node.property.name))
             .forEach((member: any) => {
               member.node.property = j.identifier(
                 renames[member.node.property.name]
@@ -503,7 +546,10 @@ export default function transform(
             })
             .forEach((declarator: any) => {
               declarator.node.id.properties
-                .filter((prop: any) => propertyName(prop)! in renames)
+                .filter((prop: any) => {
+                  const name = propertyName(prop);
+                  return name !== undefined && hasOwn(renames, name);
+                })
                 .forEach((prop: any) => {
                   const name = renames[propertyName(prop)!];
                   if (
@@ -521,7 +567,7 @@ export default function transform(
         if (s.type === 'ImportDefaultSpecifier') {
           return importSpecifier(defaultName!, s.local.name);
         }
-        if (s.type === 'ImportSpecifier' && s.imported.name in renames) {
+        if (s.type === 'ImportSpecifier' && hasOwn(renames, s.imported.name)) {
           return importSpecifier(
             renames[s.imported.name],
             (s.local || s.imported).name
@@ -587,8 +633,12 @@ export default function transform(
       node.object.type === 'Identifier' &&
       node.object.name === instantsearchLocal &&
       NAMESPACES.includes(node.property.name);
-    const exportName = (namespace: string, name: string) =>
-      (RENAMED_EXPORTS[namespace] || {})[name] || name;
+    const exportName = (namespace: string, name: string) => {
+      const renames = hasOwn(RENAMED_EXPORTS, namespace)
+        ? RENAMED_EXPORTS[namespace]
+        : {};
+      return hasOwn(renames, name) ? renames[name] : name;
+    };
 
     // `instantsearch.widgets.searchBox` -> `searchBox`
     root
@@ -1038,7 +1088,7 @@ export default function transform(
           s.type === 'ImportSpecifier' && REMOVED_EXPORTS.test(s.imported.name)
       );
       const generic = removed.filter(
-        (s: any) => !(s.imported.name in REMOVED_EXPORT_WORKAROUNDS)
+        (s: any) => !hasOwn(REMOVED_EXPORT_WORKAROUNDS, s.imported.name)
       );
       if (generic.length > 0) {
         addComment(
@@ -1051,7 +1101,7 @@ export default function transform(
         );
       }
       removed
-        .filter((s: any) => s.imported.name in REMOVED_EXPORT_WORKAROUNDS)
+        .filter((s: any) => hasOwn(REMOVED_EXPORT_WORKAROUNDS, s.imported.name))
         .forEach((s: any) =>
           addComment(path.node, REMOVED_EXPORT_WORKAROUNDS[s.imported.name])
         );
