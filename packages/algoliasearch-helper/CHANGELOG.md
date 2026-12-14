@@ -3,6 +3,62 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [4.0.0-beta.2](https://github.com/algolia/instantsearch/compare/algoliasearch-helper@3.31.0...algoliasearch-helper@4.0.0-beta.2) (2026-12-14)
+
+
+* refactor(core)!: replace IE11 polyfills with native methods (#7399) ([55e383d](https://github.com/algolia/instantsearch/commit/55e383df70a2b4d408de0b03f242674055ed8e92)), closes [#7399](https://github.com/algolia/instantsearch/issues/7399)
+* feat!: drop support for algoliasearch v3 (#7407) ([2492b8b](https://github.com/algolia/instantsearch/commit/2492b8b1240c25f2e6fa57370549fce6dee809c6)), closes [#7407](https://github.com/algolia/instantsearch/issues/7407) [#7406](https://github.com/algolia/instantsearch/issues/7406)
+* fix(algoliasearch-helper)!: remove deprecated timeoutCounts and timeoutHits [FX-4102] (#7388) ([b78329d](https://github.com/algolia/instantsearch/commit/b78329d6d70325189f9b463cf1b3664f4f745c56)), closes [#7388](https://github.com/algolia/instantsearch/issues/7388)
+* fix(algoliasearch-helper)!: remove getRefinements and hasRefinements [FX-4101] (#7389) ([9260673](https://github.com/algolia/instantsearch/commit/9260673677ad7c0ba54b74dea64eb243233a27ec)), closes [#7389](https://github.com/algolia/instantsearch/issues/7389) [#6570](https://github.com/algolia/instantsearch/issues/6570)
+* fix(algoliasearch-helper)!: only call client.search for facet values [FX-4100] (#7385) ([6d4fee6](https://github.com/algolia/instantsearch/commit/6d4fee61a093551cb02f83f62e89d71b493437bd)), closes [#7385](https://github.com/algolia/instantsearch/issues/7385) [#6465](https://github.com/algolia/instantsearch/issues/6465)
+* fix(errors)!: emit errors directly ([ff99281](https://github.com/algolia/instantsearch/commit/ff9928195774eb6e09031b0f3c31014135b1d2a9)), closes [#6472](https://github.com/algolia/instantsearch/issues/6472)
+* fix(algoliasearch-helper)!: always persist the hierarchical root count ([950fb11](https://github.com/algolia/instantsearch/commit/950fb119d637662c6568d2223f587848905c5555)), closes [#6478](https://github.com/algolia/instantsearch/issues/6478)
+* fix(widgets)!: remove answers widget ([471a94a](https://github.com/algolia/instantsearch/commit/471a94a70eaba101fbf163a4827aec7bb33284e4))
+
+
+### BREAKING CHANGES
+
+* `find`, `findIndex` and `isFiniteNumber` are no longer exported from `instantsearch-core`. Use `Array.prototype.find`, `Array.prototype.findIndex` and `Number.isFinite` instead.
+
+- algoliasearch-helper: remove the internal `find`, `findIndex` and `flat` functions in favor of `Array.prototype.find`, `findIndex` and `flat`
+- instantsearch-core: remove the `find`, `findIndex` and `isFiniteNumber` utils and update all call sites across packages
+- instantsearch-core: use `Object.assign` in `hydrateRecommendCache`
+
+Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+* algoliasearch v3 is no longer supported: use algoliasearch v4 or v5. The `algoliasearch` peer dependency range of algoliasearch-helper, instantsearch.js, react-instantsearch-core, react-instantsearch and vue-instantsearch is now `>= 4 < 6`. The `ClientV3_4` type, exported from `algoliasearch-helper/types/algoliasearch`, instantsearch-core and instantsearch.js, is renamed to `ClientV4`.
+
+Co-authored-by: Cursor <cursoragent@cursor.com>
+* the deprecated SearchResults fields timeoutCounts and timeoutHits are removed.
+
+Co-authored-by: Shahmir Ejaz <shaejaz5@gmail.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+* `helper.hasRefinements(attribute)` is removed. Use the `helper.state` check for the kind of refinement: `isFacetRefined`, `isDisjunctiveFacetRefined`, `isHierarchicalFacetRefined` or `isNumericRefined`.
+* `helper.getRefinements(attribute)` is removed. Read the refinements of that kind from `helper.state`: `getConjunctiveRefinements`, `getDisjunctiveRefinements`, `getHierarchicalRefinement`, `getExcludeRefinements` or `getNumericRefinements`.
+* `SearchResults#getRefinements()` is removed. Read the refinements from `helper.state`, or from the render state of the `currentRefinements` or `clearRefinements` widgets.
+
+FX-4101
+
+Co-authored-by: Cursor <cursoragent@cursor.com>
+* `helper.searchForFacetValues`, used by searchable refinement lists, only calls `client.search` with `type: 'facet'` requests; the `client.searchForFacetValues` and `client.initIndex` fallbacks are removed. Custom search clients must handle facet requests in `search`. algoliasearch v3 clients, whose `search` only forwards `indexName` and `params`, can no longer search for facet values.
+
+FX-4100
+
+Co-authored-by: Cursor <cursoragent@cursor.com>
+* `error` listeners receive the `Error` directly. On the helper, replace `helper.on('error', ({ error }) => {})` with `helper.on('error', (error) => {})`. On the InstantSearch instance, read the error itself instead of `error.error`.
+
+FX-4094
+* `future.persistHierarchicalRootCount` and the helper's `persistHierarchicalRootCount` search results option are removed. The root level of a hierarchical facet always keeps its own count, as with `persistHierarchicalRootCount: true`.
+
+FX-4094
+* the answers widget no longer exists
+* the findAnswers in the helper no longer exists
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+
+
+
+
+
 # [4.0.0-beta.1](https://github.com/algolia/instantsearch/compare/algoliasearch-helper@3.30.3...algoliasearch-helper@4.0.0-beta.1) (2026-12-04)
 
 

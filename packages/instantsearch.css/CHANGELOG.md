@@ -3,6 +3,59 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [9.0.0-beta.2](https://github.com/algolia/instantsearch/compare/instantsearch.css@8.27.0...instantsearch.css@9.0.0-beta.2) (2026-12-14)
+
+
+* fix(range-slider, geo-search)!: fix markup inconsistencies (#7452) ([25d954f](https://github.com/algolia/instantsearch/commit/25d954fee2b009dbaf06be6e063da865a63f1a5d)), closes [#7452](https://github.com/algolia/instantsearch/issues/7452)
+* fix(widgets)!: remove filter suggestions ([4f485cb](https://github.com/algolia/instantsearch/commit/4f485cb3081ecef2f9724ee88156702e72112721))
+
+
+### Features
+
+* drop ie11 support ([#7113](https://github.com/algolia/instantsearch/issues/7113)) ([a616450](https://github.com/algolia/instantsearch/commit/a616450eccd621665b17c844c1972570e07e0d8d))
+
+
+### BREAKING CHANGES
+
+* the RangeSlider handles use `rheostat-handle--lower`
+and `rheostat-handle--upper` instead of `rheostat-handle-lower` and
+`rheostat-handle-upper`, large markers use `rheostat-marker--large`
+instead of `rheostat-marker-large`, and markers no longer have
+`rheostat-marker-horizontal`. Custom CSS or test selectors targeting the
+old class names must be updated. The algolia theme no longer ships the
+unused `.ais-RangeSlider-handle`, `-tooltip`, `-marker` and `-value`
+rules.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+* fix(geo-search)!: give the buttons type="button" and drop the extra wrapper
+
+The redo and reset buttons had no `type`, so they submitted any form
+wrapping the widget. They now render `type="button"`.
+
+The controls were wrapped in an unclassed `<div>` inside
+`.ais-GeoSearch-tree`, which already groups them; the wrapper is gone.
+`.ais-GeoSearch-tree` stays (it is the Preact render target) and is now
+documented in the spec, along with the `<span>` the templates render
+into and the button types.
+* `.ais-GeoSearch-control` and `.ais-GeoSearch-reset` are
+now direct children of `.ais-GeoSearch-tree`. Custom CSS or selectors
+that relied on the unclassed wrapper (for example
+`.ais-GeoSearch-tree > div`) must be updated.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* the filterSuggestions widget, connectFilterSuggestions, useFilterSuggestions and FilterSuggestions no longer exist
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+* browser support is now: "chrome >= 60, firefox >= 55, safari >= 12.2, not op_mini all". If you need any lower browser support, ensure you run the package through a bundler and/or transformer.
+
+Co-authored-by: Haroen Viaene <hello@haroen.me>
+Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+
+
+
+
+
 # [9.0.0-beta.1](https://github.com/algolia/instantsearch/compare/instantsearch.css@8.25.1...instantsearch.css@9.0.0-beta.1) (2026-12-04)
 
 
