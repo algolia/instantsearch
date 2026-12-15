@@ -597,6 +597,9 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     // runs before the queue and is no longer listed: moving it to the front
     // would move the bubbles under the user's focus and pointer.
     let queuedNext: (typeof queue)[number] | undefined;
+    // Identifies the latest Send now, so render code run by its stop cannot
+    // replace the chosen message.
+    let queueSelection = 0;
     let nextQueuedId = 0;
     let isQueuePaused = false;
     // A paused queue lists the chosen message first again, so it can still be
@@ -838,6 +841,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       if (!chosen) {
         return;
       }
+      const selection = ++queueSelection;
 
       // Stop the reply in progress, and cancel a continuation decision left
       // pending by an earlier Stop that the chat can hold without reading as
@@ -845,7 +849,11 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       // request in front of the chosen message.
       stop();
 
-      // Render code run by the stop can change the queue.
+      // Render code run by the stop can change the queue or select another
+      // message, which then takes over.
+      if (queueSelection !== selection) {
+        return;
+      }
       const index = queue.indexOf(chosen);
       if (index === -1) {
         return;
@@ -861,7 +869,12 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         releasedToolCallIds = pausedToolCallIds;
       }
 
+      renderQueue();
+      if (queueSelection !== selection) {
+        return;
+      }
       drainQueue(true);
+      renderQueue();
     };
 
     const dropQueue = () => {

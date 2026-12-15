@@ -817,11 +817,12 @@ export function createChatMessagesComponent({
         className="ais-ChatMessage-action ais-ChatMessage-removeQueued"
         aria-label={remove.title}
         onClick={(event) => {
-          focusAfterQueuedMessageAction(
+          const target = focusAfterQueuedMessageAction(
             event.currentTarget as HTMLElement,
             '.ais-ChatMessage-removeQueued'
           );
           remove.onClick?.(message);
+          restoreFocusIfLost(target);
         }}
       >
         <CloseIcon createElement={createElement} />
@@ -846,11 +847,12 @@ export function createChatMessagesComponent({
             if (event.detail > 1) {
               return;
             }
-            focusAfterQueuedMessageAction(
+            const target = focusAfterQueuedMessageAction(
               event.currentTarget as HTMLElement,
               '.ais-ChatMessage-sendQueuedNow'
             );
             sendNow.onClick?.(message);
+            restoreFocusIfLost(target);
           }}
           onKeyDown={(event) => {
             // Ignore a held Enter so it does not repeat the click.
@@ -1432,6 +1434,19 @@ const focusAfterQueuedMessageAction = (
     );
 
   target?.focus();
+  return target;
+};
+
+const restoreFocusIfLost = (target: HTMLElement | null | undefined) => {
+  if (!target) {
+    return;
+  }
+  // A framework re-render that moves the focused row can blur it to the page.
+  Promise.resolve().then(() => {
+    if (document.activeElement === document.body && target.isConnected) {
+      target.focus();
+    }
+  });
 };
 
 const getLoaderPhase = (

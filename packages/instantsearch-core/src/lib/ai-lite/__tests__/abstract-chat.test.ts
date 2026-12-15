@@ -1407,6 +1407,20 @@ describe('AbstractChat.processStreamWithCallbacks', () => {
         expect(setup.sendMessages).toHaveBeenCalledTimes(1);
       });
 
+      it('does not ask for a decision when stop runs synchronously in onFinish', async () => {
+        const setup = setupAnsweredToolCall({
+          onFinish: (chat) => {
+            chat.stop();
+          },
+          sendAutomaticallyWhen: () => true,
+        });
+
+        await setup.chat.sendMessage({ text: 'search' });
+
+        expect(setup.sendAutomaticallyWhen).not.toHaveBeenCalled();
+        expect(setup.sendMessages).toHaveBeenCalledTimes(1);
+      });
+
       it('does not continue when stop runs after the decision settles', async () => {
         const setup = setupAnsweredToolCall({
           sendAutomaticallyWhen: (chat) => {

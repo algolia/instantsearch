@@ -784,6 +784,55 @@ describe('connectChat queue for sends made while a reply runs', () => {
       );
       expect(queuedTexts()).toEqual(['second']);
     });
+
+    it('renders the queue without the chosen message while the stopped turn settles', async () => {
+      const {
+        getRenderState,
+        lastRenderedQueue,
+        queuedTexts,
+        startFirstReply,
+      } = setup();
+      await startFirstReply('first');
+      ['second', 'third', 'fourth'].forEach((text) =>
+        getRenderState().sendMessage({ text })
+      );
+      const [, third] = getRenderState().queuedMessages;
+
+      getRenderState().sendQueuedMessageNow(third.id);
+
+      expect(queuedTexts()).toEqual(['second', 'fourth']);
+      expect(lastRenderedQueue()).toEqual(['second', 'fourth']);
+    });
+
+    it('keeps the message that render code selects during the stop', async () => {
+      const {
+        getRenderState,
+        sentTexts,
+        queuedTexts,
+        finishReply,
+        startFirstReply,
+        onceReady,
+      } = setup();
+      await startFirstReply('first');
+      const secondSent = getRenderState().sendMessage({ text: 'second' });
+      const thirdSent = getRenderState().sendMessage({ text: 'third' });
+      const [second, third] = getRenderState().queuedMessages;
+      onceReady(() => getRenderState().sendQueuedMessageNow(third.id));
+
+      getRenderState().sendQueuedMessageNow(second.id);
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'third']));
+      expect(queuedTexts()).toEqual(['second']);
+
+      await finishReply(1);
+      await expect(thirdSent).resolves.toBeUndefined();
+      await waitFor(() =>
+        expect(sentTexts()).toEqual(['first', 'third', 'second'])
+      );
+      expect(queuedTexts()).toEqual([]);
+
+      await finishReply(2);
+      await expect(secondSent).resolves.toBeUndefined();
+    });
   });
 
   it('sends right away after a stop when nothing waits', async () => {
@@ -3216,6 +3265,44 @@ describe('connectChat queue for sends made while a reply runs', () => {
       await tick();
 
       resolvePredicate(false);
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
+      expect(sendMessages).toHaveBeenCalledTimes(2);
+    });
+
+    it('sends the chosen message next when onFinish selects it synchronously', async () => {
+      let selectNow: (() => void) | undefined;
+      const { chat, getRenderState, sentTexts, sendMessages, replies } = setup(
+        {
+          tools: {
+            demo: {
+              onToolCall: ({ addToolResult }: any) =>
+                addToolResult({ output: { ok: true } }),
+            },
+          },
+          sendAutomaticallyWhen: () => true,
+          onFinish: () => {
+            const select = selectNow;
+            selectNow = undefined;
+            select?.();
+          },
+        } as any,
+        {},
+        { builtChat: true }
+      );
+      getRenderState().sendMessage({ text: 'first' });
+      await waitFor(() => expect(replies).toHaveLength(1));
+      replies[0].enqueue(toolCall);
+      await waitFor(() =>
+        expect(JSON.stringify(chat.messages)).toContain('call-1')
+      );
+      getRenderState().sendMessage({ text: 'second' });
+      await tick();
+      const [second] = getRenderState().queuedMessages;
+      selectNow = () => getRenderState().sendQueuedMessageNow(second.id);
+
+      replies[0].enqueue({ type: 'finish' });
+      replies[0].close();
+
       await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
       expect(sendMessages).toHaveBeenCalledTimes(2);
     });

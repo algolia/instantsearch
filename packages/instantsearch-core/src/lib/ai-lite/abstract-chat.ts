@@ -175,6 +175,9 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
   // Settles a pending asynchronous continuation decision as `false`, so a
   // stopped reply does not start another request.
   private pendingContinuationCancels = new Set<() => void>();
+  // Bumped by Stop so a finish that already reached its callbacks does not
+  // start a continuation request.
+  private stopGeneration = 0;
   private responsesByToolCallId = new Map<string, Set<ResponseRecord>>();
   private responseByMessage = new WeakMap<TUIMessage, ResponseRecord>();
   private restoredToolCalls: Map<string, Set<string>> | undefined;
@@ -711,7 +714,10 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       : { state: 'output-error', errorText: TOOL_CALL_CANCELLED_ERROR_TEXT };
   }
 
-  private continueResponse(response?: ResponseRecord): Promise<void> {
+  private continueResponse(
+    response?: ResponseRecord,
+    stopGeneration = this.stopGeneration
+  ): Promise<void> {
     if (response) {
       this.pruneDetachedResponse(response);
       if (
@@ -728,6 +734,8 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       }
       response.didEvaluateContinuation = true;
     }
+
+    if (stopGeneration !== this.stopGeneration) return Promise.resolve();
 
     if (!this.sendAutomaticallyWhen) return Promise.resolve();
 
@@ -956,6 +964,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
    * Abort the current request immediately, keep the generated tokens if any.
    */
   stop = (): Promise<void> => {
+    this.stopGeneration++;
     if (this.activeResponse) {
       const response = this.activeResponse;
       response.outcome = 'aborted';
@@ -1179,6 +1188,9 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
           response.outcome === 'aborted' ||
           (!!error && error.name === 'AbortError');
         response.outcome = isAbort ? 'aborted' : error ? 'failed' : 'succeeded';
+        // Stop can run from the status or finish callbacks below and must
+        // cancel this continuation.
+        const stopGeneration = this.stopGeneration;
         if (this.activeResponse === response) {
           this.activeResponse = null;
           if (error && !isAbort) {
@@ -1193,7 +1205,11 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
           isDisconnect: !!error && !isAbort,
           isError,
         });
-        resolve(isAbort || error ? undefined : this.continueResponse(response));
+        resolve(
+          isAbort || error
+            ? undefined
+            : this.continueResponse(response, stopGeneration)
+        );
       };
 
       processStream<UIMessageChunk>(
