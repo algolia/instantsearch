@@ -179,6 +179,7 @@ type UserMessagesProps<TUiMessage extends UIMessage = UIMessage> = Omit<
   | 'onReload'
   | 'queuedMessages'
   | 'onRemoveQueuedMessage'
+  | 'onSendQueuedMessageNow'
   | 'messageComponent'
   | 'leadingComponent'
   | 'footerComponent'
@@ -417,6 +418,7 @@ function ChatInner<
     feedbackState,
     queuedMessages,
     removeQueuedMessage,
+    sendQueuedMessageNow,
     '~consumeInputFocus': consumeInputFocus,
     '~isOpenStatePersistenceEnabled': isOpenStatePersistenceEnabled,
   } = chatState as typeof chatState & {
@@ -550,6 +552,7 @@ function ChatInner<
         // The chat owns its queue, so these come after the caller's props.
         queuedMessages,
         onRemoveQueuedMessage: removeQueuedMessage,
+        onSendQueuedMessageNow: sendQueuedMessageNow,
         assistantMessageProps: {
           leadingComponent: assistantMessageLeadingComponent,
           footerComponent: assistantMessageFooterComponent,

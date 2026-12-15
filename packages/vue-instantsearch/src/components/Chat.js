@@ -565,6 +565,7 @@ export default {
           // The chat owns its queue, so these come after the caller's props.
           queuedMessages: state.queuedMessages,
           onRemoveQueuedMessage: state.removeQueuedMessage,
+          onSendQueuedMessageNow: state.sendQueuedMessageNow,
           assistantMessageProps: Object.assign(
             {
               leadingComponent: this.assistantMessageLeadingComponent,

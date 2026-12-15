@@ -168,6 +168,13 @@ export type ChatRenderState<TUiMessage extends UIMessage = UIMessage> = {
    * memory only, so an id does not outlive a page reload.
    */
   removeQueuedMessage: (id: string) => void;
+  /**
+   * Sends a waiting message next. The reply in progress stops, the message
+   * goes out once the stopped reply has settled, and the messages behind it
+   * follow in order. Does nothing for an id that is not a waiting message,
+   * such as an unknown id or a handoff entry.
+   */
+  sendQueuedMessageNow: (id: string) => void;
 } & Pick<
   AbstractChat<TUiMessage>,
   | 'addToolResult'
@@ -791,6 +798,35 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         // still runs while the messages behind it are paused.
         scheduleDrain();
       }
+    };
+
+    const sendQueuedMessageNow = (id: string) => {
+      const index = queue.findIndex(
+        (queued) => queued.isMessage && queued.id === id
+      );
+      if (index === -1) {
+        return;
+      }
+
+      // Stop the reply in progress, which pauses the queue. A queue already
+      // paused by Stop or an error keeps its paused turn as it is.
+      if (isReplyRunning()) {
+        stop();
+      }
+
+      const [chosen] = queue.splice(index, 1);
+      queue.unshift(chosen);
+
+      // The chosen message is sent, so the queue resumes for it the way a send
+      // after Stop does. It drains as a user send: the paused tool calls no
+      // longer hold it, as the user has moved on to a new message.
+      isQueuePaused = false;
+      if (isPausedTurnSettling) {
+        releasedToolCallIds = pausedToolCallIds;
+      }
+
+      renderQueue();
+      drainQueue(true);
     };
 
     const dropQueue = () => {
@@ -1678,6 +1714,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
             .filter((queued) => queued.isMessage)
             .map(({ id, text }) => ({ id, text })),
           removeQueuedMessage,
+          sendQueuedMessageNow,
           widgetParams,
 
           // Chat instance render state

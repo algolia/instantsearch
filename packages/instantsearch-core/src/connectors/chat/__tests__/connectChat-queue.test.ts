@@ -427,6 +427,213 @@ describe('connectChat queue for sends made while a reply runs', () => {
     );
   });
 
+  describe('send now', () => {
+    it('stops the running reply and sends the chosen message next', async () => {
+      const {
+        getRenderState,
+        sendMessages,
+        sentTexts,
+        queuedTexts,
+        startFirstReply,
+      } = setup();
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      getRenderState().sendMessage({ text: 'third' });
+      const [, third] = getRenderState().queuedMessages;
+
+      getRenderState().sendQueuedMessageNow(third.id);
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'third']));
+
+      expect(sendMessages).toHaveBeenCalledTimes(2);
+      expect(queuedTexts()).toEqual(['second']);
+    });
+
+    it('sends the rest of the queue in order behind the chosen message', async () => {
+      const {
+        getRenderState,
+        sentTexts,
+        queuedTexts,
+        finishReply,
+        startFirstReply,
+      } = setup();
+      await startFirstReply('first');
+      ['second', 'third', 'fourth'].forEach((text) =>
+        getRenderState().sendMessage({ text })
+      );
+      const [, third] = getRenderState().queuedMessages;
+
+      getRenderState().sendQueuedMessageNow(third.id);
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'third']));
+      expect(queuedTexts()).toEqual(['second', 'fourth']);
+
+      await finishReply(1);
+      await waitFor(() =>
+        expect(sentTexts()).toEqual(['first', 'third', 'second'])
+      );
+      expect(queuedTexts()).toEqual(['fourth']);
+
+      await finishReply(2);
+      await waitFor(() =>
+        expect(sentTexts()).toEqual(['first', 'third', 'second', 'fourth'])
+      );
+    });
+
+    it('resumes a queue paused by Stop for the chosen message', async () => {
+      const { getRenderState, sentTexts, queuedTexts, startFirstReply } =
+        setup();
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      await getRenderState().stop();
+      await tick();
+      expect(queuedTexts()).toEqual(['second']);
+
+      const [second] = getRenderState().queuedMessages;
+      getRenderState().sendQueuedMessageNow(second.id);
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
+      expect(queuedTexts()).toEqual([]);
+    });
+
+    it('resumes a queue paused by an error', async () => {
+      const {
+        chat,
+        getRenderState,
+        replies,
+        sentTexts,
+        queuedTexts,
+        startFirstReply,
+      } = setup();
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      replies[0].error(new Error('disconnected'));
+      await waitFor(() => expect(chat.status).toBe('error'));
+      await tick();
+      expect(queuedTexts()).toEqual(['second']);
+
+      const [second] = getRenderState().queuedMessages;
+      getRenderState().sendQueuedMessageNow(second.id);
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
+      expect(queuedTexts()).toEqual([]);
+    });
+
+    it('does nothing for an unknown id or a handoff', async () => {
+      const {
+        chat,
+        getRenderState,
+        sendMessages,
+        sentTexts,
+        queuedTexts,
+        startFirstReply,
+      } = setup();
+      await startFirstReply('first');
+      getRenderState().adoptConversation({
+        id: 'card-conversation',
+        source: 'resultCard',
+        messages: [
+          {
+            id: 'card-question',
+            role: 'user',
+            parts: [{ type: 'text', text: 'card question' }],
+          },
+        ],
+      });
+      getRenderState().sendMessage({ text: 'second' });
+      const [second] = getRenderState().queuedMessages;
+
+      // The handoff is the first queued entry, so its internal id is stable
+      // here. It is not a message the log lists, so it cannot be sent now.
+      getRenderState().sendQueuedMessageNow('queued-0');
+      getRenderState().sendQueuedMessageNow('unknown');
+      await tick();
+
+      expect(sentTexts()).toEqual(['first']);
+      expect(sendMessages).toHaveBeenCalledTimes(1);
+      expect(chat.status).toBe('streaming');
+      expect(queuedTexts()).toEqual(['second']);
+      expect(second).toBeDefined();
+    });
+
+    it('does nothing when nothing is queued', async () => {
+      const { getRenderState, sendMessages, chat, startFirstReply } = setup();
+      await startFirstReply('first');
+
+      getRenderState().sendQueuedMessageNow('unknown');
+      await tick();
+
+      expect(sendMessages).toHaveBeenCalledTimes(1);
+      expect(chat.status).toBe('streaming');
+    });
+
+    it('runs a handoff behind the message it sends next', async () => {
+      const { getRenderState, sentTexts, finishReply, startFirstReply } =
+        setup();
+      await startFirstReply('first');
+      getRenderState().adoptConversation({
+        id: 'card-conversation',
+        source: 'resultCard',
+        messages: [
+          {
+            id: 'card-question',
+            role: 'user',
+            parts: [{ type: 'text', text: 'card question' }],
+          },
+          {
+            id: 'card-answer',
+            role: 'assistant',
+            parts: [{ type: 'text', text: 'card answer' }],
+          },
+        ],
+      });
+      getRenderState().sendMessage({ text: 'follow-up' });
+      const [followUp] = getRenderState().queuedMessages;
+
+      getRenderState().sendQueuedMessageNow(followUp.id);
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'follow-up']));
+      // The reply the message started holds the handoff back.
+      expect(
+        getRenderState().messages.map((message) => message.id)
+      ).not.toContain('card-answer');
+
+      await finishReply(1);
+      await waitFor(() =>
+        expect(
+          getRenderState().messages.map((message) => message.id)
+        ).toContain('card-answer')
+      );
+    });
+
+    it('sends a queued prompt shortcut with its original arguments', async () => {
+      const { getRenderState, sentTexts, startFirstReply } = setup();
+      await startFirstReply('first');
+      const sentinel = '__SHORTCUT_summer-sale__';
+      getRenderState().sendMessage({
+        text: sentinel,
+        metadata: { promptShortcut: { sentinel } },
+      });
+      const [shortcut] = getRenderState().queuedMessages;
+      expect(shortcut.text).toBeUndefined();
+
+      getRenderState().sendQueuedMessageNow(shortcut.id);
+      await waitFor(() => expect(sentTexts()).toEqual(['first', sentinel]));
+    });
+
+    it('ignores a send now for a message that already started', async () => {
+      const { chat, getRenderState, sendMessages, sentTexts, startFirstReply } =
+        setup();
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      const [second] = getRenderState().queuedMessages;
+
+      getRenderState().sendQueuedMessageNow(second.id);
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
+
+      getRenderState().sendQueuedMessageNow(second.id);
+      await tick();
+
+      expect(sendMessages).toHaveBeenCalledTimes(2);
+      expect(chat.status).toBe('streaming');
+    });
+  });
+
   it('sends right away after a stop when nothing waits', async () => {
     const { getRenderState, sentTexts, startFirstReply } = setup();
     await startFirstReply();
@@ -1979,6 +2186,36 @@ describe('connectChat queue for sends made while a reply runs', () => {
       expect(pendingToolParts(sentMessages(1))).toEqual([]);
       expect(chat.status).not.toBe('error');
       expect(chat.error).toBeUndefined();
+      expect(getRenderState().queuedMessages).toEqual([]);
+    });
+
+    it('sends the chosen message after a settled Stop during a client tool call', async () => {
+      const created = setup();
+      const {
+        chat,
+        getRenderState,
+        sentTexts,
+        queuedTexts,
+        sentMessages,
+        replies,
+      } = created;
+      await created.startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      endStepWithToolCall(replies[0]);
+      await waitFor(() =>
+        expect(pendingToolParts(chat.messages)).toHaveLength(1)
+      );
+
+      await getRenderState().stop();
+      await waitFor(() => expect(chat.status).toBe('ready'));
+      await tick();
+      expect(queuedTexts()).toEqual(['second']);
+
+      const [second] = getRenderState().queuedMessages;
+      getRenderState().sendQueuedMessageNow(second.id);
+
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
+      expect(pendingToolParts(sentMessages(1))).toEqual([]);
       expect(getRenderState().queuedMessages).toEqual([]);
     });
 

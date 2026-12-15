@@ -20,6 +20,7 @@ import { createChatMessageComponent } from './ChatMessage';
 import { createChatMessageErrorComponent } from './ChatMessageError';
 import { createChatMessageLoaderComponent } from './ChatMessageLoader';
 import {
+  ArrowUpIcon,
   ChevronDownIcon,
   CheckIcon,
   CloseIcon,
@@ -129,6 +130,15 @@ export type ChatMessagesTranslations = {
    * the text shown for the message, so the label can name it.
    */
   removeQueuedMessageLabel?: string | ((context: { text: string }) => string);
+  /**
+   * Label for the button that sends a queued message right away. A function
+   * receives the text shown for the message, so the label can name it.
+   */
+  sendQueuedMessageNowLabel?: string | ((context: { text: string }) => string);
+  /**
+   * Text announced when a queued message is sent right away
+   */
+  queuedMessageSentText?: string;
   /**
    * Error text shown when the agent declines a prompt shortcut
    */
@@ -308,6 +318,11 @@ export type ChatMessagesProps<
    */
   onRemoveQueuedMessage?: (id: string) => void;
   /**
+   * Sends a queued message right away: the reply in progress stops and this
+   * message goes next
+   */
+  onSendQueuedMessageNow?: (id: string) => void;
+  /**
    * Whether the chat panel is open
    */
   open?: boolean;
@@ -388,6 +403,8 @@ const copyToClipboard = (message: ChatMessageBase) => {
 const DEFAULT_LOADER_SHOW_DELAY = 250;
 // Short enough that it never lingers over the content that replaced it.
 const DEFAULT_LOADER_MIN_DURATION = 200;
+// Long enough for a screen reader to read the notice once.
+const QUEUED_NOTICE_DURATION = 1000;
 
 function getInstantSearchStatus(tools: ClientSideTools) {
   return Object.values(tools).find((tool) => tool.insightsEventContext)
@@ -780,8 +797,9 @@ export function createChatMessagesComponent({
     Fragment,
   });
   const QueuedMessage = createChatMessageComponent({ createElement, Fragment });
-  // Declared once so the remove button stays mounted, and keeps focus, while
-  // the reply streams. The label and the handler come in through `actions`.
+  // Declared once so the controls stay mounted, and keep focus, while the reply
+  // streams. The labels and handlers come in through `actions`: send now, then
+  // remove.
   function QueuedMessageActions({
     actions,
     message,
@@ -789,22 +807,51 @@ export function createChatMessagesComponent({
     actions: ChatMessageActionProps[];
     message: ChatMessageBase;
   }) {
-    const [action] = actions;
-
-    return (
+    const sendNow = actions.length > 1 ? actions[0] : undefined;
+    const remove = actions[actions.length - 1];
+    const removeButton = (
       <Button
         variant="ghost"
         size="sm"
         iconOnly
         className="ais-ChatMessage-action ais-ChatMessage-removeQueued"
-        aria-label={action.title}
+        aria-label={remove.title}
         onClick={(event) => {
-          focusAfterQueuedMessageRemoval(event.currentTarget as HTMLElement);
-          action.onClick?.(message);
+          focusAfterQueuedMessageAction(
+            event.currentTarget as HTMLElement,
+            '.ais-ChatMessage-removeQueued'
+          );
+          remove.onClick?.(message);
         }}
       >
         <CloseIcon createElement={createElement} />
       </Button>
+    );
+
+    if (!sendNow) {
+      return removeButton;
+    }
+
+    return (
+      <Fragment>
+        <Button
+          variant="ghost"
+          size="sm"
+          iconOnly
+          className="ais-ChatMessage-action ais-ChatMessage-sendQueuedNow"
+          aria-label={sendNow.title}
+          onClick={(event) => {
+            focusAfterQueuedMessageAction(
+              event.currentTarget as HTMLElement,
+              '.ais-ChatMessage-sendQueuedNow'
+            );
+            sendNow.onClick?.(message);
+          }}
+        >
+          <ArrowUpIcon createElement={createElement} />
+        </Button>
+        {removeButton}
+      </Fragment>
     );
   }
   // Skip re-rendering (and re-compiling the markdown of) completed messages on
@@ -961,6 +1008,7 @@ export function createChatMessagesComponent({
       stop = () => Promise.resolve(),
       queuedMessages = [],
       onRemoveQueuedMessage,
+      onSendQueuedMessageNow,
       open = false,
       maximized = false,
       setInput,
@@ -994,6 +1042,9 @@ export function createChatMessagesComponent({
       queuedPromptShortcutText: 'Message queued',
       queuedMessageStatusText: 'Queued',
       removeQueuedMessageLabel: ({ text }) => `Remove queued message: ${text}`,
+      sendQueuedMessageNowLabel: ({ text }) =>
+        `Send queued message now: ${text}`,
+      queuedMessageSentText: 'Queued message sent.',
       promptShortcutUnavailableText:
         'Sorry, this action is not available right now.',
       ...userTranslations,
@@ -1029,6 +1080,24 @@ export function createChatMessagesComponent({
       messages,
       translations,
     });
+    const [queuedMessageAnnouncement, setQueuedMessageAnnouncement] =
+      useState('');
+    useEffect(() => {
+      if (!queuedMessageAnnouncement) {
+        return;
+      }
+      const timer = setTimeout(
+        () => setQueuedMessageAnnouncement(''),
+        QUEUED_NOTICE_DURATION
+      );
+      return () => clearTimeout(timer);
+    }, [queuedMessageAnnouncement]);
+    // The live region only announces a text change, so clear it first: a
+    // second send inside the notice window must still be heard.
+    const announceQueuedMessageSent = () => {
+      setQueuedMessageAnnouncement('');
+      setTimeout(() => setQueuedMessageAnnouncement(queuedMessageSentText!), 0);
+    };
     const activePart =
       isProcessing && lastMessage?.role === 'assistant' ? lastPart : undefined;
     // The scan slices the remaining parts per candidate, and only the loader reads
@@ -1110,7 +1179,12 @@ export function createChatMessagesComponent({
       />
     ) : undefined;
 
-    const { queuedMessageStatusText, removeQueuedMessageLabel } = translations;
+    const {
+      queuedMessageStatusText,
+      removeQueuedMessageLabel,
+      sendQueuedMessageNowLabel,
+      queuedMessageSentText,
+    } = translations;
     const QueuedMessageStatus = useMemo(
       () => () => <span>{queuedMessageStatusText}</span>,
       [queuedMessageStatusText]
@@ -1134,6 +1208,16 @@ export function createChatMessagesComponent({
         >
           {statusAnnouncement}
         </div>
+        {queuedMessageAnnouncement ? (
+          <div
+            className={cx(cssClasses.status)}
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            {queuedMessageAnnouncement}
+          </div>
+        ) : null}
         <div
           className={cx(cssClasses.scroll)}
           ref={scrollRef}
@@ -1256,6 +1340,20 @@ export function createChatMessagesComponent({
                   context={context as ChatComponentContext}
                   leadingComponent={QueuedMessageStatus}
                   actions={[
+                    ...(onSendQueuedMessageNow
+                      ? [
+                          {
+                            title:
+                              typeof sendQueuedMessageNowLabel === 'function'
+                                ? sendQueuedMessageNowLabel({ text })
+                                : sendQueuedMessageNowLabel,
+                            onClick: () => {
+                              announceQueuedMessageSent();
+                              onSendQueuedMessageNow?.(id);
+                            },
+                          },
+                        ]
+                      : []),
                     {
                       title:
                         typeof removeQueuedMessageLabel === 'function'
@@ -1292,12 +1390,14 @@ export function createChatMessagesComponent({
 }
 
 // Focus moves before the bubble leaves, so it never falls back to the page:
-// to the next queued message, else the previous one, else the composer.
-const focusAfterQueuedMessageRemoval = (button: HTMLElement) => {
+// to the same control on the next queued message, else the previous one, else
+// the composer.
+const focusAfterQueuedMessageAction = (
+  button: HTMLElement,
+  selector: string
+) => {
   const buttons = Array.from(
-    button
-      .closest('.ais-ChatMessages')!
-      .querySelectorAll<HTMLElement>('.ais-ChatMessage-removeQueued')
+    button.closest('.ais-ChatMessages')!.querySelectorAll<HTMLElement>(selector)
   );
   const index = buttons.indexOf(button);
   const target =

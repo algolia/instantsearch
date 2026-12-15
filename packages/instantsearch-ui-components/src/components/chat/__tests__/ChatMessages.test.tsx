@@ -2,7 +2,7 @@
  * @jest-environment @instantsearch/testutils/jest-environment-jsdom.ts
  */
 /** @jsx createElement */
-import { act, render, screen } from '@testing-library/preact';
+import { act, render, screen, waitFor } from '@testing-library/preact';
 import { getTextContent } from 'instantsearch-core/internal';
 import * as chatUtils from 'instantsearch-core/internal';
 import { Fragment, createElement } from 'preact';
@@ -3049,6 +3049,147 @@ describe('ChatMessages', () => {
       expect(
         container.querySelector('.ais-ChatMessage-removeQueued')
       ).toHaveAttribute('aria-label', 'Discard "second"');
+    });
+
+    test('names the message in the send now button and sends it by id', async () => {
+      const onSendQueuedMessageNow = jest.fn();
+      const { container } = render(
+        <ChatMessages
+          {...baseProps}
+          queuedMessages={[
+            { id: 'q1', text: 'second' },
+            { id: 'q2', text: 'third' },
+          ]}
+          onSendQueuedMessageNow={onSendQueuedMessageNow}
+        />
+      );
+
+      expect(
+        Array.from(
+          container.querySelectorAll('.ais-ChatMessage-sendQueuedNow')
+        ).map((button) => button.getAttribute('aria-label'))
+      ).toEqual([
+        'Send queued message now: second',
+        'Send queued message now: third',
+      ]);
+
+      act(() => {
+        screen
+          .getByRole('button', { name: 'Send queued message now: third' })
+          .click();
+      });
+
+      expect(onSendQueuedMessageNow).toHaveBeenCalledTimes(1);
+      expect(onSendQueuedMessageNow).toHaveBeenCalledWith('q2');
+
+      await waitFor(() =>
+        expect(screen.getByText('Queued message sent.')).toBeInTheDocument()
+      );
+      expect(
+        screen.getByText('Queued message sent.').closest('[role="status"]')
+      ).toHaveAttribute('aria-live', 'polite');
+    });
+
+    test('takes the send now label and notice from the translations', async () => {
+      render(
+        <ChatMessages
+          {...baseProps}
+          queuedMessages={[{ id: 'q1', text: 'second' }]}
+          onSendQueuedMessageNow={jest.fn()}
+          translations={{
+            sendQueuedMessageNowLabel: ({ text }) => `Envoyer "${text}"`,
+            queuedMessageSentText: 'Message envoyé.',
+          }}
+        />
+      );
+
+      act(() => {
+        screen.getByRole('button', { name: 'Envoyer "second"' }).click();
+      });
+
+      await waitFor(() =>
+        expect(screen.getByText('Message envoyé.')).toBeInTheDocument()
+      );
+    });
+
+    test('shows only the remove control when send now is not wired', () => {
+      render(
+        <ChatMessages
+          {...baseProps}
+          queuedMessages={[{ id: 'q1', text: 'second' }]}
+          onRemoveQueuedMessage={jest.fn()}
+        />
+      );
+
+      expect(
+        screen.queryByRole('button', { name: /Send queued message now/ })
+      ).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Remove queued message: second' })
+      ).toBeInTheDocument();
+    });
+
+    test('moves focus to the next send now button after sending one', () => {
+      function SendNowHarness() {
+        const [queue, setQueue] = useState(['second', 'third']);
+
+        return (
+          <div className="ais-Chat">
+            <ChatMessages
+              {...baseProps}
+              queuedMessages={queue.map((text) => ({ id: text, text }))}
+              onSendQueuedMessageNow={(id) =>
+                setQueue((current) => current.filter((text) => text !== id))
+              }
+            />
+            <textarea className="ais-ChatPrompt-textarea" />
+          </div>
+        );
+      }
+
+      render(<SendNowHarness />);
+
+      act(() => {
+        screen
+          .getByRole('button', { name: 'Send queued message now: second' })
+          .click();
+      });
+
+      expect(screen.queryByText('second')).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Send queued message now: third' })
+      ).toHaveFocus();
+    });
+
+    test('moves focus to the previous send now button when the last one is sent', () => {
+      function SendNowHarness() {
+        const [queue, setQueue] = useState(['second', 'third']);
+
+        return (
+          <div className="ais-Chat">
+            <ChatMessages
+              {...baseProps}
+              queuedMessages={queue.map((text) => ({ id: text, text }))}
+              onSendQueuedMessageNow={(id) =>
+                setQueue((current) => current.filter((text) => text !== id))
+              }
+            />
+            <textarea className="ais-ChatPrompt-textarea" />
+          </div>
+        );
+      }
+
+      render(<SendNowHarness />);
+
+      act(() => {
+        screen
+          .getByRole('button', { name: 'Send queued message now: third' })
+          .click();
+      });
+
+      expect(
+        screen.getByRole('button', { name: 'Send queued message now: second' })
+      ).toHaveFocus();
     });
 
     test('moves focus to the next queued message after a removal', () => {
