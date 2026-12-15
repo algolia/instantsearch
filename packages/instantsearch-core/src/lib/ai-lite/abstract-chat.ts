@@ -334,9 +334,18 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
    * The last part that says something about the turn's progress, skipping the
    * ones that render nothing. This — not `lastPart` — is what "what is this
    * turn doing" has to read, or an invisible trailing part answers for it.
+   *
+   * Only an assistant message can have progress. While the response is still
+   * on its way the last message is the user's own (status can already be
+   * `streaming` once the headers arrive), and its text part is not the turn
+   * answering.
    */
   get lastProgressPart(): TUIMessage['parts'][number] | undefined {
-    return findLastProgressPart(this.lastMessage?.parts);
+    const message = this.lastMessage;
+
+    return message?.role === 'assistant'
+      ? findLastProgressPart(message.parts)
+      : undefined;
   }
 
   /**

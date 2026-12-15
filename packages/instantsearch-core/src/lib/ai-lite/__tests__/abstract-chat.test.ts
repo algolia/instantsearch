@@ -5579,6 +5579,14 @@ describe('AbstractChat turn phase', () => {
       ).toBe('awaiting-response');
     });
 
+    it('awaits the response while streaming has begun but only the user message exists', () => {
+      // The headers can arrive before the first chunk, so `streaming` does not
+      // mean the assistant has said anything: the user's own text is not it.
+      expect(
+        createChat('streaming', [{ type: 'text', text: 'hi' }], 'user').phase
+      ).toBe('awaiting-response');
+    });
+
     it('awaits the response while the assistant has produced no part', () => {
       expect(createChat('streaming', []).phase).toBe('awaiting-response');
     });
