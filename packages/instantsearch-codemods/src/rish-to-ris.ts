@@ -182,5 +182,5 @@ export default function transformer(
 
   replaceUse();
 
-  return printSource(source, j, printOptions);
+  return printSource(source, j, printOptions, file.source);
 }

@@ -32,8 +32,16 @@ const isSatisfiesExpression = (node: any) =>
 export const printSource = (
   root: Collection<any>,
   j: JSCodeshift,
-  printOptions: Options
+  printOptions: Options,
+  source: string
 ): string => {
+  // Pick a prefix that doesn't occur in the original source, so restoring the
+  // generated markers can't match string literals or comments from the file.
+  let marker = '__AIS_SATISFIES_';
+  while (source.includes(marker)) {
+    marker = `_${marker}`;
+  }
+
   const typeSources: string[] = [];
   const satisfiesPaths = root
     .find(j.Node)
@@ -53,7 +61,7 @@ export const printSource = (
     const index = typeSources.length;
     typeSources.push(j(node.typeAnnotation).toSource(printOptions));
 
-    const placeholder = j.identifier(`__AIS_SATISFIES_${index}__`);
+    const placeholder = j.identifier(`${marker}${index}__`);
     const replacement = j.tsAsExpression(
       node.expression,
       j.tsTypeReference(placeholder)
@@ -64,9 +72,10 @@ export const printSource = (
     path.replace(replacement);
   });
 
+  const markerPattern = marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return root
     .toSource(printOptions)
-    .replace(/ as __AIS_SATISFIES_(\d+)__/g, (_, index) => {
+    .replace(new RegExp(` as ${markerPattern}(\\d+)__`, 'g'), (_, index) => {
       return ` satisfies ${typeSources[Number(index)]}`;
     });
 };

@@ -46,5 +46,5 @@ export default function transform(
   replaceAddWidget(root);
   replaceRemoveWidget(root);
 
-  return printSource(root, j, printOptions);
+  return printSource(root, j, printOptions, file.source);
 }

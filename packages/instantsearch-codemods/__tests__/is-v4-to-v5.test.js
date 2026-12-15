@@ -43,3 +43,21 @@ define(__dirname, 'src/is-v4-to-v5', null, 'is-v4-to-v5/hits-declaration-key', {
 define(__dirname, 'src/is-v4-to-v5', null, 'is-v4-to-v5/satisfies-hits', {
   parser: 'tsx',
 });
+define(__dirname, 'src/is-v4-to-v5', null, 'is-v4-to-v5/satisfies-marker', {
+  parser: 'tsx',
+});
+define(__dirname, 'src/is-v4-to-v5', null, 'is-v4-to-v5/hits-shadowed', {
+  parser: 'tsx',
+});
+define(__dirname, 'src/is-v4-to-v5', null, 'is-v4-to-v5/hits-alias-collision', {
+  parser: 'tsx',
+});
+define(
+  __dirname,
+  'src/is-v4-to-v5',
+  null,
+  'is-v4-to-v5/hits-component-collision',
+  {
+    parser: 'tsx',
+  }
+);
