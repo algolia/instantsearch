@@ -1,4 +1,4 @@
-import type { JSCodeshift } from 'jscodeshift';
+import type { Collection, JSCodeshift, Options } from 'jscodeshift';
 
 /**
  * Older `ast-types` versions used by jscodeshift cannot traverse or print
@@ -18,4 +18,55 @@ export const ensureSatisfiesExpressionType = (j: JSCodeshift) => {
 
   def.build('expression', 'typeAnnotation');
   def.finalize();
+};
+
+/** `satisfies` expressions parsed into nodes recast cannot print. */
+const isSatisfiesExpression = (node: any) =>
+  node && node.type === 'TSSatisfiesExpression';
+
+/**
+ * Prints the transformed AST, working around recast not knowing how to print
+ * `TSSatisfiesExpression`. Each `satisfies` is temporarily replaced by an
+ * `as` cast with a placeholder type and restored to `satisfies` in the output.
+ */
+export const printSource = (
+  root: Collection<any>,
+  j: JSCodeshift,
+  printOptions: Options
+): string => {
+  const typeSources: string[] = [];
+  const satisfiesPaths = root
+    .find(j.Node)
+    .paths()
+    .filter((path: any) => isSatisfiesExpression(path.node))
+    .sort((a: any, b: any) => {
+      const depth = (path: any) => {
+        let result = 0;
+        for (let current = path; current; current = current.parent) result++;
+        return result;
+      };
+      return depth(b) - depth(a);
+    });
+
+  satisfiesPaths.forEach((path: any) => {
+    const node = path.node;
+    const index = typeSources.length;
+    typeSources.push(j(node.typeAnnotation).toSource(printOptions));
+
+    const placeholder = j.identifier(`__AIS_SATISFIES_${index}__`);
+    const replacement = j.tsAsExpression(
+      node.expression,
+      j.tsTypeReference(placeholder)
+    );
+    if (node.comments) replacement.comments = node.comments;
+    if (node.loc) replacement.loc = node.loc;
+    if (node.extra) replacement.extra = node.extra;
+    path.replace(replacement);
+  });
+
+  return root
+    .toSource(printOptions)
+    .replace(/ as __AIS_SATISFIES_(\d+)__/g, (_, index) => {
+      return ` satisfies ${typeSources[Number(index)]}`;
+    });
 };

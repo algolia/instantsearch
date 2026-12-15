@@ -34,3 +34,12 @@ define(__dirname, 'src/is-v4-to-v5', null, 'is-v4-to-v5/vue-autocomplete-both');
 define(__dirname, 'src/is-v4-to-v5', null, 'is-v4-to-v5/satisfies', {
   parser: 'tsx',
 });
+define(__dirname, 'src/is-v4-to-v5', null, 'is-v4-to-v5/hits-unrelated', {
+  parser: 'tsx',
+});
+define(__dirname, 'src/is-v4-to-v5', null, 'is-v4-to-v5/hits-declaration-key', {
+  parser: 'tsx',
+});
+define(__dirname, 'src/is-v4-to-v5', null, 'is-v4-to-v5/satisfies-hits', {
+  parser: 'tsx',
+});

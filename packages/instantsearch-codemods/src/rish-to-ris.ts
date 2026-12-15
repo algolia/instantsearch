@@ -1,4 +1,7 @@
-import { ensureSatisfiesExpressionType } from './ensureSatisfiesExpressionType';
+import {
+  ensureSatisfiesExpressionType,
+  printSource,
+} from './ensureSatisfiesExpressionType';
 import { replaceImports } from './replaceImports';
 
 import type {
@@ -179,5 +182,5 @@ export default function transformer(
 
   replaceUse();
 
-  return source.toSource(printOptions);
+  return printSource(source, j, printOptions);
 }

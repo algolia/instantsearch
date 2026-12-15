@@ -1,6 +1,9 @@
 /* eslint-disable no-shadow */
 
-import { ensureSatisfiesExpressionType } from './ensureSatisfiesExpressionType';
+import {
+  ensureSatisfiesExpressionType,
+  printSource,
+} from './ensureSatisfiesExpressionType';
 
 import type { FileInfo, API, Options, Collection } from 'jscodeshift';
 
@@ -43,5 +46,5 @@ export default function transform(
   replaceAddWidget(root);
   replaceRemoveWidget(root);
 
-  return root.toSource(printOptions);
+  return printSource(root, j, printOptions);
 }

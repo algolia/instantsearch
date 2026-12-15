@@ -1,6 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import addWidgetToAddWidgets from './addWidget-to-addWidgets';
-import { ensureSatisfiesExpressionType } from './ensureSatisfiesExpressionType';
+import {
+  ensureSatisfiesExpressionType,
+  printSource,
+} from './ensureSatisfiesExpressionType';
 
 import type { API, Collection, FileInfo, Options } from 'jscodeshift';
 
@@ -400,62 +403,157 @@ export default function transform(
   //    replace the import when it is used as a type, and keep it when the
   //    component is still rendered.
   // ---------------------------------------------------------------------------
-  const hitsTypeReferences = root.find(j.TSTypeReference, {
-    typeName: { name: 'Hits' },
-  });
-  if (hitsTypeReferences.size() > 0) {
-    hitsTypeReferences.replaceWith(() =>
-      j.tsArrayType(j.tsTypeReference(j.identifier('Hit')))
-    );
-    root
-      .find(j.ImportDeclaration)
-      .filter((path) => isInstantSearchSource(path.node.source.value))
-      .forEach((path) => {
-        const specifiers = path.node.specifiers || [];
-        const hitsSpecifier = specifiers.find(
-          (s: any) =>
-            s.type === 'ImportSpecifier' &&
-            s.imported.name === 'Hits' &&
-            (!s.local || s.local.name === 'Hits')
-        );
-        if (!hitsSpecifier) return;
-        const hasHit = specifiers.some(
-          (s: any) => s.type === 'ImportSpecifier' && s.imported.name === 'Hit'
-        );
-        const isStillUsedAsValue =
-          root.find(j.JSXIdentifier, { name: 'Hits' }).size() > 0 ||
-          root
-            .find(j.Identifier, { name: 'Hits' })
-            .filter((p: any) => {
-              const parent = p.parent.node;
-              return !(
-                parent.type === 'ImportSpecifier' ||
-                (j.MemberExpression.check(parent) &&
-                  parent.property === p.node &&
-                  !parent.computed) ||
-                ((parent.type === 'Property' ||
-                  parent.type === 'ObjectProperty') &&
-                  parent.key === p.node &&
-                  !parent.shorthand)
-              );
-            })
-            .size() > 0;
-        if (isStillUsedAsValue) {
-          if (!hasHit) {
-            specifiers.splice(
-              specifiers.indexOf(hitsSpecifier) + 1,
-              0,
-              j.importSpecifier(j.identifier('Hit'))
-            );
-          }
-        } else {
-          path.node.specifiers = hasHit
-            ? specifiers.filter((s) => s !== hitsSpecifier)
-            : specifiers.map((s) =>
-                s === hitsSpecifier ? j.importSpecifier(j.identifier('Hit')) : s
-              );
+  const hitsImports: Array<{
+    declaration: any;
+    specifier: any;
+    localName: string;
+  }> = [];
+  root
+    .find(j.ImportDeclaration)
+    .filter((path) => isInstantSearchSource(path.node.source.value))
+    .forEach((path) => {
+      (path.node.specifiers || []).forEach((specifier: any) => {
+        if (
+          specifier.type === 'ImportSpecifier' &&
+          specifier.imported.name === 'Hits'
+        ) {
+          hitsImports.push({
+            declaration: path.node,
+            specifier,
+            localName: (specifier.local || specifier.imported).name,
+          });
         }
       });
+    });
+
+  if (hitsImports.length > 0) {
+    const localNames = new Set(hitsImports.map((entry) => entry.localName));
+    const replacedLocalNames = new Set<string>();
+    root
+      .find(j.TSTypeReference)
+      .filter((path: any) => {
+        const typeName = path.node.typeName;
+        return typeName.type === 'Identifier' && localNames.has(typeName.name);
+      })
+      .forEach((path: any) => {
+        replacedLocalNames.add(path.node.typeName.name);
+        path.replace(j.tsArrayType(j.tsTypeReference(j.identifier('Hit'))));
+      });
+
+    /** Whether `name` is referenced as a runtime value rather than a type or key. */
+    const isUsedAsValue = (name: string) => {
+      const isJsxUse =
+        root
+          .find(j.JSXIdentifier, { name })
+          .filter((p: any) => p.parent.node.type !== 'JSXAttribute')
+          .size() > 0;
+      if (isJsxUse) return true;
+
+      const isKeyOrDeclarationName = (parent: any, node: any) => {
+        if (parent.type === 'TSQualifiedName') return true;
+        if (
+          (parent.type === 'TSPropertySignature' ||
+            parent.type === 'TSMethodSignature' ||
+            parent.type === 'TSEnumMember') &&
+          parent.key === node &&
+          !parent.computed
+        ) {
+          return true;
+        }
+        if (
+          (parent.type === 'ClassDeclaration' ||
+            parent.type === 'ClassExpression' ||
+            parent.type === 'FunctionDeclaration' ||
+            parent.type === 'FunctionExpression' ||
+            parent.type === 'TSInterfaceDeclaration' ||
+            parent.type === 'TSTypeAliasDeclaration' ||
+            parent.type === 'TSEnumDeclaration') &&
+          parent.id === node
+        ) {
+          return true;
+        }
+        if (
+          parent.type === 'TSTypeParameter' &&
+          (parent.name === node || parent.id === node)
+        ) {
+          return true;
+        }
+        if (parent.type === 'VariableDeclarator' && parent.id === node) {
+          return true;
+        }
+        if (
+          parent.type === 'TSExpressionWithTypeArguments' &&
+          parent.expression === node
+        ) {
+          return true;
+        }
+        return false;
+      };
+
+      return (
+        root
+          .find(j.Identifier, { name })
+          .filter((p: any) => {
+            const parent = p.parent.node;
+            if (
+              parent.type === 'ImportSpecifier' ||
+              parent.type === 'ImportDefaultSpecifier' ||
+              parent.type === 'ImportNamespaceSpecifier'
+            ) {
+              return false;
+            }
+            if (
+              (parent.type === 'MemberExpression' ||
+                parent.type === 'OptionalMemberExpression') &&
+              parent.property === p.node &&
+              !parent.computed
+            ) {
+              return false;
+            }
+            if (
+              (parent.type === 'Property' ||
+                parent.type === 'ObjectProperty' ||
+                parent.type === 'ObjectMethod' ||
+                parent.type === 'ClassMethod' ||
+                parent.type === 'ClassProperty' ||
+                parent.type === 'MethodDefinition' ||
+                parent.type === 'PropertyDefinition') &&
+              parent.key === p.node &&
+              !parent.computed &&
+              !parent.shorthand
+            ) {
+              return false;
+            }
+            return !isKeyOrDeclarationName(parent, p.node);
+          })
+          .size() > 0
+      );
+    };
+
+    hitsImports.forEach(({ declaration, specifier, localName }) => {
+      if (!replacedLocalNames.has(localName)) return;
+      const specifiers = declaration.specifiers || [];
+      if (!specifiers.includes(specifier)) return;
+      const hasHit = specifiers.some(
+        (s: any) =>
+          s.type === 'ImportSpecifier' && (s.local || s.imported).name === 'Hit'
+      );
+      if (isUsedAsValue(localName)) {
+        if (!hasHit) {
+          specifiers.splice(
+            specifiers.indexOf(specifier) + 1,
+            0,
+            j.importSpecifier(j.identifier('Hit'))
+          );
+        }
+      } else {
+        declaration.specifiers = hasHit
+          ? specifiers.filter((s: any) => s !== specifier)
+          : specifiers.map((s: any) =>
+              s === specifier ? j.importSpecifier(j.identifier('Hit')) : s
+            );
+      }
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -1119,5 +1217,5 @@ export default function transform(
       );
     });
 
-  return root.toSource(printOptions);
+  return printSource(root, j, printOptions);
 }
