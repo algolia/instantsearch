@@ -1294,6 +1294,85 @@ describe('AbstractChat.processStreamWithCallbacks', () => {
       expect(setup.sendMessages).toHaveBeenCalledTimes(1);
     });
 
+    describe('a pending continuation decision when stopped', () => {
+      function setupPendingDecision(decision: Promise<boolean>) {
+        let chat!: TestChat;
+        let submitResult!: () => Promise<void>;
+        const asked = deferred<undefined>();
+        const onError = jest.fn();
+        const sendAutomaticallyWhen = jest.fn(() => {
+          asked.resolve(undefined);
+          return decision;
+        });
+        const setup = createTestSetup({
+          chunksByRequest: [
+            [
+              startChunk('assistant-1'),
+              {
+                type: 'tool-input-available',
+                toolName: 'search',
+                toolCallId: 'call-1',
+                input: {},
+              },
+              finishChunk(),
+            ],
+            [startChunk('assistant-2'), finishChunk()],
+          ],
+          onToolCall: ({ toolCall }) => {
+            submitResult = () =>
+              chat.addToolResult({
+                tool: toolCall.toolName,
+                toolCallId: toolCall.toolCallId,
+                output: { ok: true },
+              });
+          },
+          onError,
+          sendAutomaticallyWhen,
+        });
+        chat = setup.chat;
+
+        return {
+          ...setup,
+          asked,
+          onError,
+          sendAutomaticallyWhen,
+          submitResult: () => submitResult(),
+        };
+      }
+
+      it('does not continue when stop cancels the decision', async () => {
+        const decision = deferred<boolean>();
+        const setup = setupPendingDecision(decision.promise);
+        await setup.chat.sendMessage({ text: 'search' });
+        const result = setup.submitResult();
+        await setup.asked.promise;
+
+        await setup.chat.stop();
+        decision.resolve(true);
+        await result;
+
+        expect(setup.state.status).toBe('ready');
+        expect(setup.sendMessages).toHaveBeenCalledTimes(1);
+        expect(setup.sendAutomaticallyWhen).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not fail when the cancelled decision rejects', async () => {
+        const decision = deferred<boolean>();
+        const setup = setupPendingDecision(decision.promise);
+        await setup.chat.sendMessage({ text: 'search' });
+        const result = setup.submitResult();
+        await setup.asked.promise;
+
+        await setup.chat.stop();
+        decision.reject(new Error('decision failed'));
+        await result;
+
+        expect(setup.state.status).toBe('ready');
+        expect(setup.onError).not.toHaveBeenCalled();
+        expect(setup.sendMessages).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('does not let a detached response overwrite its replacement message', async () => {
       let chat!: TestChat;
       const replacementMessage: UIMessage = {

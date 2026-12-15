@@ -609,6 +609,13 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     // included) has not settled yet: the status alone reads `ready` between
     // the steps of a turn.
     let pendingTurns = 0;
+    // Settles a pending asynchronous continuation decision as `false`, so an
+    // interrupted reply does not start another request.
+    const pendingContinuationCancels = new Set<() => void>();
+    const cancelPendingContinuations = () => {
+      pendingContinuationCancels.forEach((cancel) => cancel());
+      pendingContinuationCancels.clear();
+    };
     // Bumped when the counted turns stop mattering (cleared conversation,
     // replaced chat instance), so that their end no longer changes the count.
     let turnEpoch = 0;
@@ -808,11 +815,11 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         return;
       }
 
-      // Stop the reply in progress, which pauses the queue. A queue already
-      // paused by Stop or an error keeps its paused turn as it is.
-      if (isReplyRunning()) {
-        stop();
-      }
+      // Stop the reply in progress, and cancel a continuation decision left
+      // pending by an earlier Stop that the chat can hold without reading as
+      // running (a provided chat's late tool result). Either would start a
+      // request in front of the chosen message.
+      stop();
 
       const [chosen] = queue.splice(index, 1);
       queue.unshift(chosen);
@@ -855,7 +862,12 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     const stop = () => {
       isQueuePaused = true;
       isPausedTurnSettling = true;
+      // Retires turns that started before Stop from the rejection guard: a
+      // send still reading a file rejects without a status change and must
+      // not pause the queue again after Send now or a later send resumed it.
+      statusChanges++;
       pausedToolCallIds = unansweredToolCallIds();
+      cancelPendingContinuations();
       return _chatInstance.stop();
     };
 
@@ -872,6 +884,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       // The drain that the `ready` status of `stop` schedules runs later and
       // finds the queue empty.
       dropQueue();
+      cancelPendingContinuations();
       const status = _chatInstance.status;
       if (status === 'submitted' || status === 'streaming') {
         _chatInstance.stop();
@@ -1287,7 +1300,24 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           return typeof shouldSend === 'boolean'
             ? shouldSend
             : _chatInstance === chat
-              ? trackTurn(() => shouldSend, false)
+              ? trackTurn(() => {
+                  let cancel!: () => void;
+                  const cancelled = new Promise<false>((resolve) => {
+                    cancel = () => resolve(false);
+                  });
+                  const decision = Promise.resolve(shouldSend);
+                  pendingContinuationCancels.add(cancel);
+                  return Promise.race([decision, cancelled]).then(
+                    (shouldContinue) => {
+                      pendingContinuationCancels.delete(cancel);
+                      return shouldContinue;
+                    },
+                    (error) => {
+                      pendingContinuationCancels.delete(cancel);
+                      throw error;
+                    }
+                  );
+                }, false)
               : shouldSend;
         },
         transport,
@@ -1453,6 +1483,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         const previousChatInstance = _chatInstance;
         _chatInstance = makeChatInstance(instantSearchInstance);
         if (_chatInstance !== previousChatInstance) {
+          cancelPendingContinuations();
           forgetPendingTurns();
         }
 
@@ -1736,6 +1767,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       dispose() {
         deferredValidateEntryPoints.cancel();
         feedbackAbortController?.abort();
+        cancelPendingContinuations();
         unsubscribeChatCallbacks();
         renderQueue = noop;
         dropQueue();

@@ -150,6 +150,12 @@ describe('Chat', () => {
                 
               </div>
               <div
+                aria-atomic="true"
+                aria-live="polite"
+                class="ais-ChatMessages-status"
+                role="status"
+              />
+              <div
                 aria-label="Conversation"
                 class="ais-ChatMessages-scroll ais-Scrollbar"
                 role="region"

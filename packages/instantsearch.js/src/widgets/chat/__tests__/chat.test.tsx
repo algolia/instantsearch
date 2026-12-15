@@ -1021,21 +1021,18 @@ describe('chat', () => {
           (bubble) => [
             bubble.querySelector('.ais-ChatMessage-leading')!.textContent,
             bubble.querySelector('.ais-ChatMessage-message')!.textContent,
-            bubble
-              .querySelector('.ais-ChatMessage-removeQueued')!
-              .getAttribute('aria-label'),
-            bubble
-              .querySelector('.ais-ChatMessage-sendQueuedNow')!
-              .getAttribute('aria-label'),
+            ...Array.from(
+              bubble.querySelectorAll('.ais-ChatMessage-action')
+            ).map((button) => button.getAttribute('aria-label')),
           ]
         )
       ).toEqual([
-        ['En attente', 'second', 'Retirer : second', 'Envoyer : second'],
+        ['En attente', 'second', 'Envoyer : second', 'Retirer : second'],
         [
           'En attente',
           'Message en attente',
-          'Retirer : Message en attente',
           'Envoyer : Message en attente',
+          'Retirer : Message en attente',
         ],
       ]);
     });

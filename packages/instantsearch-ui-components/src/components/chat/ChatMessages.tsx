@@ -1082,6 +1082,22 @@ export function createChatMessagesComponent({
     });
     const [queuedMessageAnnouncement, setQueuedMessageAnnouncement] =
       useState('');
+    // Bumped by each send so clearing the region and filling it again in the
+    // same render still changes its text for a live region.
+    const [
+      queuedMessageAnnouncementVersion,
+      setQueuedMessageAnnouncementVersion,
+    ] = useState(0);
+    useEffect(() => {
+      if (queuedMessageAnnouncementVersion === 0) {
+        return;
+      }
+      const timer = setTimeout(
+        () => setQueuedMessageAnnouncement(translations.queuedMessageSentText!),
+        0
+      );
+      return () => clearTimeout(timer);
+    }, [queuedMessageAnnouncementVersion, translations.queuedMessageSentText]);
     useEffect(() => {
       if (!queuedMessageAnnouncement) {
         return;
@@ -1096,7 +1112,7 @@ export function createChatMessagesComponent({
     // second send inside the notice window must still be heard.
     const announceQueuedMessageSent = () => {
       setQueuedMessageAnnouncement('');
-      setTimeout(() => setQueuedMessageAnnouncement(queuedMessageSentText!), 0);
+      setQueuedMessageAnnouncementVersion((version) => version + 1);
     };
     const activePart =
       isProcessing && lastMessage?.role === 'assistant' ? lastPart : undefined;
@@ -1183,7 +1199,6 @@ export function createChatMessagesComponent({
       queuedMessageStatusText,
       removeQueuedMessageLabel,
       sendQueuedMessageNowLabel,
-      queuedMessageSentText,
     } = translations;
     const QueuedMessageStatus = useMemo(
       () => () => <span>{queuedMessageStatusText}</span>,
@@ -1208,16 +1223,14 @@ export function createChatMessagesComponent({
         >
           {statusAnnouncement}
         </div>
-        {queuedMessageAnnouncement ? (
-          <div
-            className={cx(cssClasses.status)}
-            role="status"
-            aria-live="polite"
-            aria-atomic="true"
-          >
-            {queuedMessageAnnouncement}
-          </div>
-        ) : null}
+        <div
+          className={cx(cssClasses.status)}
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {queuedMessageAnnouncement || null}
+        </div>
         <div
           className={cx(cssClasses.scroll)}
           ref={scrollRef}

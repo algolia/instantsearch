@@ -172,6 +172,9 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
 
   private activeResponse: ResponseRecord | null = null;
   private latestResponse: ResponseRecord | null = null;
+  // Settles a pending asynchronous continuation decision as `false`, so a
+  // stopped reply does not start another request.
+  private pendingContinuationCancels = new Set<() => void>();
   private responsesByToolCallId = new Map<string, Set<ResponseRecord>>();
   private responseByMessage = new WeakMap<TUIMessage, ResponseRecord>();
   private restoredToolCalls: Map<string, Set<string>> | undefined;
@@ -728,21 +731,37 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
 
     if (!this.sendAutomaticallyWhen) return Promise.resolve();
 
-    return Promise.resolve()
-      .then(() =>
-        this.sendAutomaticallyWhen!({
-          messages: this.messages,
-        })
-      )
-      .then((shouldSend) => {
-        if (response) {
-          this.pruneDetachedResponse(response);
-          if (response.isRetired) return undefined;
-        }
-        return shouldSend
-          ? this.makeRequest({ trigger: 'submit-message' })
-          : undefined;
+    let cancel!: () => void;
+    const cancelled = new Promise<false>((resolve) => {
+      cancel = () => resolve(false);
+    });
+    this.pendingContinuationCancels.add(cancel);
+    const clearCancel = () => {
+      this.pendingContinuationCancels.delete(cancel);
+    };
+    const decision = Promise.resolve().then(() =>
+      this.sendAutomaticallyWhen!({
+        messages: this.messages,
       })
+    );
+
+    return Promise.race([decision, cancelled])
+      .then(
+        (shouldSend) => {
+          clearCancel();
+          if (response) {
+            this.pruneDetachedResponse(response);
+            if (response.isRetired) return undefined;
+          }
+          return shouldSend
+            ? this.makeRequest({ trigger: 'submit-message' })
+            : undefined;
+        },
+        (error) => {
+          clearCancel();
+          throw error;
+        }
+      )
       .catch((error) => {
         if (response) {
           this.pruneDetachedResponse(response);
@@ -935,6 +954,8 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       this.activeResponse = null;
       response.abortController.abort();
     }
+    this.pendingContinuationCancels.forEach((cancel) => cancel());
+    this.pendingContinuationCancels.clear();
     this.setStatus({ status: 'ready' });
     return Promise.resolve();
   };

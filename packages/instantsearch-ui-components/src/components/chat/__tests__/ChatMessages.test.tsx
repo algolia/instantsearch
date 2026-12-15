@@ -72,6 +72,12 @@ describe('ChatMessages', () => {
             
           </div>
           <div
+            aria-atomic="true"
+            aria-live="polite"
+            class="ais-ChatMessages-status"
+            role="status"
+          />
+          <div
             aria-label="Conversation"
             class="ais-ChatMessages-scroll ais-Scrollbar"
             role="region"
@@ -155,6 +161,12 @@ describe('ChatMessages', () => {
           >
             
           </div>
+          <div
+            aria-atomic="true"
+            aria-live="polite"
+            class="ais-ChatMessages-status"
+            role="status"
+          />
           <div
             aria-label="Conversation"
             class="ais-ChatMessages-scroll ais-Scrollbar"
@@ -1852,6 +1864,12 @@ describe('ChatMessages', () => {
             
           </div>
           <div
+            aria-atomic="true"
+            aria-live="polite"
+            class="ais-ChatMessages-status"
+            role="status"
+          />
+          <div
             aria-label="Conversation"
             class="ais-ChatMessages-scroll ais-Scrollbar scroll"
             role="region"
@@ -3129,6 +3147,50 @@ describe('ChatMessages', () => {
       ).toBeInTheDocument();
     });
 
+    test('renders the send now control before the remove control', () => {
+      const { container } = render(
+        <ChatMessages
+          {...baseProps}
+          queuedMessages={[{ id: 'q1', text: 'second' }]}
+          onSendQueuedMessageNow={jest.fn()}
+          onRemoveQueuedMessage={jest.fn()}
+        />
+      );
+
+      const bubble = container.querySelector('.ais-ChatMessage--queued')!;
+      const buttons = Array.from(bubble.querySelectorAll('button'));
+      expect(buttons).toHaveLength(2);
+      expect(buttons[0]).toHaveClass('ais-ChatMessage-sendQueuedNow');
+      expect(buttons[1]).toHaveClass('ais-ChatMessage-removeQueued');
+    });
+
+    test('keeps the queued status region mounted while its text changes', async () => {
+      const { container } = render(
+        <ChatMessages
+          {...baseProps}
+          queuedMessages={[{ id: 'q1', text: 'second' }]}
+          onSendQueuedMessageNow={jest.fn()}
+        />
+      );
+      const getStatusRegions = () =>
+        Array.from(container.querySelectorAll('.ais-ChatMessages-status'));
+      expect(getStatusRegions()).toHaveLength(2);
+      const queuedStatus = getStatusRegions()[1];
+      expect(queuedStatus).toHaveAttribute('role', 'status');
+      expect(queuedStatus).toHaveTextContent('');
+
+      act(() => {
+        screen
+          .getByRole('button', { name: 'Send queued message now: second' })
+          .click();
+      });
+
+      await waitFor(() =>
+        expect(queuedStatus).toHaveTextContent('Queued message sent.')
+      );
+      expect(getStatusRegions()[1]).toBe(queuedStatus);
+    });
+
     test('moves focus to the next send now button after sending one', () => {
       function SendNowHarness() {
         const [queue, setQueue] = useState(['second', 'third']);
@@ -3190,6 +3252,36 @@ describe('ChatMessages', () => {
       expect(
         screen.getByRole('button', { name: 'Send queued message now: second' })
       ).toHaveFocus();
+    });
+
+    test('moves focus to the composer when the only queued message is sent', () => {
+      function SingleQueueHarness() {
+        const [queue, setQueue] = useState(['second']);
+
+        return (
+          <div className="ais-Chat">
+            <ChatMessages
+              {...baseProps}
+              queuedMessages={queue.map((text) => ({ id: text, text }))}
+              onSendQueuedMessageNow={(id) =>
+                setQueue((current) => current.filter((text) => text !== id))
+              }
+            />
+            <textarea className="ais-ChatPrompt-textarea" />
+          </div>
+        );
+      }
+
+      const { container } = render(<SingleQueueHarness />);
+
+      act(() => {
+        screen
+          .getByRole('button', { name: 'Send queued message now: second' })
+          .click();
+      });
+
+      expect(container.querySelector('.ais-ChatMessage--queued')).toBeNull();
+      expect(container.querySelector('textarea')).toHaveFocus();
     });
 
     test('moves focus to the next queued message after a removal', () => {
@@ -3270,6 +3362,105 @@ describe('ChatMessages', () => {
       const { container } = render(<ChatMessages {...baseProps} />);
 
       expect(container.querySelector('.ais-ChatMessage--queued')).toBeNull();
+    });
+
+    describe('queued message announcement timers', () => {
+      beforeEach(() => {
+        jest.useFakeTimers();
+      });
+
+      afterEach(() => {
+        jest.useRealTimers();
+      });
+
+      function renderQueued() {
+        return render(
+          <ChatMessages
+            {...baseProps}
+            queuedMessages={[{ id: 'q1', text: 'second' }]}
+            onSendQueuedMessageNow={jest.fn()}
+          />
+        );
+      }
+
+      const clickSendNow = () => {
+        act(() => {
+          screen
+            .getByRole('button', { name: 'Send queued message now: second' })
+            .click();
+        });
+      };
+
+      test('clears a pending announcement on unmount', () => {
+        const { unmount } = renderQueued();
+        clickSendNow();
+        expect(jest.getTimerCount()).toBe(1);
+
+        unmount();
+
+        expect(jest.getTimerCount()).toBe(0);
+        act(() => {
+          jest.advanceTimersByTime(1000);
+        });
+      });
+
+      test('keeps the announcement when send now is clicked again before it shows', () => {
+        const { container } = renderQueued();
+        const status = container.querySelectorAll(
+          '.ais-ChatMessages-status'
+        )[1];
+
+        act(() => {
+          const button = screen.getByRole('button', {
+            name: 'Send queued message now: second',
+          });
+          button.click();
+          button.click();
+        });
+        expect(jest.getTimerCount()).toBe(1);
+
+        act(() => {
+          jest.advanceTimersByTime(0);
+        });
+        expect(status).toHaveTextContent('Queued message sent.');
+
+        act(() => {
+          jest.advanceTimersByTime(1000);
+        });
+        expect(status).toHaveTextContent('');
+      });
+
+      test('announces again after a click inside the notice window', () => {
+        const { container } = renderQueued();
+        const status = container.querySelectorAll(
+          '.ais-ChatMessages-status'
+        )[1];
+
+        clickSendNow();
+        act(() => {
+          jest.advanceTimersByTime(0);
+        });
+        expect(status).toHaveTextContent('Queued message sent.');
+
+        act(() => {
+          jest.advanceTimersByTime(500);
+        });
+        clickSendNow();
+        expect(status).toHaveTextContent('');
+        act(() => {
+          jest.advanceTimersByTime(0);
+        });
+        expect(status).toHaveTextContent('Queued message sent.');
+
+        act(() => {
+          jest.advanceTimersByTime(999);
+        });
+        expect(status).toHaveTextContent('Queued message sent.');
+        act(() => {
+          jest.advanceTimersByTime(1);
+        });
+        expect(status).toHaveTextContent('');
+      });
     });
   });
 });
