@@ -39,6 +39,7 @@ type ResponseOutcome = 'active' | 'succeeded' | 'aborted' | 'failed';
 type ResponseRecord = {
   abortController: AbortController;
   messageId?: string;
+  stopGeneration: number;
   outcome: ResponseOutcome;
   isRetired: boolean;
   requiredToolCallIds: Set<string>;
@@ -716,7 +717,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
 
   private continueResponse(
     response?: ResponseRecord,
-    stopGeneration = this.stopGeneration
+    stopGeneration = response?.stopGeneration ?? this.stopGeneration
   ): Promise<void> {
     if (response) {
       this.pruneDetachedResponse(response);
@@ -1020,6 +1021,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     }
     const response: ResponseRecord = {
       abortController: new AbortController(),
+      stopGeneration: this.stopGeneration,
       outcome: 'active',
       isRetired: false,
       requiredToolCallIds: new Set(),

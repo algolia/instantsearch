@@ -3348,12 +3348,9 @@ describe('connectChat queue for sends made while a reply runs', () => {
       expect(sendMessages).toHaveBeenCalledTimes(2);
     });
 
-    it('cancels a pending continuation started after Stop by a late tool result in a provided chat', async () => {
-      let resolvePredicate!: (value: boolean) => void;
+    it('ignores a late continuation after Stop and still sends the chosen message in a provided chat', async () => {
       let chat!: Chat<UIMessage>;
-      const predicate = jest.fn(
-        () => new Promise<boolean>((resolve) => (resolvePredicate = resolve))
-      );
+      const predicate = jest.fn(() => new Promise<boolean>(() => {}));
       const created = setup({}, {
         sendAutomaticallyWhen: predicate,
         onToolCall: () => undefined,
@@ -3382,19 +3379,63 @@ describe('connectChat queue for sends made while a reply runs', () => {
         toolCallId: 'call-1',
         output: { ok: true },
       } as any);
-      await waitFor(() => expect(predicate).toHaveBeenCalled());
+      await tick();
+      expect(predicate).not.toHaveBeenCalled();
 
       const [second] = getRenderState().queuedMessages;
       getRenderState().sendQueuedMessageNow(second.id);
       await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
 
       await tick();
-      resolvePredicate(true);
-      await tick();
       await tick();
 
       expect(sendMessages).toHaveBeenCalledTimes(2);
       expect(sentTexts()).toEqual(['first', 'second']);
+    });
+
+    it('does not continue a stopped reply when its late tool result arrives after Send now', async () => {
+      const { chat, getRenderState, sentTexts, sendMessages, replies } = setup(
+        {},
+        {
+          sendAutomaticallyWhen: () => true,
+          onToolCall: () => undefined,
+        } as any
+      );
+
+      getRenderState().sendMessage({ text: 'first' });
+      await waitFor(() => expect(replies).toHaveLength(1));
+      replies[0].enqueue(toolCall);
+      await waitFor(() =>
+        expect(JSON.stringify(chat.messages)).toContain('call-1')
+      );
+      getRenderState().sendMessage({ text: 'second' });
+      getRenderState().sendMessage({ text: 'third' });
+      await waitFor(() =>
+        expect(getRenderState().queuedMessages).toHaveLength(2)
+      );
+      replies[0].enqueue({ type: 'finish' });
+      replies[0].close();
+      await waitFor(() => expect(chat.status).toBe('ready'));
+      await tick();
+
+      const [second] = getRenderState().queuedMessages;
+      getRenderState().sendQueuedMessageNow(second.id);
+      await waitFor(() => expect(sendMessages).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(replies).toHaveLength(2));
+
+      chat.addToolResult({
+        tool: 'demo',
+        toolCallId: 'call-1',
+        output: { ok: true },
+      } as any);
+      await tick();
+
+      replies[1].enqueue({ type: 'finish' });
+      replies[1].close();
+      await waitFor(() =>
+        expect(sentTexts()).toEqual(['first', 'second', 'third'])
+      );
+      expect(sendMessages).toHaveBeenCalledTimes(3);
     });
 
     it('cancels a decision pending on a restored tool call of a provided chat on clear', async () => {
