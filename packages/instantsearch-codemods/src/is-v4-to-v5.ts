@@ -1,5 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import addWidgetToAddWidgets from './addWidget-to-addWidgets';
+import {
+  ensureSatisfiesExpressionType,
+  printSource,
+} from './ensureSatisfiesExpressionType';
 
 import type { API, Collection, FileInfo, Options } from 'jscodeshift';
 
@@ -127,6 +131,9 @@ const HAS_NO_RESULTS_CONNECTORS =
 
 const todo = (text: string) => `TODO(instantsearch v5): ${text}`;
 
+const hasOwn = (object: Record<string, unknown>, key: string) =>
+  Object.prototype.hasOwnProperty.call(object, key);
+
 export default function transform(
   file: FileInfo,
   api: API,
@@ -134,6 +141,8 @@ export default function transform(
 ): string | undefined {
   const { jscodeshift: j } = api;
   const printOptions = options.printOptions || { quote: 'single' };
+
+  ensureSatisfiesExpressionType(j);
 
   // Only touch files that look like they use InstantSearch.
   if (!/instantsearch|algoliasearch/i.test(file.source)) {
@@ -289,7 +298,7 @@ export default function transform(
     collection
       .filter(
         (path: any) =>
-          path.node.name in IDENTIFIER_RENAMES &&
+          hasOwn(IDENTIFIER_RENAMES, path.node.name) &&
           !(
             keepExperimentalAutocompleteName &&
             path.node.name === 'AisExperimentalAutocomplete'
@@ -390,35 +399,311 @@ export default function transform(
     });
 
   // ---------------------------------------------------------------------------
-  // 4. `Hits` type -> `Hit[]`
+  // 4. `Hits` type -> `Hit[]`. `Hits` is also a React component, so only
+  //    replace the import when it is used as a type, and keep it when the
+  //    component is still rendered.
   // ---------------------------------------------------------------------------
+  const hitsImports: Array<{
+    declaration: any;
+    specifier: any;
+    localName: string;
+  }> = [];
+  let existingHitLocalName: string | undefined;
   root
     .find(j.ImportDeclaration)
     .filter((path) => isInstantSearchSource(path.node.source.value))
     .forEach((path) => {
-      const specifiers = path.node.specifiers || [];
-      const hitsSpecifier = specifiers.find(
-        (s: any) =>
-          s.type === 'ImportSpecifier' &&
-          s.imported.name === 'Hits' &&
-          (!s.local || s.local.name === 'Hits')
-      );
-      if (hitsSpecifier) {
-        const hasHit = specifiers.some(
-          (s: any) => s.type === 'ImportSpecifier' && s.imported.name === 'Hit'
+      (path.node.specifiers || []).forEach((specifier: any) => {
+        if (specifier.type !== 'ImportSpecifier') return;
+        if (specifier.imported.name === 'Hits') {
+          hitsImports.push({
+            declaration: path.node,
+            specifier,
+            localName: (specifier.local || specifier.imported).name,
+          });
+        } else if (specifier.imported.name === 'Hit' && !existingHitLocalName) {
+          existingHitLocalName = (specifier.local || specifier.imported).name;
+        }
+      });
+    });
+
+  if (hitsImports.length > 0) {
+    const localNames = new Set(hitsImports.map((entry) => entry.localName));
+
+    // Names already bound in the file, so generating a `Hit` import can't
+    // shadow or duplicate an existing binding.
+    const bindingNames = new Set<string>();
+    const collectPatternNames = (pattern: any) => {
+      if (!pattern) return;
+      if (pattern.type === 'Identifier') {
+        bindingNames.add(pattern.name);
+      } else if (pattern.type === 'ObjectPattern') {
+        pattern.properties.forEach((prop: any) =>
+          collectPatternNames(
+            prop.type === 'RestElement' ? prop.argument : prop.value
+          )
         );
-        path.node.specifiers = hasHit
-          ? specifiers.filter((s) => s !== hitsSpecifier)
-          : specifiers.map((s) =>
-              s === hitsSpecifier ? j.importSpecifier(j.identifier('Hit')) : s
-            );
+      } else if (pattern.type === 'ArrayPattern') {
+        pattern.elements.forEach(collectPatternNames);
+      } else if (
+        pattern.type === 'AssignmentPattern' ||
+        pattern.type === 'RestElement'
+      ) {
+        collectPatternNames(
+          pattern.type === 'AssignmentPattern' ? pattern.left : pattern.argument
+        );
+      }
+    };
+    root.find(j.ImportDeclaration).forEach((path) => {
+      (path.node.specifiers || []).forEach((specifier: any) => {
+        bindingNames.add((specifier.local || specifier.imported).name);
+      });
+    });
+    root.find(j.VariableDeclarator).forEach((path) => {
+      collectPatternNames(path.node.id);
+    });
+    [
+      j.FunctionDeclaration,
+      j.FunctionExpression,
+      j.ArrowFunctionExpression,
+    ].forEach((type) => {
+      (root as any).find(type).forEach((path: any) => {
+        if (path.node.id) collectPatternNames(path.node.id);
+        path.node.params.forEach(collectPatternNames);
+      });
+    });
+    [j.ClassDeclaration, j.ClassExpression].forEach((type) => {
+      (root as any).find(type).forEach((path: any) => {
+        if (path.node.id) bindingNames.add(path.node.id.name);
+      });
+    });
+    [j.TSTypeAliasDeclaration, j.TSInterfaceDeclaration, j.TSEnumDeclaration]
+      .filter(Boolean)
+      .forEach((type: any) => {
+        root.find(type).forEach((path: any) => {
+          if (path.node.id) bindingNames.add(path.node.id.name);
+        });
+      });
+    if (j.TSTypeParameter) {
+      root.find(j.TSTypeParameter as any).forEach((path: any) => {
+        if (typeof path.node.name === 'string') {
+          bindingNames.add(path.node.name);
+        } else if (path.node.name?.name) {
+          bindingNames.add(path.node.name.name);
+        }
+      });
+    }
+
+    const pickLocalName = (base: string) => {
+      if (!bindingNames.has(base)) {
+        bindingNames.add(base);
+        return base;
+      }
+      let suffix = 1;
+      let candidate = `${base}_`;
+      while (bindingNames.has(candidate)) {
+        suffix += 1;
+        candidate = `${base}_${suffix}`;
+      }
+      bindingNames.add(candidate);
+      return candidate;
+    };
+
+    /** Whether `name` is shadowed by a type parameter enclosing `path`. */
+    const isShadowedByTypeParameter = (path: any, name: string) => {
+      for (let current = path.parent; current; current = current.parent) {
+        const node = current.node;
+        if (!node) continue;
+        const params =
+          node.type === 'TSTypeParameterDeclaration'
+            ? node.params
+            : node.typeParameters?.type === 'TSTypeParameterDeclaration'
+              ? node.typeParameters.params
+              : undefined;
+        if (
+          params &&
+          params.some(
+            (param: any) =>
+              (typeof param.name === 'string'
+                ? param.name
+                : param.name?.name) === name
+          )
+        ) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    /** Whether `name` is referenced as a runtime value rather than a type or key. */
+    const isUsedAsValue = (name: string) => {
+      const isJsxUse =
         root
-          .find(j.TSTypeReference, { typeName: { name: 'Hits' } })
-          .replaceWith(() =>
-            j.tsArrayType(j.tsTypeReference(j.identifier('Hit')))
+          .find(j.JSXIdentifier, { name })
+          .filter((p: any) => p.parent.node.type !== 'JSXAttribute')
+          .size() > 0;
+      if (isJsxUse) return true;
+
+      const isKeyOrDeclarationName = (parent: any, node: any) => {
+        if (parent.type === 'TSQualifiedName') return true;
+        if (parent.type === 'TSTypeReference' && parent.typeName === node) {
+          return true;
+        }
+        if (
+          (parent.type === 'TSPropertySignature' ||
+            parent.type === 'TSMethodSignature' ||
+            parent.type === 'TSEnumMember') &&
+          parent.key === node &&
+          !parent.computed
+        ) {
+          return true;
+        }
+        if (
+          (parent.type === 'ClassDeclaration' ||
+            parent.type === 'ClassExpression' ||
+            parent.type === 'FunctionDeclaration' ||
+            parent.type === 'FunctionExpression' ||
+            parent.type === 'TSInterfaceDeclaration' ||
+            parent.type === 'TSTypeAliasDeclaration' ||
+            parent.type === 'TSEnumDeclaration') &&
+          parent.id === node
+        ) {
+          return true;
+        }
+        if (
+          parent.type === 'TSTypeParameter' &&
+          (parent.name === node || parent.id === node)
+        ) {
+          return true;
+        }
+        if (
+          parent.type === 'TSTypeParameterDeclaration' &&
+          parent.params.includes(node)
+        ) {
+          return true;
+        }
+        if (parent.type === 'VariableDeclarator' && parent.id === node) {
+          return true;
+        }
+        if (
+          parent.type === 'TSExpressionWithTypeArguments' &&
+          parent.expression === node
+        ) {
+          return true;
+        }
+        return false;
+      };
+
+      return (
+        root
+          .find(j.Identifier, { name })
+          .filter((p: any) => {
+            const parent = p.parent.node;
+            if (
+              parent.type === 'ImportSpecifier' ||
+              parent.type === 'ImportDefaultSpecifier' ||
+              parent.type === 'ImportNamespaceSpecifier'
+            ) {
+              return false;
+            }
+            if (
+              (parent.type === 'MemberExpression' ||
+                parent.type === 'OptionalMemberExpression') &&
+              parent.property === p.node &&
+              !parent.computed
+            ) {
+              return false;
+            }
+            if (
+              (parent.type === 'Property' ||
+                parent.type === 'ObjectProperty' ||
+                parent.type === 'ObjectMethod' ||
+                parent.type === 'ClassMethod' ||
+                parent.type === 'ClassProperty' ||
+                parent.type === 'MethodDefinition' ||
+                parent.type === 'PropertyDefinition') &&
+              parent.key === p.node &&
+              !parent.computed &&
+              !parent.shorthand
+            ) {
+              return false;
+            }
+            return !isKeyOrDeclarationName(parent, p.node);
+          })
+          .size() > 0
+      );
+    };
+
+    const componentLocalNames = new Set<string>();
+    localNames.forEach((name) => {
+      if (isUsedAsValue(name)) componentLocalNames.add(name);
+    });
+
+    const hitTargets = new Map<string, string>();
+    const getHitTarget = (localName: string) => {
+      if (hitTargets.has(localName)) return hitTargets.get(localName)!;
+      let target: string;
+      if (existingHitLocalName) {
+        target = existingHitLocalName;
+      } else if (localName !== 'Hits' && !componentLocalNames.has(localName)) {
+        // Replace the import specifier, keeping the alias:
+        // `Hits as SearchHits` -> `Hit as SearchHits`.
+        target = localName;
+      } else {
+        // `Hits` itself, or the import is kept for the component, so the
+        // `Hit` import needs a name that doesn't collide with it.
+        target = pickLocalName('Hit');
+      }
+      hitTargets.set(localName, target);
+      return target;
+    };
+
+    const replacedLocalNames = new Set<string>();
+    root
+      .find(j.TSTypeReference)
+      .filter((path: any) => {
+        const typeName = path.node.typeName;
+        return (
+          typeName.type === 'Identifier' &&
+          localNames.has(typeName.name) &&
+          !isShadowedByTypeParameter(path, typeName.name)
+        );
+      })
+      .forEach((path: any) => {
+        const name = path.node.typeName.name;
+        const target = getHitTarget(name);
+        replacedLocalNames.add(name);
+        path.replace(j.tsArrayType(j.tsTypeReference(j.identifier(target))));
+      });
+
+    hitsImports.forEach(({ declaration, specifier, localName }) => {
+      if (!replacedLocalNames.has(localName)) return;
+      const specifiers = declaration.specifiers || [];
+      if (!specifiers.includes(specifier)) return;
+      const target = getHitTarget(localName);
+      const hitSpecifier = (local: string) =>
+        local === 'Hit'
+          ? j.importSpecifier(j.identifier('Hit'))
+          : j.importSpecifier(j.identifier('Hit'), j.identifier(local));
+      if (componentLocalNames.has(localName)) {
+        // Keep the `Hits` component import and add `Hit` for the type.
+        if (!existingHitLocalName) {
+          specifiers.splice(
+            specifiers.indexOf(specifier) + 1,
+            0,
+            hitSpecifier(target)
           );
+        }
+      } else {
+        const local = localName === 'Hits' ? target : localName;
+        declaration.specifiers = existingHitLocalName
+          ? specifiers.filter((s: any) => s !== specifier)
+          : specifiers.map((s: any) =>
+              s === specifier ? hitSpecifier(local) : s
+            );
       }
     });
+  }
 
   // ---------------------------------------------------------------------------
   // 5. Deep imports: `instantsearch.js` only exposes its root. React and Vue
@@ -455,9 +740,14 @@ export default function transform(
         .replace(/^instantsearch\.js(\/(es|cjs))?\/?/, '')
         .replace(/\.js$/, '')
         .replace(/(^|\/)index$/, '');
-      const renames = RENAMED_EXPORTS[deepPath.replace(/^lib\//, '')] || {};
+      const renameKey = deepPath.replace(/^lib\//, '');
+      const renames = hasOwn(RENAMED_EXPORTS, renameKey)
+        ? RENAMED_EXPORTS[renameKey]
+        : {};
       const defaultName =
-        DEEP_DEFAULT_EXPORTS[deepPath] || entryModuleExport(deepPath);
+        (hasOwn(DEEP_DEFAULT_EXPORTS, deepPath)
+          ? DEEP_DEFAULT_EXPORTS[deepPath]
+          : undefined) || entryModuleExport(deepPath);
       const specifiers: any[] = path.node.specifiers || [];
       const source =
         JS_ONLY_PATHS.test(deepPath) ||
@@ -482,7 +772,7 @@ export default function transform(
       specifiers
         .filter((s) => s.type === 'ImportNamespaceSpecifier')
         .forEach((s) => {
-          if (renames.history) {
+          if (hasOwn(renames, 'history')) {
             routersLocals.add(s.local.name);
           }
           root
@@ -490,7 +780,7 @@ export default function transform(
               object: { type: 'Identifier', name: s.local.name },
               computed: false,
             })
-            .filter((member: any) => member.node.property.name in renames)
+            .filter((member: any) => hasOwn(renames, member.node.property.name))
             .forEach((member: any) => {
               member.node.property = j.identifier(
                 renames[member.node.property.name]
@@ -503,7 +793,10 @@ export default function transform(
             })
             .forEach((declarator: any) => {
               declarator.node.id.properties
-                .filter((prop: any) => propertyName(prop)! in renames)
+                .filter((prop: any) => {
+                  const name = propertyName(prop);
+                  return name !== undefined && hasOwn(renames, name);
+                })
                 .forEach((prop: any) => {
                   const name = renames[propertyName(prop)!];
                   if (
@@ -521,7 +814,7 @@ export default function transform(
         if (s.type === 'ImportDefaultSpecifier') {
           return importSpecifier(defaultName!, s.local.name);
         }
-        if (s.type === 'ImportSpecifier' && s.imported.name in renames) {
+        if (s.type === 'ImportSpecifier' && hasOwn(renames, s.imported.name)) {
           return importSpecifier(
             renames[s.imported.name],
             (s.local || s.imported).name
@@ -587,8 +880,12 @@ export default function transform(
       node.object.type === 'Identifier' &&
       node.object.name === instantsearchLocal &&
       NAMESPACES.includes(node.property.name);
-    const exportName = (namespace: string, name: string) =>
-      (RENAMED_EXPORTS[namespace] || {})[name] || name;
+    const exportName = (namespace: string, name: string) => {
+      const renames = hasOwn(RENAMED_EXPORTS, namespace)
+        ? RENAMED_EXPORTS[namespace]
+        : {};
+      return hasOwn(renames, name) ? renames[name] : name;
+    };
 
     // `instantsearch.widgets.searchBox` -> `searchBox`
     root
@@ -1038,7 +1335,7 @@ export default function transform(
           s.type === 'ImportSpecifier' && REMOVED_EXPORTS.test(s.imported.name)
       );
       const generic = removed.filter(
-        (s: any) => !(s.imported.name in REMOVED_EXPORT_WORKAROUNDS)
+        (s: any) => !hasOwn(REMOVED_EXPORT_WORKAROUNDS, s.imported.name)
       );
       if (generic.length > 0) {
         addComment(
@@ -1051,7 +1348,7 @@ export default function transform(
         );
       }
       removed
-        .filter((s: any) => s.imported.name in REMOVED_EXPORT_WORKAROUNDS)
+        .filter((s: any) => hasOwn(REMOVED_EXPORT_WORKAROUNDS, s.imported.name))
         .forEach((s: any) =>
           addComment(path.node, REMOVED_EXPORT_WORKAROUNDS[s.imported.name])
         );
@@ -1069,5 +1366,5 @@ export default function transform(
       );
     });
 
-  return root.toSource(printOptions);
+  return printSource(root, j, printOptions, file.source);
 }

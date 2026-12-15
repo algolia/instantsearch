@@ -1,3 +1,7 @@
+import {
+  ensureSatisfiesExpressionType,
+  printSource,
+} from './ensureSatisfiesExpressionType';
 import { replaceImports } from './replaceImports';
 
 import type {
@@ -77,6 +81,7 @@ export default function transform(
   const printOptions = options.printOptions || {
     quote: 'single',
   };
+  ensureSatisfiesExpressionType(j);
   const root = j(file.source);
   const jsxElements = root.findJSXElements();
 
@@ -500,5 +505,5 @@ there : https://www.algolia.com/doc/guides/building-search-ui/upgrade-guides/rea
 it : https://www.algolia.com/doc/guides/building-search-ui/upgrade-guides/react-hooks/#replace-focusshortcuts-with-custom-code`,
   });
 
-  return root.toSource(printOptions);
+  return printSource(root, j, printOptions, file.source);
 }
