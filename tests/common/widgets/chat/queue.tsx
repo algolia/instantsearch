@@ -214,6 +214,49 @@ export function createQueueTests(
       expect(getSentTexts()).toEqual(['first', 'second', 'third']);
     });
 
+    test('sends the last queued message right away and moves focus to the one before it', async () => {
+      const { settle, send, getQueuedTexts, getSendNowButton, getSentTexts } =
+        await setupChatWithOpenReplies(setup, act);
+
+      await send('first');
+      await send('second');
+      await send('third');
+
+      userEvent.click(getSendNowButton('third'));
+      await settle();
+
+      expect(getSentTexts()).toEqual(['first', 'third']);
+      expect(getQueuedTexts()).toEqual(['second']);
+      expect(getSendNowButton('second')).toHaveFocus();
+    });
+
+    test('sends only the chosen message when the same Send now spot is clicked twice', async () => {
+      const { settle, send, getQueuedTexts, getSentTexts } =
+        await setupChatWithOpenReplies(setup, act);
+      const getLastSendNowButton = () =>
+        Array.from(
+          document.querySelectorAll<HTMLButtonElement>(
+            '.ais-ChatMessage-sendQueuedNow'
+          )
+        ).pop()!;
+
+      await send('first');
+      await send('second');
+      await send('third');
+
+      userEvent.click(getLastSendNowButton());
+      await settle();
+      expect(getLastSendNowButton().getAttribute('aria-label')).toBe(
+        'Send queued message now: second'
+      );
+      // The second click of a double click carries detail 2.
+      userEvent.click(getLastSendNowButton(), undefined, { clickCount: 1 });
+      await settle();
+
+      expect(getSentTexts()).toEqual(['first', 'third']);
+      expect(getQueuedTexts()).toEqual(['second']);
+    });
+
     test('removes a queued message and moves focus to the next one, then to the composer', async () => {
       const {
         replies,

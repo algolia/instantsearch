@@ -1356,6 +1356,95 @@ describe('AbstractChat.processStreamWithCallbacks', () => {
         expect(setup.sendAutomaticallyWhen).toHaveBeenCalledTimes(1);
       });
 
+      function setupAnsweredToolCall({
+        onFinish,
+        sendAutomaticallyWhen,
+      }: {
+        onFinish?: (chat: TestChat) => void;
+        sendAutomaticallyWhen: (chat: TestChat) => boolean | Promise<boolean>;
+      }) {
+        let chat!: TestChat;
+        const predicate = jest.fn(() => sendAutomaticallyWhen(chat));
+        const setup = createTestSetup({
+          chunksByRequest: [
+            [
+              startChunk('assistant-1'),
+              {
+                type: 'tool-input-available',
+                toolName: 'search',
+                toolCallId: 'call-1',
+                input: {},
+              },
+              finishChunk(),
+            ],
+            [startChunk('assistant-2'), finishChunk()],
+          ],
+          onToolCall: ({ toolCall }) =>
+            chat.addToolResult({
+              tool: toolCall.toolName,
+              toolCallId: toolCall.toolCallId,
+              output: { ok: true },
+            }),
+          onFinish: () => onFinish?.(chat),
+          sendAutomaticallyWhen: predicate,
+        });
+        chat = setup.chat;
+
+        return { ...setup, sendAutomaticallyWhen: predicate };
+      }
+
+      it('does not ask for a decision when stop runs before it is asked', async () => {
+        const setup = setupAnsweredToolCall({
+          onFinish: (chat) => {
+            Promise.resolve().then(() => chat.stop());
+          },
+          sendAutomaticallyWhen: () => true,
+        });
+
+        await setup.chat.sendMessage({ text: 'search' });
+
+        expect(setup.sendAutomaticallyWhen).not.toHaveBeenCalled();
+        expect(setup.sendMessages).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not continue when stop runs after the decision settles', async () => {
+        const setup = setupAnsweredToolCall({
+          sendAutomaticallyWhen: (chat) => {
+            Promise.resolve().then(() => chat.stop());
+            return true;
+          },
+        });
+
+        await setup.chat.sendMessage({ text: 'search' });
+
+        expect(setup.sendAutomaticallyWhen).toHaveBeenCalledTimes(1);
+        expect(setup.sendMessages).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not continue when the decision itself stops the chat', async () => {
+        const setup = setupAnsweredToolCall({
+          sendAutomaticallyWhen: (chat) => {
+            chat.stop();
+            return true;
+          },
+        });
+
+        await setup.chat.sendMessage({ text: 'search' });
+
+        expect(setup.sendMessages).toHaveBeenCalledTimes(1);
+      });
+
+      it('continues when nothing stops the decision', async () => {
+        const setup = setupAnsweredToolCall({
+          sendAutomaticallyWhen: () => true,
+        });
+
+        await setup.chat.sendMessage({ text: 'search' });
+
+        expect(setup.sendAutomaticallyWhen).toHaveBeenCalledTimes(1);
+        expect(setup.sendMessages).toHaveBeenCalledTimes(2);
+      });
+
       it('does not fail when the cancelled decision rejects', async () => {
         const decision = deferred<boolean>();
         const setup = setupPendingDecision(decision.promise);

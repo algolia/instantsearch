@@ -731,18 +731,26 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
 
     if (!this.sendAutomaticallyWhen) return Promise.resolve();
 
+    // Read before the decision is asked and again before its request starts:
+    // a stop in either gap comes too late to win the race below.
+    let isCancelled = false;
     let cancel!: () => void;
     const cancelled = new Promise<false>((resolve) => {
-      cancel = () => resolve(false);
+      cancel = () => {
+        isCancelled = true;
+        resolve(false);
+      };
     });
     this.pendingContinuationCancels.add(cancel);
     const clearCancel = () => {
       this.pendingContinuationCancels.delete(cancel);
     };
-    const decision = Promise.resolve().then(() =>
-      this.sendAutomaticallyWhen!({
-        messages: this.messages,
-      })
+    const decision = Promise.resolve().then(
+      () =>
+        !isCancelled &&
+        this.sendAutomaticallyWhen!({
+          messages: this.messages,
+        })
     );
 
     return Promise.race([decision, cancelled])
@@ -753,7 +761,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
             this.pruneDetachedResponse(response);
             if (response.isRetired) return undefined;
           }
-          return shouldSend
+          return shouldSend && !isCancelled
             ? this.makeRequest({ trigger: 'submit-message' })
             : undefined;
         },

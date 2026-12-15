@@ -593,8 +593,22 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       resolve?: (sent?: Promise<void>) => void;
       reject?: (error: unknown) => void;
     }> = [];
+    // The message Send now chose, waiting for the stopped reply to settle. It
+    // runs before the queue and is no longer listed: moving it to the front
+    // would move the bubbles under the user's focus and pointer.
+    let queuedNext: (typeof queue)[number] | undefined;
     let nextQueuedId = 0;
     let isQueuePaused = false;
+    // A paused queue lists the chosen message first again, so it can still be
+    // removed or sent later.
+    const pauseQueue = () => {
+      isQueuePaused = true;
+      if (queuedNext) {
+        queue.unshift(queuedNext);
+        queuedNext = undefined;
+        renderQueue();
+      }
+    };
     // Set when Stop or an error pauses the queue, cleared once no reply runs
     // or a regenerate replaces that reply.
     let isPausedTurnSettling = false;
@@ -649,7 +663,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     // The front item may run now. A handoff is not a message: it still applies
     // after Stop or an error, which pause the messages behind it.
     const canRunNext = (isUserSend: boolean) => {
-      const next = queue[0];
+      const next = queuedNext || queue[0];
       if (!next || isReplyRunning()) {
         return false;
       }
@@ -669,13 +683,14 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       if (!canRunNext(isUserSend)) {
         return;
       }
-      const next = queue.shift()!;
+      const next = queuedNext || queue.shift()!;
+      queuedNext = undefined;
       try {
         // Called before `resolve`, which a handoff does not have.
         const sent = next.run();
         next.resolve?.(sent);
       } catch (error) {
-        isQueuePaused = true;
+        pauseQueue();
         next.reject?.(error);
       }
       renderQueue();
@@ -741,7 +756,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
             epoch === turnEpoch &&
             statusChangesAtStart === statusChanges
           ) {
-            isQueuePaused = true;
+            pauseQueue();
           }
           settle();
           throw error;
@@ -763,7 +778,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       // starts again once it has.
       const resumesQueue = isQueuePaused;
       isQueuePaused = false;
-      if (!isReplyRunning() && queue.length === 0) {
+      if (!isReplyRunning() && queue.length === 0 && !queuedNext) {
         return dispatchSend(...args);
       }
       if (resumesQueue && isPausedTurnSettling) {
@@ -798,8 +813,17 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
 
     const removeQueuedMessage = (id: string) => {
       const index = queue.findIndex((queued) => queued.id === id);
-      if (index !== -1) {
-        queue.splice(index, 1)[0].resolve?.();
+      const removed =
+        queuedNext?.id === id
+          ? queuedNext
+          : index !== -1
+            ? queue.splice(index, 1)[0]
+            : undefined;
+      if (removed) {
+        if (removed === queuedNext) {
+          queuedNext = undefined;
+        }
+        removed.resolve?.();
         renderQueue();
         // The removed message may have been holding back a handoff, which
         // still runs while the messages behind it are paused.
@@ -808,10 +832,10 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     };
 
     const sendQueuedMessageNow = (id: string) => {
-      const index = queue.findIndex(
+      const chosen = queue.find(
         (queued) => queued.isMessage && queued.id === id
       );
-      if (index === -1) {
+      if (!chosen) {
         return;
       }
 
@@ -821,8 +845,13 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       // request in front of the chosen message.
       stop();
 
-      const [chosen] = queue.splice(index, 1);
-      queue.unshift(chosen);
+      // Render code run by the stop can change the queue.
+      const index = queue.indexOf(chosen);
+      if (index === -1) {
+        return;
+      }
+      queue.splice(index, 1);
+      queuedNext = chosen;
 
       // The chosen message is sent, so the queue resumes for it the way a send
       // after Stop does. It drains as a user send: the paused tool calls no
@@ -832,12 +861,13 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         releasedToolCallIds = pausedToolCallIds;
       }
 
-      renderQueue();
       drainQueue(true);
     };
 
     const dropQueue = () => {
       releasedToolCallIds = [];
+      queuedNext?.resolve?.();
+      queuedNext = undefined;
       if (queue.length > 0) {
         queue.splice(0).forEach((queued) => queued.resolve?.());
         renderQueue();
@@ -860,7 +890,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     };
 
     const stop = () => {
-      isQueuePaused = true;
+      pauseQueue();
       isPausedTurnSettling = true;
       // Retires turns that started before Stop from the rejection guard: a
       // send still reading a file rejects without a status change and must
@@ -885,10 +915,10 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       // finds the queue empty.
       dropQueue();
       cancelPendingContinuations();
-      const status = _chatInstance.status;
-      if (status === 'submitted' || status === 'streaming') {
-        _chatInstance.stop();
-      }
+      // Also when idle: a provided chat can hold a pending continuation
+      // decision without reading as running, which would start a request on
+      // the cleared conversation.
+      _chatInstance.stop();
       // The next send goes straight to the chat, which runs it once the
       // stopped reply has settled.
       forgetPendingTurns();
@@ -1590,7 +1620,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           }
           lastStatus = _chatInstance.status;
           if (statusChanged && _chatInstance.status === 'error') {
-            isQueuePaused = true;
+            pauseQueue();
             isPausedTurnSettling = true;
             pausedToolCallIds = unansweredToolCallIds();
           }

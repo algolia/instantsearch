@@ -3254,6 +3254,95 @@ describe('ChatMessages', () => {
       ).toHaveFocus();
     });
 
+    test('ignores the second click of a double click on Send now', () => {
+      jest.useFakeTimers();
+      try {
+        const onSendQueuedMessageNow = jest.fn();
+        const { container } = render(
+          <ChatMessages
+            {...baseProps}
+            queuedMessages={[
+              { id: 'q1', text: 'second' },
+              { id: 'q2', text: 'third' },
+            ]}
+            onSendQueuedMessageNow={onSendQueuedMessageNow}
+          />
+        );
+        const removeSecond = getRemoveButton('second');
+        removeSecond.focus();
+        const sendNowSecond = screen.getByRole('button', {
+          name: 'Send queued message now: second',
+        });
+
+        act(() => {
+          sendNowSecond.dispatchEvent(
+            new MouseEvent('click', {
+              bubbles: true,
+              cancelable: true,
+              detail: 2,
+            })
+          );
+        });
+        act(() => {
+          jest.advanceTimersByTime(1000);
+        });
+
+        expect(onSendQueuedMessageNow).not.toHaveBeenCalled();
+        expect(removeSecond).toHaveFocus();
+        const queuedStatus = container.querySelectorAll(
+          '.ais-ChatMessages-status'
+        )[1];
+        expect(queuedStatus).toHaveTextContent('');
+        expect(screen.queryByText('Queued message sent.')).toBeNull();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    test('ignores a held Enter on Send now while a single Enter still activates it', () => {
+      const onSendQueuedMessageNow = jest.fn();
+      render(
+        <ChatMessages
+          {...baseProps}
+          queuedMessages={[{ id: 'q1', text: 'second' }]}
+          onSendQueuedMessageNow={onSendQueuedMessageNow}
+        />
+      );
+      const sendNowSecond = screen.getByRole('button', {
+        name: 'Send queued message now: second',
+      });
+
+      const repeated = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        repeat: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        sendNowSecond.dispatchEvent(repeated);
+      });
+
+      expect(repeated.defaultPrevented).toBe(true);
+      expect(onSendQueuedMessageNow).not.toHaveBeenCalled();
+
+      const single = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        repeat: false,
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        sendNowSecond.dispatchEvent(single);
+      });
+      expect(single.defaultPrevented).toBe(false);
+
+      act(() => {
+        sendNowSecond.click();
+      });
+      expect(onSendQueuedMessageNow).toHaveBeenCalledTimes(1);
+      expect(onSendQueuedMessageNow).toHaveBeenCalledWith('q1');
+    });
+
     test('moves focus to the composer when the only queued message is sent', () => {
       function SingleQueueHarness() {
         const [queue, setQueue] = useState(['second']);
@@ -3460,6 +3549,37 @@ describe('ChatMessages', () => {
           jest.advanceTimersByTime(1);
         });
         expect(status).toHaveTextContent('');
+      });
+
+      test('does not announce again when the translation changes after the notice expired', () => {
+        const { container, rerender } = renderQueued();
+        const status = container.querySelectorAll(
+          '.ais-ChatMessages-status'
+        )[1];
+
+        clickSendNow();
+        act(() => {
+          jest.advanceTimersByTime(0);
+        });
+        expect(status).toHaveTextContent('Queued message sent.');
+        act(() => {
+          jest.advanceTimersByTime(1000);
+        });
+        expect(status).toBeEmptyDOMElement();
+
+        rerender(
+          <ChatMessages
+            {...baseProps}
+            queuedMessages={[{ id: 'q1', text: 'second' }]}
+            onSendQueuedMessageNow={jest.fn()}
+            translations={{ queuedMessageSentText: 'Message envoyé.' }}
+          />
+        );
+        act(() => {
+          jest.advanceTimersByTime(1000);
+        });
+
+        expect(status).toBeEmptyDOMElement();
       });
     });
   });

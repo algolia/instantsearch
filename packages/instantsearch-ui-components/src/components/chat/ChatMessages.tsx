@@ -841,11 +841,22 @@ export function createChatMessagesComponent({
           className="ais-ChatMessage-action ais-ChatMessage-sendQueuedNow"
           aria-label={sendNow.title}
           onClick={(event) => {
+            // Ignore the second click of a double click: the neighbour slid into
+            // this spot after the first click.
+            if (event.detail > 1) {
+              return;
+            }
             focusAfterQueuedMessageAction(
               event.currentTarget as HTMLElement,
               '.ais-ChatMessage-sendQueuedNow'
             );
             sendNow.onClick?.(message);
+          }}
+          onKeyDown={(event) => {
+            // Ignore a held Enter so it does not repeat the click.
+            if (event.key === 'Enter' && event.repeat) {
+              event.preventDefault();
+            }
           }}
         >
           <ArrowUpIcon createElement={createElement} />
@@ -1082,22 +1093,22 @@ export function createChatMessagesComponent({
     });
     const [queuedMessageAnnouncement, setQueuedMessageAnnouncement] =
       useState('');
-    // Bumped by each send so clearing the region and filling it again in the
-    // same render still changes its text for a live region.
-    const [
-      queuedMessageAnnouncementVersion,
-      setQueuedMessageAnnouncementVersion,
-    ] = useState(0);
+    // A new object per send, so clearing the region and filling it again in
+    // the same render still changes its text for a live region. It holds the
+    // text of the click, so a later translation change does not announce.
+    const [queuedMessageSent, setQueuedMessageSent] = useState<{
+      text: string;
+    } | null>(null);
     useEffect(() => {
-      if (queuedMessageAnnouncementVersion === 0) {
+      if (!queuedMessageSent) {
         return;
       }
       const timer = setTimeout(
-        () => setQueuedMessageAnnouncement(translations.queuedMessageSentText!),
+        () => setQueuedMessageAnnouncement(queuedMessageSent.text),
         0
       );
       return () => clearTimeout(timer);
-    }, [queuedMessageAnnouncementVersion, translations.queuedMessageSentText]);
+    }, [queuedMessageSent]);
     useEffect(() => {
       if (!queuedMessageAnnouncement) {
         return;
@@ -1112,7 +1123,7 @@ export function createChatMessagesComponent({
     // second send inside the notice window must still be heard.
     const announceQueuedMessageSent = () => {
       setQueuedMessageAnnouncement('');
-      setQueuedMessageAnnouncementVersion((version) => version + 1);
+      setQueuedMessageSent({ text: translations.queuedMessageSentText! });
     };
     const activePart =
       isProcessing && lastMessage?.role === 'assistant' ? lastPart : undefined;
