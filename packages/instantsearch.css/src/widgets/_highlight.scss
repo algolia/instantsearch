@@ -1,6 +1,7 @@
 .ais-Highlight-highlighted,
 .ais-Snippet-highlighted,
-// also covers ReverseHighlight/ReverseSnippet and <mark> in custom templates
+.ais-ReverseHighlight-highlighted,
+.ais-ReverseSnippet-highlighted,
 [class^='ais-'] mark {
   background-color: rgba(var(--ais-primary-color-rgb), 0.2);
   color: rgba(var(--ais-primary-color-rgb), var(--ais-primary-color-alpha));
