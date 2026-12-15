@@ -535,40 +535,6 @@ export default function transform(
       return false;
     };
 
-    const hitTargets = new Map<string, string>();
-    const getHitTarget = (localName: string) => {
-      if (hitTargets.has(localName)) return hitTargets.get(localName)!;
-      let target: string;
-      if (existingHitLocalName) {
-        target = existingHitLocalName;
-      } else if (localName !== 'Hits') {
-        // Keep an existing alias: `Hits as SearchHits` -> `Hit as SearchHits`.
-        target = localName;
-      } else {
-        target = pickLocalName('Hit');
-      }
-      hitTargets.set(localName, target);
-      return target;
-    };
-
-    const replacedLocalNames = new Set<string>();
-    root
-      .find(j.TSTypeReference)
-      .filter((path: any) => {
-        const typeName = path.node.typeName;
-        return (
-          typeName.type === 'Identifier' &&
-          localNames.has(typeName.name) &&
-          !isShadowedByTypeParameter(path, typeName.name)
-        );
-      })
-      .forEach((path: any) => {
-        const name = path.node.typeName.name;
-        const target = getHitTarget(name);
-        replacedLocalNames.add(name);
-        path.replace(j.tsArrayType(j.tsTypeReference(j.identifier(target))));
-      });
-
     /** Whether `name` is referenced as a runtime value rather than a type or key. */
     const isUsedAsValue = (name: string) => {
       const isJsxUse =
@@ -668,6 +634,48 @@ export default function transform(
       );
     };
 
+    const componentLocalNames = new Set<string>();
+    localNames.forEach((name) => {
+      if (isUsedAsValue(name)) componentLocalNames.add(name);
+    });
+
+    const hitTargets = new Map<string, string>();
+    const getHitTarget = (localName: string) => {
+      if (hitTargets.has(localName)) return hitTargets.get(localName)!;
+      let target: string;
+      if (existingHitLocalName) {
+        target = existingHitLocalName;
+      } else if (localName !== 'Hits' && !componentLocalNames.has(localName)) {
+        // Replace the import specifier, keeping the alias:
+        // `Hits as SearchHits` -> `Hit as SearchHits`.
+        target = localName;
+      } else {
+        // `Hits` itself, or the import is kept for the component, so the
+        // `Hit` import needs a name that doesn't collide with it.
+        target = pickLocalName('Hit');
+      }
+      hitTargets.set(localName, target);
+      return target;
+    };
+
+    const replacedLocalNames = new Set<string>();
+    root
+      .find(j.TSTypeReference)
+      .filter((path: any) => {
+        const typeName = path.node.typeName;
+        return (
+          typeName.type === 'Identifier' &&
+          localNames.has(typeName.name) &&
+          !isShadowedByTypeParameter(path, typeName.name)
+        );
+      })
+      .forEach((path: any) => {
+        const name = path.node.typeName.name;
+        const target = getHitTarget(name);
+        replacedLocalNames.add(name);
+        path.replace(j.tsArrayType(j.tsTypeReference(j.identifier(target))));
+      });
+
     hitsImports.forEach(({ declaration, specifier, localName }) => {
       if (!replacedLocalNames.has(localName)) return;
       const specifiers = declaration.specifiers || [];
@@ -677,7 +685,7 @@ export default function transform(
         local === 'Hit'
           ? j.importSpecifier(j.identifier('Hit'))
           : j.importSpecifier(j.identifier('Hit'), j.identifier(local));
-      if (isUsedAsValue(localName)) {
+      if (componentLocalNames.has(localName)) {
         // Keep the `Hits` component import and add `Hit` for the type.
         if (!existingHitLocalName) {
           specifiers.splice(

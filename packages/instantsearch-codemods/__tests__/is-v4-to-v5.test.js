@@ -61,3 +61,6 @@ define(
     parser: 'tsx',
   }
 );
+define(__dirname, 'src/is-v4-to-v5', null, 'is-v4-to-v5/hits-alias-component', {
+  parser: 'tsx',
+});
