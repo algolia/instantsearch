@@ -958,9 +958,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
         warnInvalidGlobalToolResult(options.toolCallId);
         return Promise.resolve();
       }
-      const stopGeneration = this.getToolCallStopGeneration(
-        options.toolCallId
-      );
+      const stopGeneration = this.getToolCallStopGeneration(options.toolCallId);
       if (
         !this.commit(
           options.toolCallId,
