@@ -34,7 +34,11 @@ import type {
   ClientSideTools,
   UserClientSideTool,
 } from './types';
-import type { ChatOnToolCallCallback, UIMessageChunk } from '../../lib/ai-lite';
+import type {
+  ChatOnToolCallCallback,
+  FetchFunction,
+  UIMessageChunk,
+} from '../../lib/ai-lite';
 import type {
   AbstractChat,
   ChatInit as ChatInitAi,
@@ -601,6 +605,9 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     // Identifies the latest Send now or Stop, so render code run by a stop
     // cannot replace the chosen message after a later Stop.
     let queueSelection = 0;
+    // Sends made by render code while Send now stops a reply wait behind the
+    // chosen message instead of draining ahead of it.
+    let sendQueuedNowStopDepth = 0;
     let nextQueuedId = 0;
     let isQueuePaused = false;
     // A paused queue lists the chosen message first again, so it can still be
@@ -630,6 +637,13 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     // Settles a pending asynchronous continuation decision as `false`, so an
     // interrupted reply does not start another request.
     const pendingContinuationCancels = new Set<() => void>();
+    // Render-time adoptions wait until after Clear's stop bumps the stop
+    // generation.
+    let deferredAdoptions: Array<{
+      id: string;
+      messages: TUiMessage[];
+      source: string;
+    }> | null = null;
     const cancelPendingContinuations = () => {
       pendingContinuationCancels.forEach((cancel) => cancel());
       pendingContinuationCancels.clear();
@@ -811,7 +825,9 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           reject,
         });
         renderQueue();
-        drainQueue(true);
+        if (sendQueuedNowStopDepth === 0) {
+          drainQueue(true);
+        }
       });
     };
 
@@ -848,7 +864,12 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       // pending by an earlier Stop that the chat can hold without reading as
       // running (a provided chat's late tool result). Either would start a
       // request in front of the chosen message.
-      stopReply();
+      sendQueuedNowStopDepth++;
+      try {
+        stopReply();
+      } finally {
+        sendQueuedNowStopDepth--;
+      }
 
       // Render code run by the stop can change the queue or select another
       // message, which then takes over.
@@ -944,12 +965,26 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       feedbackState = {};
       records.clear();
       _chatInstance.resetConversationId();
-      setMessages([]);
-      // Still stop when idle: a provided chat can hold a pending continuation
-      // decision without reading as running, which would start a request on
-      // the cleared conversation.
-      _chatInstance.stop();
-      _chatInstance.clearError();
+      const previousDeferredAdoptions = deferredAdoptions;
+      const collectedAdoptions: Array<{
+        id: string;
+        messages: TUiMessage[];
+        source: string;
+      }> = [];
+      deferredAdoptions = collectedAdoptions;
+      try {
+        setMessages([]);
+        // Still stop when idle: a provided chat can hold a pending continuation
+        // decision without reading as running, which would start a request on
+        // the cleared conversation.
+        _chatInstance.stop();
+        _chatInstance.clearError();
+      } finally {
+        deferredAdoptions = previousDeferredAdoptions;
+      }
+      collectedAdoptions.forEach((conversation) => {
+        adoptConversation(conversation);
+      });
     };
 
     const adoptConversation: ChatRenderState<TUiMessage>['adoptConversation'] =
@@ -978,6 +1013,11 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
             },
           });
           renderQueue();
+          return;
+        }
+
+        if (deferredAdoptions) {
+          deferredAdoptions.push({ id, messages, source });
           return;
         }
 
@@ -1050,6 +1090,29 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       }
 
       let transport;
+      let isBuiltChatDisposed = false;
+      const continuationAbortSignals = new WeakSet<AbortSignal>();
+      const isContinuationRequest = (request: {
+        trigger?: string;
+        messageId?: string;
+      }) =>
+        request.trigger === 'submit-message' && request.messageId === undefined;
+      const defaultFetch: FetchFunction = (input, init) => fetch(input, init);
+      const guardBuiltChatFetch =
+        (fetchFn: FetchFunction): FetchFunction =>
+        (input, init) => {
+          const signal = init?.signal;
+          if (
+            isBuiltChatDisposed &&
+            signal &&
+            continuationAbortSignals.has(signal)
+          ) {
+            const error = new Error('The operation was aborted.');
+            error.name = 'AbortError';
+            return Promise.reject(error);
+          }
+          return fetchFn(input, init);
+        };
       const { client } = instantSearchInstance;
       const [appId, apiKey] = getAppIdAndApiKey(client);
 
@@ -1093,6 +1156,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         const originalPrepare = options.transport.prepareSendMessagesRequest;
         transport = new DefaultChatTransport({
           ...options.transport,
+          fetch: guardBuiltChatFetch(options.transport.fetch ?? defaultFetch),
           prepareSendMessagesRequest: (params) => {
             // Call the original prepareSendMessagesRequest if it exists,
             // otherwise construct a minimal default body containing only the
@@ -1199,24 +1263,26 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           },
           // Agent Studio rejects search parameters for an index the agent
           // doesn't search with a 422 that doesn't say which option to fix.
-          fetch: agentIndexName
-            ? (input, init) =>
-                fetch(input, init).then((response) =>
-                  response.status === 422
-                    ? response
-                        .clone()
-                        .text()
-                        .then((text) => {
-                          if (text.indexOf('Indices not allowed') === -1) {
-                            return response;
-                          }
-                          throw new Error(
-                            `${tryParseErrorMessage(text) ?? text} Set \`agentIndexName\` to one of the agent's indices.`
-                          );
-                        })
-                    : response
-                )
-            : undefined,
+          fetch: guardBuiltChatFetch(
+            agentIndexName
+              ? (input, init) =>
+                  fetch(input, init).then((response) =>
+                    response.status === 422
+                      ? response
+                          .clone()
+                          .text()
+                          .then((text) => {
+                            if (text.indexOf('Indices not allowed') === -1) {
+                              return response;
+                            }
+                            throw new Error(
+                              `${tryParseErrorMessage(text) ?? text} Set \`agentIndexName\` to one of the agent's indices.`
+                            );
+                          })
+                      : response
+                  )
+              : defaultFetch
+          ),
         });
       }
       if (!transport) {
@@ -1227,24 +1293,34 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
 
       // Disposal invalidates continuations of the chat built here: once the
       // widget is disposed, an in-flight continuation sends nothing to the
-      // transport. A provided chat keeps its own transport and behavior.
-      let isBuiltChatDisposed = false;
+      // transport. Explicit sends pass through unchanged. A provided chat keeps
+      // its own transport and behavior.
       disposeBuiltChatTransport = () => {
         isBuiltChatDisposed = true;
       };
+      const closedEmptyStream = () =>
+        Promise.resolve(
+          new ReadableStream<UIMessageChunk>({
+            start(controller) {
+              controller.close();
+            },
+          })
+        );
       const originalSendMessages = transport.sendMessages.bind(transport);
       transport.sendMessages = (
         ...args: Parameters<DefaultChatTransport<UIMessage>['sendMessages']>
-      ) =>
-        isBuiltChatDisposed
-          ? Promise.resolve(
-              new ReadableStream<UIMessageChunk>({
-                start(controller) {
-                  controller.close();
-                },
-              })
-            )
-          : originalSendMessages(...args);
+      ) => {
+        const request = args[0];
+        if (isContinuationRequest(request)) {
+          if (request.abortSignal) {
+            continuationAbortSignals.add(request.abortSignal);
+          }
+          if (isBuiltChatDisposed) {
+            return closedEmptyStream();
+          }
+        }
+        return originalSendMessages(...args);
+      };
 
       // A prompt-shortcut turn (`__SHORTCUT_<id>__`, or the `compare` widget's
       // `__ALGOLIA_COMPARISON_<id>__`) sends a sentinel as the user message,
@@ -1367,11 +1443,11 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         // while, during which the chat reads as idle. A replaced chat's
         // decision does not belong to the current queue.
         sendAutomaticallyWhen: (predicateOptions) => {
-          if (_chatInstance !== chat) {
-            return sendAutomaticallyWhen(predicateOptions);
-          }
           if (isBuiltChatDisposed) {
             return false;
+          }
+          if (_chatInstance !== chat) {
+            return sendAutomaticallyWhen(predicateOptions);
           }
           let isCancelled = false;
           let cancel!: () => void;

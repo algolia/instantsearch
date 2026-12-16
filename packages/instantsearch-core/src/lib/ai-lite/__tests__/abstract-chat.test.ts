@@ -6655,6 +6655,167 @@ describe('AbstractChat pending tool call occurrence tracking', () => {
     ['Boolean', () => Object.create(Boolean.prototype) as unknown],
   ] as const;
 
+  const throwingBoxedInputs: Array<[string, () => unknown]> = [
+    [
+      'a boxed Number with a throwing valueOf',
+      () => {
+        const input = new Number(7);
+        Object.defineProperty(input, 'valueOf', {
+          value() {
+            throw new Error('boom-valueOf');
+          },
+        });
+        return input;
+      },
+    ],
+    [
+      'a boxed Number with a throwing Symbol.toPrimitive',
+      () => {
+        const input = new Number(7);
+        Object.defineProperty(input, Symbol.toPrimitive, {
+          value() {
+            throw new Error('boom-toPrimitive');
+          },
+        });
+        return input;
+      },
+    ],
+    [
+      'a boxed String with a throwing toString',
+      () => {
+        const input = new String('x');
+        Object.defineProperty(input, 'toString', {
+          value() {
+            throw new Error('boom-toString');
+          },
+        });
+        return input;
+      },
+    ],
+    [
+      'a boxed String with a throwing Symbol.toPrimitive',
+      () => {
+        const input = new String('x');
+        Object.defineProperty(input, Symbol.toPrimitive, {
+          value() {
+            throw new Error('boom-toPrimitive');
+          },
+        });
+        return input;
+      },
+    ],
+  ];
+
+  const overridingBoxedInputs: Array<[string, () => unknown, unknown]> = [
+    [
+      'a boxed Number with an overridden valueOf',
+      () => {
+        const input = new Number(7);
+        Object.defineProperty(input, 'valueOf', {
+          value: () => 99,
+        });
+        return input;
+      },
+      99,
+    ],
+    [
+      'a boxed Number with an overridden Symbol.toPrimitive',
+      () => {
+        const input = new Number(7);
+        Object.defineProperty(input, Symbol.toPrimitive, {
+          value: () => 99,
+        });
+        return input;
+      },
+      99,
+    ],
+    [
+      'a boxed String with an overridden toString',
+      () => {
+        const input = new String('x');
+        Object.defineProperty(input, 'toString', {
+          value: () => 'forged',
+        });
+        return input;
+      },
+      'forged',
+    ],
+    [
+      'a boxed String with an overridden Symbol.toPrimitive',
+      () => {
+        const input = new String('x');
+        Object.defineProperty(input, Symbol.toPrimitive, {
+          value: () => 'forged',
+        });
+        return input;
+      },
+      'forged',
+    ],
+  ];
+
+  const alteredPrototypeBoxedInputs = [
+    [
+      'Number',
+      () => Object.setPrototypeOf(new Number(7), Object.prototype) as unknown,
+      null,
+    ],
+    [
+      'String',
+      () => Object.setPrototypeOf(new String('x'), Object.prototype) as unknown,
+      '[object String]',
+    ],
+    [
+      'Boolean',
+      () =>
+        Object.setPrototypeOf(new Boolean(false), Array.prototype) as unknown,
+      false,
+    ],
+  ] as const;
+
+  const hostileArrayInputs: Array<[string, () => unknown]> = [
+    [
+      'a revoked array proxy',
+      () => {
+        const { proxy, revoke } = Proxy.revocable([1], {});
+        revoke();
+        return proxy;
+      },
+    ],
+    [
+      'an array proxy whose length read throws',
+      () =>
+        new Proxy([1], {
+          get(target, property, receiver) {
+            if (property === 'length') {
+              throw new Error('boom-length');
+            }
+            return Reflect.get(target, property, receiver);
+          },
+        }),
+    ],
+    [
+      'an array proxy whose prototype read throws',
+      () =>
+        new Proxy([1], {
+          getPrototypeOf() {
+            throw new Error('boom-prototype');
+          },
+        }),
+    ],
+    [
+      'an array proxy whose toStringTag read throws',
+      () =>
+        new Proxy([1], {
+          get(target, property, receiver) {
+            if (property === Symbol.toStringTag) {
+              throw new Error('boom-tag');
+            }
+            return Reflect.get(target, property, receiver);
+          },
+        }),
+    ],
+  ];
+
   const hostileToolInputs: Array<[string, () => unknown]> = [
     [
       'a throwing toJSON getter',
@@ -7185,6 +7346,285 @@ describe('AbstractChat pending tool call occurrence tracking', () => {
 
     expect(sendAutomaticallyWhen).not.toHaveBeenCalled();
     expect(setup.sendMessages).not.toHaveBeenCalled();
+  });
+
+  it.each(alteredPrototypeBoxedInputs)(
+    'keeps the serialized key of a boxed %s with an altered prototype',
+    async (_name, createInput, storedInput) => {
+      const sendAutomaticallyWhen = jest.fn(() => true);
+      const setup = createTestSetup({ sendAutomaticallyWhen });
+      setup.chat.messages = [
+        assistantMessage({
+          type: 'tool-search',
+          toolCallId: 'call-1',
+          state: 'input-available',
+          input: createInput(),
+        }),
+      ];
+
+      await setup.chat.stop();
+      setup.chat.messages = JSON.parse(
+        JSON.stringify(setup.chat.messages)
+      ) as UIMessage[];
+      expect(assistantToolPart(setup.state, 'call-1').input).toBe(storedInput);
+
+      await setup.chat['~addToolResultForMessage'](
+        messageById(setup.state, 'assistant-1'),
+        {
+          tool: 'search',
+          toolCallId: 'call-1',
+          output: { ok: true },
+        }
+      );
+
+      expect(sendAutomaticallyWhen).not.toHaveBeenCalled();
+      expect(setup.sendMessages).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(throwingBoxedInputs)(
+    'tracks a tool input with %s in the constructor and messages setter',
+    (_name, createInput) => {
+      const state = new InMemoryChatState();
+      state.messages = [
+        assistantMessage({
+          type: 'tool-search',
+          toolCallId: 'call-1',
+          state: 'input-available',
+          input: createInput(),
+        }),
+      ];
+      expect(
+        () =>
+          new ConcurrentTestChat({
+            id: 'test-chat',
+            state,
+            generateId: () => 'gen-1',
+          })
+      ).not.toThrow();
+
+      const setup = createTestSetup();
+      expect(() => {
+        setup.chat.messages = [
+          assistantMessage({
+            type: 'tool-search',
+            toolCallId: 'call-1',
+            state: 'input-available',
+            input: createInput(),
+          }),
+        ];
+      }).not.toThrow();
+      expect(setup.chat.messages).toHaveLength(1);
+    }
+  );
+
+  it.each(overridingBoxedInputs)(
+    'keeps Stop protection after a JSON snapshot for %s',
+    async (_name, createInput, storedInput) => {
+      const state = new InMemoryChatState();
+      state.messages = [
+        assistantMessage({
+          type: 'tool-search',
+          toolCallId: 'call-1',
+          state: 'input-available',
+          input: createInput(),
+        }),
+      ];
+      expect(
+        () =>
+          new ConcurrentTestChat({
+            id: 'test-chat',
+            state,
+            generateId: () => 'gen-1',
+          })
+      ).not.toThrow();
+
+      const sendAutomaticallyWhen = jest.fn(() => true);
+      const setup = createTestSetup({ sendAutomaticallyWhen });
+      setup.chat.messages = [
+        assistantMessage({
+          type: 'tool-search',
+          toolCallId: 'call-1',
+          state: 'input-available',
+          input: createInput(),
+        }),
+      ];
+
+      await setup.chat.stop();
+      setup.chat.messages = JSON.parse(
+        JSON.stringify(setup.chat.messages)
+      ) as UIMessage[];
+      expect(assistantToolPart(setup.state, 'call-1').input).toBe(storedInput);
+
+      await setup.chat['~addToolResultForMessage'](
+        messageById(setup.state, 'assistant-1'),
+        {
+          tool: 'search',
+          toolCallId: 'call-1',
+          output: { ok: true },
+        }
+      );
+
+      expect(sendAutomaticallyWhen).not.toHaveBeenCalled();
+      expect(setup.sendMessages).not.toHaveBeenCalled();
+    }
+  );
+
+  it('keeps Stop protection when a restored toJSON hook has its own call property', async () => {
+    const sendAutomaticallyWhen = jest.fn(() => true);
+    const setup = createTestSetup({ sendAutomaticallyWhen });
+    setup.chat.messages = [
+      assistantMessage({
+        type: 'tool-search',
+        toolCallId: 'call-1',
+        state: 'input-available',
+        input: {
+          toJSON: Object.assign(() => 7, { call: 0 }),
+        },
+      }),
+    ];
+
+    await setup.chat.stop();
+    setup.chat.messages = JSON.parse(
+      JSON.stringify(setup.chat.messages)
+    ) as UIMessage[];
+    expect(assistantToolPart(setup.state, 'call-1').input).toBe(7);
+
+    await setup.chat['~addToolResultForMessage'](
+      messageById(setup.state, 'assistant-1'),
+      {
+        tool: 'search',
+        toolCallId: 'call-1',
+        output: { ok: true },
+      }
+    );
+
+    expect(sendAutomaticallyWhen).not.toHaveBeenCalled();
+    expect(setup.sendMessages).not.toHaveBeenCalled();
+  });
+
+  it('fingerprints ordinary tool input objects and arrays without probing boxed primitives', () => {
+    const numberValueOf = jest.spyOn(Number.prototype, 'valueOf');
+    const stringValueOf = jest.spyOn(String.prototype, 'valueOf');
+    const booleanValueOf = jest.spyOn(Boolean.prototype, 'valueOf');
+    try {
+      const input = {
+        query: 'shoes',
+        filters: [{ field: 'brand', values: ['nike', 'adidas'] }],
+        limit: 10,
+        enabled: true,
+      };
+      const state = new InMemoryChatState();
+      state.messages = [
+        assistantMessage({
+          type: 'tool-search',
+          toolCallId: 'call-1',
+          state: 'input-available',
+          input,
+        }),
+      ];
+      expect(
+        () =>
+          new ConcurrentTestChat({
+            id: 'test-chat',
+            state,
+            generateId: () => 'gen-1',
+          })
+      ).not.toThrow();
+      expect(numberValueOf).not.toHaveBeenCalled();
+      expect(stringValueOf).not.toHaveBeenCalled();
+      expect(booleanValueOf).not.toHaveBeenCalled();
+
+      const setup = createTestSetup();
+      setup.chat.messages = [
+        assistantMessage({
+          type: 'tool-search',
+          toolCallId: 'call-1',
+          state: 'input-available',
+          input,
+        }),
+      ];
+      expect(numberValueOf).not.toHaveBeenCalled();
+      expect(stringValueOf).not.toHaveBeenCalled();
+      expect(booleanValueOf).not.toHaveBeenCalled();
+    } finally {
+      numberValueOf.mockRestore();
+      stringValueOf.mockRestore();
+      booleanValueOf.mockRestore();
+    }
+  });
+
+  it('tracks a tool input whose toJSON returns an object referencing it without throwing', () => {
+    const makeInput = () => ({
+      toJSON() {
+        return { back: this };
+      },
+    });
+    const state = new InMemoryChatState();
+    state.messages = [
+      assistantMessage({
+        type: 'tool-search',
+        toolCallId: 'call-1',
+        state: 'input-available',
+        input: makeInput(),
+      }),
+    ];
+    expect(
+      () =>
+        new ConcurrentTestChat({
+          id: 'test-chat',
+          state,
+          generateId: () => 'gen-1',
+        })
+    ).not.toThrow();
+
+    const setup = createTestSetup();
+    expect(() => {
+      setup.chat.messages = [
+        assistantMessage({
+          type: 'tool-search',
+          toolCallId: 'call-1',
+          state: 'input-available',
+          input: makeInput(),
+        }),
+      ];
+    }).not.toThrow();
+    expect(setup.chat.messages).toHaveLength(1);
+  });
+
+  it('tracks hostile array proxies without throwing', () => {
+    hostileArrayInputs.forEach(([_name, makeInput]) => {
+      const state = new InMemoryChatState();
+      state.messages = [
+        assistantMessage({
+          type: 'tool-search',
+          toolCallId: 'call-1',
+          state: 'input-available',
+          input: makeInput(),
+        }),
+      ];
+      expect(
+        () =>
+          new ConcurrentTestChat({
+            id: 'test-chat',
+            state,
+            generateId: () => 'gen-1',
+          })
+      ).not.toThrow();
+
+      const setup = createTestSetup();
+      expect(() => {
+        setup.chat.messages = [
+          assistantMessage({
+            type: 'tool-search',
+            toolCallId: 'call-1',
+            state: 'input-available',
+            input: makeInput(),
+          }),
+        ];
+      }).not.toThrow();
+      expect(setup.chat.messages).toHaveLength(1);
+    });
   });
 
   it('keeps Stop protection when toJSON returns an object with its own toJSON', async () => {

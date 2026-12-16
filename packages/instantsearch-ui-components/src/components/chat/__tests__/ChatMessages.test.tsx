@@ -3343,6 +3343,82 @@ describe('ChatMessages', () => {
       expect(onSendQueuedMessageNow).toHaveBeenCalledWith('q1');
     });
 
+    test('ignores a held Enter on the composer after Send now moves focus there', () => {
+      const onSubmit = jest.fn();
+
+      function SingleQueueHarness() {
+        const [queue, setQueue] = useState(['second']);
+
+        return (
+          <div className="ais-Chat">
+            <ChatMessages
+              {...baseProps}
+              queuedMessages={queue.map((text) => ({ id: text, text }))}
+              onSendQueuedMessageNow={(id) =>
+                setQueue((current) => current.filter((text) => text !== id))
+              }
+            />
+            <textarea
+              className="ais-ChatPrompt-textarea"
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  onSubmit(event);
+                }
+              }}
+            />
+          </div>
+        );
+      }
+
+      render(<SingleQueueHarness />);
+      const sendNowSecond = screen.getByRole('button', {
+        name: 'Send queued message now: second',
+      });
+      sendNowSecond.focus();
+      act(() => {
+        sendNowSecond.click();
+      });
+      const textarea = document.querySelector(
+        '.ais-ChatPrompt-textarea'
+      ) as HTMLTextAreaElement;
+      expect(textarea).toHaveFocus();
+
+      const repeated = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        repeat: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        textarea.dispatchEvent(repeated);
+      });
+
+      expect(repeated.defaultPrevented).toBe(true);
+      expect(onSubmit).not.toHaveBeenCalled();
+
+      act(() => {
+        textarea.dispatchEvent(
+          new KeyboardEvent('keyup', {
+            key: 'Enter',
+            bubbles: true,
+            cancelable: true,
+          })
+        );
+      });
+      const single = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        repeat: false,
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        textarea.dispatchEvent(single);
+      });
+
+      expect(single.defaultPrevented).toBe(false);
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+
     test('moves focus to the composer when the only queued message is sent', () => {
       function SingleQueueHarness() {
         const [queue, setQueue] = useState(['second']);

@@ -851,6 +851,9 @@ export function createChatMessagesComponent({
               event.currentTarget as HTMLElement,
               '.ais-ChatMessage-sendQueuedNow'
             );
+            if (target && target.matches('.ais-ChatPrompt-textarea')) {
+              suppressRepeatedEnterOnComposer(target);
+            }
             sendNow.onClick?.(message);
             restoreFocusIfLost(target);
           }}
@@ -1435,6 +1438,31 @@ const focusAfterQueuedMessageAction = (
 
   target?.focus();
   return target;
+};
+
+// A held Enter that activated Send now keeps repeating on the composer after
+// focus moves there. Ignore those repeats until Enter is released or focus
+// leaves, so a plain Enter still reaches the composer.
+const suppressRepeatedEnterOnComposer = (target: HTMLElement) => {
+  function handleKeyDown(event: KeyboardEvent) {
+    if (event.key === 'Enter' && event.repeat) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }
+  function handleKeyUp(event: KeyboardEvent) {
+    if (event.key === 'Enter') {
+      cleanup();
+    }
+  }
+  function cleanup() {
+    target.removeEventListener('keydown', handleKeyDown, true);
+    target.removeEventListener('keyup', handleKeyUp, true);
+    target.removeEventListener('blur', cleanup);
+  }
+  target.addEventListener('keydown', handleKeyDown, true);
+  target.addEventListener('keyup', handleKeyUp, true);
+  target.addEventListener('blur', cleanup);
 };
 
 const restoreFocusIfLost = (target: HTMLElement | null | undefined) => {

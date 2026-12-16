@@ -202,18 +202,22 @@ function serializeJsonValue(
     if (typeof toJSON === 'function') {
       if (converting.has(value)) return '~circular~';
       converting.add(value);
-      let converted: unknown;
-      let didConvert = false;
       try {
-        converted = (toJSON as (key: string) => unknown).call(value, key);
-        didConvert = true;
-      } catch {
-        didConvert = false;
+        let converted: unknown;
+        let didConvert = false;
+        try {
+          converted = Reflect.apply(toJSON as (key: string) => unknown, value, [
+            key,
+          ]);
+          didConvert = true;
+        } catch {
+          didConvert = false;
+        }
+        if (didConvert) {
+          return serializeConvertedValue(converted, seen, converting);
+        }
       } finally {
         converting.delete(value);
-      }
-      if (didConvert) {
-        return serializeConvertedValue(converted, seen, converting);
       }
     }
   }
@@ -247,12 +251,60 @@ function hasBoxedBooleanData(value: object): boolean {
   }
 }
 
+function isOrdinaryJsonContainer(value: object): boolean {
+  let prototype: object | null;
+  try {
+    prototype = Object.getPrototypeOf(value);
+  } catch {
+    return false;
+  }
+  if (prototype !== Object.prototype && prototype !== Array.prototype) {
+    return false;
+  }
+  const isExpectedArray = prototype === Array.prototype;
+  try {
+    if (Array.isArray(value) !== isExpectedArray) {
+      return false;
+    }
+  } catch {
+    return false;
+  }
+  try {
+    if (Symbol.toStringTag in value) {
+      return false;
+    }
+  } catch {
+    return false;
+  }
+  try {
+    const tag = Object.prototype.toString.call(value);
+    return isExpectedArray
+      ? tag === '[object Array]'
+      : tag === '[object Object]';
+  } catch {
+    return false;
+  }
+}
+
 function unboxBoxedPrimitive(value: object): { value: unknown } | undefined {
+  if (isOrdinaryJsonContainer(value)) {
+    return undefined;
+  }
   if (hasBoxedNumberData(value)) {
-    return { value: Number(value) };
+    // Match JSON serialization, and fall back to the internal value when a
+    // coercion override throws.
+    try {
+      return { value: Number(value) };
+    } catch {
+      return { value: Number.prototype.valueOf.call(value) };
+    }
   }
   if (hasBoxedStringData(value)) {
-    return { value: String(value) };
+    try {
+      return { value: String(value) };
+    } catch {
+      return { value: String.prototype.valueOf.call(value) };
+    }
   }
   if (hasBoxedBooleanData(value)) {
     return { value: Boolean.prototype.valueOf.call(value) };
@@ -294,9 +346,27 @@ function serializeConvertedValue(
   const record = value as Record<string, unknown>;
   seen.add(record);
   try {
-    if (Array.isArray(value)) {
+    let isArray = false;
+    try {
+      isArray = Array.isArray(value);
+    } catch {
+      isArray = false;
+    }
+    if (isArray) {
+      let length = 0;
+      try {
+        const candidateLength = record.length;
+        if (
+          typeof candidateLength === 'number' &&
+          Number.isFinite(candidateLength)
+        ) {
+          length = candidateLength;
+        }
+      } catch {
+        length = 0;
+      }
       const items: string[] = [];
-      for (let i = 0; i < value.length; i += 1) {
+      for (let i = 0; i < length; i += 1) {
         let itemValue: unknown;
         try {
           itemValue = record[String(i)];
