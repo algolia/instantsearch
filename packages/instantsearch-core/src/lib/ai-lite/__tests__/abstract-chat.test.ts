@@ -1160,6 +1160,106 @@ describe('AbstractChat.processStreamWithCallbacks', () => {
       await send;
     });
 
+    it('delivers onFinish with ready status when stopping a pending tool callback', async () => {
+      let chat!: TestChat;
+      const state = new InMemoryChatState();
+      const toolCallStarted = deferred<undefined>();
+      let statusInOnFinish: ChatState<UIMessage>['status'] | undefined;
+      const onFinish = jest.fn(() => {
+        statusInOnFinish = state.status;
+      });
+      const setup = createTestSetup({
+        state,
+        chunks: [
+          startChunk(),
+          {
+            type: 'tool-input-available',
+            toolName: 'search',
+            toolCallId: 'call-1',
+            input: {},
+          },
+          finishChunk(),
+        ],
+        onToolCall: () => {
+          toolCallStarted.resolve(undefined);
+          return new Promise<void>(() => {});
+        },
+        onFinish,
+      });
+      chat = setup.chat;
+
+      const send = chat.sendMessage({ text: 'search' });
+      await toolCallStarted.promise;
+      // Let the closed stream wait on the pending tool callback.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await chat.stop();
+
+      const outcome = await Promise.race([
+        send.then(() => 'settled'),
+        new Promise<string>((resolve) =>
+          setTimeout(() => resolve('timed out'), 100)
+        ),
+      ]);
+
+      expect(outcome).toBe('settled');
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(statusInOnFinish).toBe('ready');
+      expect(state.status).toBe('ready');
+      expect(onFinish).toHaveBeenCalledWith(
+        expect.objectContaining({ isAbort: true })
+      );
+    });
+
+    it('settles a stopped send when onToolCall never settles', async () => {
+      let chat!: TestChat;
+      const toolCallStarted = deferred<undefined>();
+      const onFinish = jest.fn();
+      const sendAutomaticallyWhen = jest.fn(() => true);
+      const setup = createTestSetup({
+        chunks: [
+          startChunk(),
+          {
+            type: 'tool-input-available',
+            toolName: 'search',
+            toolCallId: 'call-1',
+            input: {},
+          },
+          finishChunk(),
+        ],
+        onToolCall: () => {
+          toolCallStarted.resolve(undefined);
+          return new Promise<void>(() => {});
+        },
+        onFinish,
+        sendAutomaticallyWhen,
+      });
+      chat = setup.chat;
+
+      const send = chat.sendMessage({ text: 'search' });
+      await toolCallStarted.promise;
+      await chat.stop();
+
+      const outcome = await Promise.race([
+        send.then(() => 'settled'),
+        new Promise<string>((resolve) =>
+          setTimeout(() => resolve('timed out'), 100)
+        ),
+      ]);
+
+      expect(outcome).toBe('settled');
+      expect(setup.state.status).toBe('ready');
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(onFinish).toHaveBeenCalledWith(
+        expect.objectContaining({
+          isAbort: true,
+          isDisconnect: false,
+          isError: false,
+        })
+      );
+      expect(sendAutomaticallyWhen).not.toHaveBeenCalled();
+      expect(setup.sendMessages).toHaveBeenCalledTimes(1);
+    });
+
     it('settles an awaited late result after stop without continuing', async () => {
       let chat!: TestChat;
       const toolCallStarted = deferred<undefined>();
@@ -1964,6 +2064,52 @@ describe('AbstractChat.processStreamWithCallbacks', () => {
           });
         }
       );
+
+      it('does not invoke onToolCall when an observer stops during tool-input-available', async () => {
+        const state = new RuntimeChatState<UIMessage>('test-chat', [], false);
+        const onToolCall = jest.fn();
+        const sendAutomaticallyWhen = jest.fn(() => true);
+        const setup = createTestSetup({
+          state,
+          chunks: [
+            startChunk('assistant-1'),
+            {
+              type: 'tool-input-available',
+              toolName: 'search',
+              toolCallId: 'call-1',
+              input: {},
+            },
+            finishChunk(),
+          ],
+          onToolCall,
+          sendAutomaticallyWhen,
+        });
+        let stopped = false;
+        state['~registerMessagesCallback'](() => {
+          if (
+            !stopped &&
+            state.messages.some((message) =>
+              message.parts.some(
+                (part) =>
+                  'toolCallId' in part &&
+                  'state' in part &&
+                  part.state === 'input-available'
+              )
+            )
+          ) {
+            stopped = true;
+            setup.chat.stop();
+          }
+        });
+
+        await setup.chat.sendMessage({ text: 'search' });
+
+        expect(stopped).toBe(true);
+        expect(onToolCall).not.toHaveBeenCalled();
+        expect(setup.state.status).toBe('ready');
+        expect(sendAutomaticallyWhen).not.toHaveBeenCalled();
+        expect(setup.sendMessages).toHaveBeenCalledTimes(1);
+      });
 
       it.each(toolChunks)(
         'continues a streamed tool call when no observer stops during %s',
@@ -6599,6 +6745,42 @@ describe('AbstractChat sends made while a reply is in progress', () => {
       'user: second',
       'assistant: assistant-2',
     ]);
+    expect(state.status).toBe('ready');
+  });
+});
+
+describe('AbstractChat sends stopped before the request starts', () => {
+  it('does not send a stopped text message', async () => {
+    const { chat, state, sendMessages } = createTestSetup({
+      chunks: [startChunk(), finishChunk()],
+    });
+
+    const send = chat.sendMessage({ text: 'first' });
+    const stop = chat.stop();
+
+    await expect(send).resolves.toBeUndefined();
+    await stop;
+    expect(sendMessages).not.toHaveBeenCalled();
+    expect(state.messages).toEqual([]);
+    expect(state.status).toBe('ready');
+  });
+
+  it('does not send a stopped message with parts', async () => {
+    const { chat, state, sendMessages } = createTestSetup({
+      chunks: [startChunk(), finishChunk()],
+    });
+
+    const send = chat.sendMessage({
+      id: 'user-1',
+      role: 'user',
+      parts: [{ type: 'text', text: 'first' }],
+    });
+    const stop = chat.stop();
+
+    await expect(send).resolves.toBeUndefined();
+    await stop;
+    expect(sendMessages).not.toHaveBeenCalled();
+    expect(state.messages).toEqual([]);
     expect(state.status).toBe('ready');
   });
 });

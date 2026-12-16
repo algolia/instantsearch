@@ -1021,6 +1021,45 @@ describe('connectChat queue for sends made while a reply runs', () => {
       expect(sentTexts()).toEqual(['first']);
       expect(queuedTexts()).toEqual(['second', 'third']);
     });
+
+    it('sends the chosen message next when a stopped tool callback never settles', async () => {
+      const {
+        getRenderState,
+        sentTexts,
+        queuedTexts,
+        replies,
+        startFirstReply,
+      } = setup({}, { onToolCall: () => new Promise<void>(() => {}) });
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      getRenderState().sendMessage({ text: 'third' });
+
+      replies[0].enqueue({
+        type: 'tool-input-available',
+        toolName: 'search',
+        toolCallId: 'call-1',
+        input: {},
+      });
+      replies[0].close();
+      await waitFor(() =>
+        expect(
+          getRenderState().messages.some((message) =>
+            message.parts.some(
+              (part) =>
+                'toolCallId' in part &&
+                part.toolCallId === 'call-1' &&
+                'state' in part &&
+                part.state === 'input-available'
+            )
+          )
+        ).toBe(true)
+      );
+      const [, third] = getRenderState().queuedMessages;
+
+      getRenderState().sendQueuedMessageNow(third.id);
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'third']));
+      expect(queuedTexts()).toEqual(['second']);
+    });
   });
 
   it('sends right away after a stop when nothing waits', async () => {
@@ -4751,6 +4790,142 @@ describe('connectChat queue for sends made while a reply runs', () => {
       getRenderState().sendMessage({ text: 'fourth' });
       await waitFor(() => expect(sentTexts()).toEqual(['first', 'third']));
       expect(queuedTexts()).toEqual(['fourth']);
+    });
+  });
+
+  describe('a send preparing attached files', () => {
+    const fileReaderGlobal = globalThis as unknown as {
+      FileReader: typeof FileReader;
+    };
+    const originalFileReader = fileReaderGlobal.FileReader;
+    let readers: Array<{ finish: (result: string) => void }> = [];
+
+    beforeEach(() => {
+      readers = [];
+      class ControlledFileReader {
+        onload: (() => void) | null = null;
+        onerror: ((error: unknown) => void) | null = null;
+        result: string | null = null;
+
+        readAsDataURL() {
+          readers.push({
+            finish: (result) => {
+              this.result = result;
+              this.onload?.();
+            },
+          });
+        }
+      }
+      fileReaderGlobal.FileReader =
+        ControlledFileReader as unknown as typeof FileReader;
+    });
+
+    afterEach(() => {
+      fileReaderGlobal.FileReader = originalFileReader;
+    });
+
+    const files = () =>
+      ({
+        length: 1,
+        0: new File(['hello'], 'hello.txt', { type: 'text/plain' }),
+      }) as unknown as FileList;
+
+    const finishFileRead = (result = 'data:text/plain;base64,aGVsbG8=') => {
+      expect(readers).toHaveLength(1);
+      readers[0].finish(result);
+    };
+
+    const userTexts = (chat: Chat<UIMessage>) =>
+      chat.messages
+        .filter((message) => message.role === 'user')
+        .map((message) => {
+          const textPart = message.parts.find((part) => part.type === 'text');
+          return textPart && 'text' in textPart ? textPart.text : undefined;
+        });
+
+    it('sends the chosen message next when Send now interrupts a successful file read', async () => {
+      const {
+        chat,
+        getRenderState,
+        sentTexts,
+        queuedTexts,
+        finishReply,
+        startFirstReply,
+      } = setup();
+      await startFirstReply('first');
+      const second = getRenderState()
+        .sendMessage({ text: 'second', files: files() })
+        .then(
+          () => 'resolved',
+          () => 'rejected'
+        );
+      getRenderState().sendMessage({ text: 'third' });
+      await finishReply(0);
+      await waitFor(() => expect(readers).toHaveLength(1));
+      expect(queuedTexts()).toEqual(['third']);
+
+      const [third] = getRenderState().queuedMessages;
+      getRenderState().sendQueuedMessageNow(third.id);
+      await tick();
+      expect(sentTexts()).toEqual(['first']);
+      expect(queuedTexts()).toEqual([]);
+
+      finishFileRead();
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'third']));
+      await expect(second).resolves.toBe('resolved');
+      expect(userTexts(chat)).toEqual(['first', 'third']);
+    });
+
+    it('does not send a message whose file read finishes after Stop', async () => {
+      const {
+        chat,
+        getRenderState,
+        sentTexts,
+        queuedTexts,
+        finishReply,
+        startFirstReply,
+      } = setup();
+      await startFirstReply('first');
+      const second = getRenderState()
+        .sendMessage({ text: 'second', files: files() })
+        .then(
+          () => 'resolved',
+          () => 'rejected'
+        );
+      await finishReply(0);
+      await waitFor(() => expect(readers).toHaveLength(1));
+
+      await getRenderState().stop();
+      finishFileRead();
+      await tick();
+      expect(sentTexts()).toEqual(['first']);
+      expect(queuedTexts()).toEqual([]);
+      expect(userTexts(chat)).toEqual(['first']);
+      await expect(second).resolves.toBe('resolved');
+
+      getRenderState().sendMessage({ text: 'third' });
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'third']));
+      expect(userTexts(chat)).toEqual(['first', 'third']);
+    });
+
+    it('sends a message whose file read completes without Stop', async () => {
+      const {
+        chat,
+        getRenderState,
+        sentTexts,
+        queuedTexts,
+        finishReply,
+        startFirstReply,
+      } = setup();
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second', files: files() });
+      await finishReply(0);
+      await waitFor(() => expect(readers).toHaveLength(1));
+
+      finishFileRead();
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
+      expect(userTexts(chat)).toEqual(['first', 'second']);
+      expect(queuedTexts()).toEqual([]);
     });
   });
 });

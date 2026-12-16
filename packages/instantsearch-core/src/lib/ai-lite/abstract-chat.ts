@@ -1004,7 +1004,13 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
         },
     options?: ChatRequestOptions
   ): Promise<void> => {
+    // Captured before the job queue so Stop also cancels a file send waiting
+    // behind another job.
+    const queuedStopGeneration = this.stopGeneration;
     return this.jobExecutor.run(() => {
+      // A send stopped after its job starts does not submit; a message waiting
+      // behind a stopped reply starts after Stop and still submits.
+      let stopGeneration = this.stopGeneration;
       // Build the user message
       let userMessagePromise: Promise<TUIMessage | undefined>;
 
@@ -1026,17 +1032,25 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
 
           // Add file parts if provided
           if (message.files) {
-            userMessagePromise = this.convertFilesToParts(message.files).then(
-              (fileParts) => {
-                parts.push(...fileParts);
-                return {
-                  id: messageId,
-                  role: 'user',
-                  parts,
-                  metadata: message.metadata,
-                } as TUIMessage;
-              }
-            );
+            stopGeneration = queuedStopGeneration;
+            if (stopGeneration !== this.stopGeneration) {
+              userMessagePromise = Promise.resolve(undefined);
+            } else {
+              userMessagePromise = this.convertFilesToParts(message.files).then(
+                (fileParts) => {
+                  if (stopGeneration !== this.stopGeneration) {
+                    return undefined;
+                  }
+                  parts.push(...fileParts);
+                  return {
+                    id: messageId,
+                    role: 'user',
+                    parts,
+                    metadata: message.metadata,
+                  } as TUIMessage;
+                }
+              );
+            }
           } else {
             userMessagePromise = Promise.resolve({
               id: messageId,
@@ -1047,15 +1061,24 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
           }
         } else if ('files' in message && message.files) {
           // Files only
-          userMessagePromise = this.convertFilesToParts(message.files).then(
-            (fileParts) =>
-              ({
-                id: messageId,
-                role: 'user',
-                parts: fileParts,
-                metadata: message.metadata,
-              }) as TUIMessage
-          );
+          stopGeneration = queuedStopGeneration;
+          if (stopGeneration !== this.stopGeneration) {
+            userMessagePromise = Promise.resolve(undefined);
+          } else {
+            userMessagePromise = this.convertFilesToParts(message.files).then(
+              (fileParts) => {
+                if (stopGeneration !== this.stopGeneration) {
+                  return undefined;
+                }
+                return {
+                  id: messageId,
+                  role: 'user',
+                  parts: fileParts,
+                  metadata: message.metadata,
+                } as TUIMessage;
+              }
+            );
+          }
         } else {
           userMessagePromise = Promise.resolve(undefined);
         }
@@ -1064,15 +1087,21 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       }
 
       return userMessagePromise.then((userMessage) => {
+        if (stopGeneration !== this.stopGeneration) {
+          return Promise.resolve();
+        }
         if (userMessage) {
           this.state.pushMessage(userMessage);
         }
 
-        return this.makeRequest({
-          trigger: 'submit-message',
-          messageId: userMessage?.id,
-          ...options,
-        });
+        return this.makeRequest(
+          {
+            trigger: 'submit-message',
+            messageId: userMessage?.id,
+            ...options,
+          },
+          stopGeneration
+        );
       });
     });
   };
@@ -2157,6 +2186,14 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
               setPart(existingIndex, toolPart);
 
               if (
+                this.activeResponse !== response ||
+                response.isRetired ||
+                response.abortController.signal.aborted
+              ) {
+                break;
+              }
+
+              if (
                 this.messages.some(
                   (message) =>
                     message !== currentMessage &&
@@ -2563,7 +2600,29 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
             }
           }
         },
-        () => Promise.all(response.returnedToolCallbacks).then(() => finish()),
+        () => {
+          const { signal } = response.abortController;
+          let didFinish = false;
+          const finishOnce = () => {
+            if (didFinish) return;
+            didFinish = true;
+            finish();
+          };
+          if (signal.aborted) {
+            finishOnce();
+            return;
+          }
+          const onAbort = () => {
+            // Stop sets the status to ready after aborting, so let that run
+            // before onFinish observes it.
+            Promise.resolve().then(finishOnce);
+          };
+          signal.addEventListener('abort', onAbort, { once: true });
+          Promise.all(response.returnedToolCallbacks).then(() => {
+            signal.removeEventListener('abort', onAbort);
+            finishOnce();
+          });
+        },
         (error) => finish(error)
       );
     });
