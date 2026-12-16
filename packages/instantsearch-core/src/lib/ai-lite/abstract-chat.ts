@@ -179,6 +179,9 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
   // Bumped by Stop so a finish that already reached its callbacks does not
   // start a continuation request.
   private stopGeneration = 0;
+  // Stop generation when each unowned pending tool call was first seen, so a
+  // Stop before its late result cancels the continuation.
+  private toolCallStopGenerations = new Map<string, number>();
   private responsesByToolCallId = new Map<string, Set<ResponseRecord>>();
   private responseByMessage = new WeakMap<TUIMessage, ResponseRecord>();
   private restoredToolCalls: Map<string, Set<string>> | undefined;
@@ -216,6 +219,45 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     this.shouldRepairRestoredPendingToolPart =
       shouldRepairRestoredPendingToolPart;
     this.resolveCancelledToolOutput = resolveCancelledToolOutput;
+    this.trackPendingToolCalls(this.state.messages);
+  }
+
+  private trackPendingToolCalls(messages: TUIMessage[]): void {
+    const pendingToolCallIds = new Set<string>();
+    messages.forEach((message) => {
+      message.parts?.forEach((part) => {
+        if (!isPendingToolPart(part)) return;
+        pendingToolCallIds.add(part.toolCallId);
+        if (!this.toolCallStopGenerations.has(part.toolCallId)) {
+          this.toolCallStopGenerations.set(
+            part.toolCallId,
+            this.stopGeneration
+          );
+        }
+      });
+    });
+    this.toolCallStopGenerations.forEach((_, toolCallId) => {
+      if (!pendingToolCallIds.has(toolCallId)) {
+        this.toolCallStopGenerations.delete(toolCallId);
+      }
+    });
+  }
+
+  private recordPendingToolCall(toolCallId: string): void {
+    if (!this.toolCallStopGenerations.has(toolCallId)) {
+      this.toolCallStopGenerations.set(toolCallId, this.stopGeneration);
+    }
+  }
+
+  private getToolCallStopGeneration(
+    toolCallId: string,
+    response?: ResponseRecord
+  ): number {
+    return (
+      response?.stopGeneration ??
+      this.toolCallStopGenerations.get(toolCallId) ??
+      this.stopGeneration
+    );
   }
 
   /**
@@ -341,6 +383,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       this.acceptsIdentifierOnlyToolResults = false;
     }
     this.state.messages = messages;
+    this.trackPendingToolCalls(messages);
     const retainedMessageIds = new Set(messages.map((message) => message.id));
     const responses = new Set<ResponseRecord>();
     this.responsesByToolCallId.forEach((owners) => {
@@ -591,6 +634,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       parts: updatedParts,
     } as TUIMessage;
     this.replaceMessage(messageIndex, updatedMessage, response);
+    this.toolCallStopGenerations.delete(toolCallId);
     return true;
   }
 
@@ -841,6 +885,10 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     if (response?.isRetired) return Promise.resolve();
 
     const commitResult = (): Promise<void> => {
+      const stopGeneration = this.getToolCallStopGeneration(
+        options.toolCallId,
+        response
+      );
       if (
         !this.commit(
           options.toolCallId,
@@ -856,7 +904,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       if (response?.requiredToolCallIds.has(options.toolCallId)) {
         response.resolvedToolCallIds.add(options.toolCallId);
       }
-      return this.continueResponse(response);
+      return this.continueResponse(response, stopGeneration);
     };
 
     if (
@@ -910,6 +958,9 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
         warnInvalidGlobalToolResult(options.toolCallId);
         return Promise.resolve();
       }
+      const stopGeneration = this.getToolCallStopGeneration(
+        options.toolCallId
+      );
       if (
         !this.commit(
           options.toolCallId,
@@ -921,7 +972,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       ) {
         return Promise.resolve();
       }
-      return this.continueResponse();
+      return this.continueResponse(undefined, stopGeneration);
     });
   };
 
@@ -1174,6 +1225,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     // the server's behalf — a turn made of server-executed tool calls is
     // already complete, and resending it would repeat the whole answer.
     const acceptServerToolResult = (toolCallId: string): void => {
+      this.toolCallStopGenerations.delete(toolCallId);
       if (response.requiredToolCallIds.delete(toolCallId)) {
         response.resolvedToolCallIds.add(toolCallId);
       }
@@ -1354,6 +1406,9 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
               };
 
               setPart(-1, toolPart);
+              if (!chunk.providerExecuted) {
+                this.recordPendingToolCall(chunk.toolCallId);
+              }
               break;
             }
 
@@ -1399,6 +1454,9 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
               };
 
               setPart(toolIndex, nextToolPart);
+              if (!nextToolPart.providerExecuted) {
+                this.recordPendingToolCall(chunk.toolCallId);
+              }
               break;
             }
 
@@ -1432,6 +1490,9 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
               };
 
               setPart(existingIndex, toolPart);
+              if (!chunk.providerExecuted) {
+                this.recordPendingToolCall(chunk.toolCallId);
+              }
 
               if (
                 this.messages.some(

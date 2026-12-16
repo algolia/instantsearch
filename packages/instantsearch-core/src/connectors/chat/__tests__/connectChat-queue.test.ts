@@ -2551,28 +2551,7 @@ describe('connectChat queue for sends made while a reply runs', () => {
       expect(queuedTexts()).toEqual(['third']);
     });
 
-    it.each([
-      ['the step ended', async (_: ReturnType<typeof setup>) => {}],
-      [
-        'a Stop',
-        async ({ getRenderState }: ReturnType<typeof setup>) => {
-          await getRenderState().stop();
-          await tick();
-        },
-      ],
-      [
-        'a Stop and a send removed in the same task',
-        async ({ chat, getRenderState }: ReturnType<typeof setup>) => {
-          getRenderState().stop();
-          getRenderState().sendMessage({ text: 'removed' });
-          getRenderState().removeQueuedMessage(
-            getRenderState().queuedMessages[0].id
-          );
-          await waitFor(() => expect(chat.status).toBe('ready'));
-          await tick();
-        },
-      ],
-    ])(
+    it.each([['the step ended', async (_: ReturnType<typeof setup>) => {}]])(
       'holds the queue on a new tool call of a reply continued by a tool result after %s',
       async (_, afterToolCall) => {
         const created = setup({}, {
@@ -2615,7 +2594,7 @@ describe('connectChat queue for sends made while a reply runs', () => {
       }
     );
 
-    it('holds the queue on a new tool call of a reply continued once the stopped reply has settled, before the queue looks', async () => {
+    it('holds the queue on a new tool call of a send started once the stopped reply has settled, before the queue looks', async () => {
       const created = setup({}, {
         sendAutomaticallyWhen: hasToolResultOnly,
       } as any);
@@ -2639,6 +2618,7 @@ describe('connectChat queue for sends made while a reply runs', () => {
       getRenderState().stop();
       getRenderState().sendMessage({ text: 'second' });
       await waitFor(() => expect(replies).toHaveLength(2));
+      getRenderState().sendMessage({ text: 'third' });
       replies[1].enqueue({
         type: 'tool-input-available',
         toolCallId: 'call-2',
@@ -2650,10 +2630,10 @@ describe('connectChat queue for sends made while a reply runs', () => {
       await tick();
 
       expect(sendMessages).toHaveBeenCalledTimes(2);
-      expect(queuedTexts()).toEqual(['second']);
+      expect(queuedTexts()).toEqual(['third']);
     });
 
-    it('holds the queue on a new tool call of a reply continued in the same task as Stop', async () => {
+    it('holds the queue on a new tool call of a send started in the same task as Stop', async () => {
       const created = setup({}, {
         sendAutomaticallyWhen: hasToolResultOnly,
       } as any);
@@ -2674,6 +2654,7 @@ describe('connectChat queue for sends made while a reply runs', () => {
         output: { ok: true },
       } as any);
       await waitFor(() => expect(replies).toHaveLength(2));
+      getRenderState().sendMessage({ text: 'third' });
       replies[1].enqueue({
         type: 'tool-input-available',
         toolCallId: 'call-2',
@@ -2685,15 +2666,14 @@ describe('connectChat queue for sends made while a reply runs', () => {
       await tick();
 
       expect(sendMessages).toHaveBeenCalledTimes(2);
-      expect(queuedTexts()).toEqual(['second']);
+      expect(queuedTexts()).toEqual(['third']);
     });
 
-    it('holds the queue on a tool call the continued reply asked for before the send that resumed it', async () => {
+    it('does not continue a tool call of a reply stopped before its result arrives', async () => {
       const created = setup({}, {
         sendAutomaticallyWhen: hasToolResultOnly,
       } as any);
-      const { chat, getRenderState, sendMessages, queuedTexts, replies } =
-        created;
+      const { chat, getRenderState, sendMessages, replies } = created;
       await created.startFirstReply();
       endStepWithToolCall(replies[0]);
       await waitFor(() =>
@@ -2706,24 +2686,12 @@ describe('connectChat queue for sends made while a reply runs', () => {
         toolCallId: 'call-1',
         output: { ok: true },
       } as any);
-      await waitFor(() => expect(replies).toHaveLength(2));
-      replies[1].enqueue({
-        type: 'tool-input-available',
-        toolCallId: 'call-2',
-        toolName: 'demo',
-        input: {},
-      });
-      await waitFor(() =>
-        expect(pendingToolParts(chat.messages)).toHaveLength(1)
-      );
-
-      getRenderState().sendMessage({ text: 'second' });
-      await created.finishReply(1);
       await tick();
       await tick();
 
-      expect(sendMessages).toHaveBeenCalledTimes(2);
-      expect(queuedTexts()).toEqual(['second']);
+      expect(sendMessages).toHaveBeenCalledTimes(1);
+      expect(replies).toHaveLength(1);
+      expect(chat.status).toBe('ready');
     });
 
     it('sends a message sent as the reply fails during a client tool call, once the failed reply settles', async () => {
@@ -3018,7 +2986,7 @@ describe('connectChat queue for sends made while a reply runs', () => {
       expect(queuedTexts()).toEqual([]);
     });
 
-    it('holds the queue on a new tool call when Stop comes again after the send that followed Stop', async () => {
+    it('holds the queue on a new tool call after Stop comes again after the send that followed Stop', async () => {
       const created = setup({}, {
         sendAutomaticallyWhen: hasToolResultOnly,
       } as any);
@@ -3040,9 +3008,14 @@ describe('connectChat queue for sends made while a reply runs', () => {
         toolCallId: 'call-1',
         output: { ok: true },
       } as any);
+      await tick();
+      await tick();
+      expect(sendMessages).toHaveBeenCalledTimes(1);
+      expect(queuedTexts()).toEqual(['second']);
+
+      getRenderState().sendMessage({ text: 'third' });
       await waitFor(() => expect(replies).toHaveLength(2));
       await waitFor(() => expect(chat.status).toBe('streaming'));
-      getRenderState().sendMessage({ text: 'third' });
       replies[1].enqueue({
         type: 'tool-input-available',
         toolCallId: 'call-2',
@@ -3054,7 +3027,7 @@ describe('connectChat queue for sends made while a reply runs', () => {
       await tick();
 
       expect(sendMessages).toHaveBeenCalledTimes(2);
-      expect(queuedTexts()).toEqual(['second', 'third']);
+      expect(queuedTexts()).toEqual(['third']);
     });
 
     it('sends the waiting message once a reply is appended after the unanswered tool call', async () => {
@@ -3391,6 +3364,142 @@ describe('connectChat queue for sends made while a reply runs', () => {
 
       expect(sendMessages).toHaveBeenCalledTimes(2);
       expect(sentTexts()).toEqual(['first', 'second']);
+    });
+
+    it('sends the remaining queued message when a restored tool result arrives after Send now', async () => {
+      const predicate = jest.fn(() => true);
+      const {
+        chat,
+        getRenderState,
+        sendMessages,
+        sentTexts,
+        queuedTexts,
+        replies,
+        startFirstReply,
+        finishReply,
+      } = setup({}, {
+        messages: [
+          {
+            id: 'u-restored',
+            role: 'user',
+            parts: [{ type: 'text', text: 'old' }],
+          },
+          {
+            id: 'a-restored',
+            role: 'assistant',
+            parts: [
+              {
+                type: 'tool-demo',
+                toolCallId: 'call-restored',
+                state: 'input-available',
+                input: {},
+              },
+            ],
+          },
+        ],
+        sendAutomaticallyWhen: predicate,
+        onToolCall: () => undefined,
+      } as any);
+
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      getRenderState().sendMessage({ text: 'third' });
+      await waitFor(() => expect(queuedTexts()).toEqual(['second', 'third']));
+
+      const [second] = getRenderState().queuedMessages;
+      getRenderState().sendQueuedMessageNow(second.id);
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
+      await waitFor(() => expect(replies).toHaveLength(2));
+
+      chat.addToolResult({
+        tool: 'demo',
+        toolCallId: 'call-restored',
+        output: { ok: true },
+      } as any);
+      await finishReply(1);
+
+      await waitFor(() =>
+        expect(sentTexts()).toEqual(['first', 'second', 'third'])
+      );
+      expect(sendMessages).toHaveBeenCalledTimes(3);
+      expect(predicate).not.toHaveBeenCalled();
+      expect(queuedTexts()).toEqual([]);
+    });
+
+    it('still continues a restored tool call when no Stop happened', async () => {
+      const predicate = jest.fn(() => true);
+      const { chat, sendMessages, sentTexts } = setup({}, {
+        messages: [
+          {
+            id: 'u-restored',
+            role: 'user',
+            parts: [{ type: 'text', text: 'old' }],
+          },
+          {
+            id: 'a-restored',
+            role: 'assistant',
+            parts: [
+              {
+                type: 'tool-demo',
+                toolCallId: 'call-restored',
+                state: 'input-available',
+                input: {},
+              },
+            ],
+          },
+        ],
+        sendAutomaticallyWhen: predicate,
+        onToolCall: () => undefined,
+      } as any);
+
+      chat.addToolResult({
+        tool: 'demo',
+        toolCallId: 'call-restored',
+        output: { ok: true },
+      } as any);
+
+      await waitFor(() => expect(sendMessages).toHaveBeenCalledTimes(1));
+      expect(predicate).toHaveBeenCalledTimes(1);
+      expect(sentTexts()).toEqual(['old']);
+    });
+
+    it('does not continue a tool call assigned after Stop', async () => {
+      const predicate = jest.fn(() => true);
+      const { chat, sendMessages } = setup({}, {
+        sendAutomaticallyWhen: predicate,
+        onToolCall: () => undefined,
+      } as any);
+
+      chat.messages = [
+        {
+          id: 'u-restored',
+          role: 'user',
+          parts: [{ type: 'text', text: 'old' }],
+        },
+        {
+          id: 'a-restored',
+          role: 'assistant',
+          parts: [
+            {
+              type: 'tool-demo',
+              toolCallId: 'call-restored',
+              state: 'input-available',
+              input: {},
+            },
+          ],
+        },
+      ] as UIMessage[];
+      await chat.stop();
+      chat.addToolResult({
+        tool: 'demo',
+        toolCallId: 'call-restored',
+        output: { ok: true },
+      } as any);
+      await tick();
+      await tick();
+
+      expect(predicate).not.toHaveBeenCalled();
+      expect(sendMessages).not.toHaveBeenCalled();
     });
 
     it('does not continue a stopped reply when its late tool result arrives after Send now', async () => {
