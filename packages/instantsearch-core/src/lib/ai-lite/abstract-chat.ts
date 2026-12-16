@@ -177,6 +177,7 @@ type PendingToolCallOccurrence = {
 
 type PreviousPendingToolCall = {
   part: Record<string, unknown>;
+  occurrenceKey: string;
   generation: number;
   used: boolean;
 };
@@ -394,6 +395,13 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     string,
     PendingToolCallOccurrence
   >();
+  // Occurrence keys serialize every field, including values whose `toJSON`
+  // may return a new value per call. Remembering the key for a stored part
+  // object keeps repeated lookups stable; state updates publish new objects.
+  private toolCallOccurrenceKeys = new WeakMap<
+    object,
+    { messageId: string; key: string }
+  >();
   private responsesByToolCallId = new Map<string, Set<ResponseRecord>>();
   private responseByMessage = new WeakMap<TUIMessage, ResponseRecord>();
   private restoredToolCalls: Map<string, Set<string>> | undefined;
@@ -450,7 +458,11 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     };
     if (typeof candidate.toolCallId !== 'string') return undefined;
 
-    return serializeOccurrenceKey([
+    const cached = this.toolCallOccurrenceKeys.get(part as object);
+    if (cached && cached.messageId === messageId) {
+      return cached.key;
+    }
+    const key = serializeOccurrenceKey([
       ['messageId', messageId],
       ['type', candidate.type],
       ['toolCallId', candidate.toolCallId],
@@ -458,9 +470,11 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       ['input', candidate.input],
       ['output', candidate.output],
       ['errorText', candidate.errorText],
-      ['providerExecuted', candidate.providerExecuted],
-      ['preliminary', candidate.preliminary],
+      ['providerExecuted', candidate.providerExecuted === true],
+      ['preliminary', candidate.preliminary === true],
     ]);
+    this.toolCallOccurrenceKeys.set(part as object, { messageId, key });
+    return key;
   }
 
   private getToolCallOccurrenceIdentityKey(
@@ -476,7 +490,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       ['messageId', messageId],
       ['type', candidate.type],
       ['toolCallId', candidate.toolCallId],
-      ['providerExecuted', candidate.providerExecuted],
+      ['providerExecuted', candidate.providerExecuted === true],
     ]);
   }
 
@@ -503,6 +517,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
           const candidates = previousByIdentity!.get(identityKey) ?? [];
           candidates.push({
             part: part as Record<string, unknown>,
+            occurrenceKey,
             generation:
               previousOccurrences.get(occurrenceKey)?.generation ??
               this.stopGeneration,
@@ -513,6 +528,43 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       });
       return previousByIdentity;
     };
+    const remainingExactMatches = new Map<string, number>();
+    previousOccurrences.forEach((pending, occurrenceKey) => {
+      if (pending.count > 0) {
+        remainingExactMatches.set(occurrenceKey, pending.count);
+      }
+    });
+    const reserveExactMatch = (
+      messageId: string,
+      part: TUIMessage['parts'][number] | Record<string, unknown>,
+      occurrenceKey: string
+    ): void => {
+      const remaining = remainingExactMatches.get(occurrenceKey) ?? 0;
+      if (remaining <= 0) return;
+      remainingExactMatches.set(occurrenceKey, remaining - 1);
+      const candidates = getPreviousByIdentity().get(
+        this.getToolCallOccurrenceIdentityKey(messageId, part)
+      );
+      const candidate = candidates?.find(
+        (entry) => !entry.used && entry.occurrenceKey === occurrenceKey
+      );
+      if (candidate) candidate.used = true;
+    };
+    if (previousOccurrences.size > 0) {
+      messages.forEach((message) => {
+        message.parts?.forEach((part) => {
+          if (!isToolCallAwaitingResult(part)) return;
+          const occurrenceKey = this.getToolCallOccurrenceKey(message.id, part);
+          if (
+            occurrenceKey &&
+            previousOccurrences.has(occurrenceKey) &&
+            (remainingExactMatches.get(occurrenceKey) ?? 0) > 0
+          ) {
+            reserveExactMatch(message.id, part, occurrenceKey);
+          }
+        });
+      });
+    }
     const getProgressedGeneration = (
       messageId: string,
       part: TUIMessage['parts'][number] | Record<string, unknown>
@@ -559,20 +611,6 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       });
     });
     this.pendingToolCallOccurrences = occurrences;
-  }
-
-  private recordPendingToolCall(
-    messageId: string,
-    part: TUIMessage['parts'][number] | Record<string, unknown>
-  ): void {
-    const occurrenceKey = this.getToolCallOccurrenceKey(messageId, part);
-    if (!occurrenceKey || this.pendingToolCallOccurrences.has(occurrenceKey)) {
-      return;
-    }
-    this.pendingToolCallOccurrences.set(occurrenceKey, {
-      generation: this.stopGeneration,
-      count: 0,
-    });
   }
 
   private adjustPendingToolCallOccurrence(
@@ -1034,8 +1072,11 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       ...message,
       parts: updatedParts,
     } as TUIMessage;
+    const occurrences = this.pendingToolCallOccurrences;
     this.replaceMessage(messageIndex, updatedMessage, response);
-    this.releasePendingToolCall(message.id, part);
+    if (this.pendingToolCallOccurrences === occurrences) {
+      this.releasePendingToolCall(message.id, part);
+    }
     return true;
   }
 
@@ -1558,6 +1599,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       return part?.type === type && part.state === 'streaming' ? index : -1;
     };
     const setPart = (index: number, part: any): void => {
+      const nextPart = 'toolCallId' in part ? this.state.snapshot(part) : part;
       const resolvedIndex = index < 0 ? currentMessage!.parts.length : index;
       const previousPart = currentMessage!.parts[resolvedIndex];
       const previousKey =
@@ -1565,8 +1607,8 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
           ? this.getToolCallOccurrenceKey(currentMessage!.id, previousPart)
           : undefined;
       const nextKey =
-        'toolCallId' in part
-          ? this.getToolCallOccurrenceKey(currentMessage!.id, part)
+        'toolCallId' in nextPart
+          ? this.getToolCallOccurrenceKey(currentMessage!.id, nextPart)
           : undefined;
       if (previousKey !== nextKey) {
         const previousGeneration =
@@ -1580,7 +1622,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
         ) {
           this.adjustPendingToolCallOccurrence(previousKey, -1);
         }
-        if (nextKey !== undefined && isToolCallAwaitingResult(part)) {
+        if (nextKey !== undefined && isToolCallAwaitingResult(nextPart)) {
           this.addPendingToolCallOccurrence(
             nextKey,
             previousGeneration ?? this.stopGeneration
@@ -1588,7 +1630,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
         }
       }
       const parts = [...currentMessage!.parts];
-      parts[resolvedIndex] = part;
+      parts[resolvedIndex] = nextPart;
       currentMessage = { ...currentMessage!, parts } as TUIMessage;
       currentMessage = this.replaceMessage(
         currentMessageIndex,
@@ -1851,9 +1893,6 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                 providerExecuted: chunk.providerExecuted,
               };
 
-              if (!chunk.providerExecuted) {
-                this.recordPendingToolCall(currentMessage.id, toolPart);
-              }
               setPart(-1, toolPart);
               break;
             }
@@ -1899,9 +1938,6 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                 rawInput: nextRawInput,
               };
 
-              if (!nextToolPart.providerExecuted) {
-                this.recordPendingToolCall(currentMessage.id, nextToolPart);
-              }
               setPart(toolIndex, nextToolPart);
               break;
             }
@@ -1935,9 +1971,6 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                 providerExecuted: chunk.providerExecuted,
               };
 
-              if (!chunk.providerExecuted) {
-                this.recordPendingToolCall(currentMessage.id, toolPart);
-              }
               setPart(existingIndex, toolPart);
 
               if (
@@ -2070,9 +2103,6 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                 preliminary: true,
               };
 
-              if (isToolCallAwaitingResult(nextToolPart)) {
-                this.recordPendingToolCall(currentMessage.id, nextToolPart);
-              }
               setPart(toolIndex, nextToolPart);
               break;
             }

@@ -3280,6 +3280,51 @@ describe('connectChat queue for sends made while a reply runs', () => {
       expect(sendMessages).toHaveBeenCalledTimes(2);
     });
 
+    it('sends the chosen message next when the predicate itself selects it', async () => {
+      let pendingDecision!: Promise<boolean>;
+      let selectNow: (() => void) | undefined;
+      const predicate = jest.fn(() => {
+        const select = selectNow;
+        selectNow = undefined;
+        select?.();
+        return pendingDecision;
+      });
+      const { widget, getRenderState, sentTexts, sendMessages, replies } =
+        setup(
+          {
+            tools: {
+              demo: {
+                onToolCall: ({ addToolResult }: any) =>
+                  addToolResult({ output: { ok: true } }),
+              },
+            },
+            sendAutomaticallyWhen: predicate,
+          } as any,
+          {},
+          { builtChat: true }
+        );
+      getRenderState().sendMessage({ text: 'first' });
+      await waitFor(() => expect(replies).toHaveLength(1));
+      replies[0].enqueue(toolCall);
+      await waitFor(() =>
+        expect(JSON.stringify(widget.chatInstance.messages)).toContain('call-1')
+      );
+      getRenderState().sendMessage({ text: 'second' });
+      await tick();
+      const [second] = getRenderState().queuedMessages;
+      selectNow = () => getRenderState().sendQueuedMessageNow(second.id);
+      pendingDecision = new Promise<boolean>(() => {});
+      replies[0].enqueue({ type: 'finish' });
+      replies[0].close();
+
+      await tick();
+      await tick();
+
+      expect(sentTexts()).toEqual(['first', 'second']);
+      expect(sendMessages).toHaveBeenCalledTimes(2);
+      expect(predicate).toHaveBeenCalledTimes(1);
+    });
+
     it('sends the chosen message next for a provided chat when the decision resolves true', async () => {
       let resolvePredicate!: (value: boolean) => void;
       let chat!: Chat<UIMessage>;

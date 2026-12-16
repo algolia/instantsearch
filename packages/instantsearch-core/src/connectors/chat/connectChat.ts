@@ -1339,29 +1339,47 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         // while, during which the chat reads as idle. A replaced chat's
         // decision does not belong to the current queue.
         sendAutomaticallyWhen: (predicateOptions) => {
-          const shouldSend = sendAutomaticallyWhen(predicateOptions);
-          return typeof shouldSend === 'boolean'
-            ? shouldSend
-            : _chatInstance === chat
-              ? trackTurn(() => {
-                  let cancel!: () => void;
-                  const cancelled = new Promise<false>((resolve) => {
-                    cancel = () => resolve(false);
-                  });
-                  const decision = Promise.resolve(shouldSend);
-                  pendingContinuationCancels.add(cancel);
-                  return Promise.race([decision, cancelled]).then(
-                    (shouldContinue) => {
-                      pendingContinuationCancels.delete(cancel);
-                      return shouldContinue;
-                    },
-                    (error) => {
-                      pendingContinuationCancels.delete(cancel);
-                      throw error;
-                    }
-                  );
-                }, false)
-              : shouldSend;
+          if (_chatInstance !== chat) {
+            return sendAutomaticallyWhen(predicateOptions);
+          }
+          let cancel!: () => void;
+          const cancelled = new Promise<false>((resolve) => {
+            cancel = () => resolve(false);
+          });
+          const clearCancel = () => {
+            pendingContinuationCancels.delete(cancel);
+          };
+          // Registered before the predicate runs, so a send it selects can
+          // cancel a decision it has not returned yet.
+          pendingContinuationCancels.add(cancel);
+          let shouldSend: ReturnType<typeof sendAutomaticallyWhen>;
+          try {
+            shouldSend = sendAutomaticallyWhen(predicateOptions);
+          } catch (error) {
+            clearCancel();
+            throw error;
+          }
+          if (typeof shouldSend === 'boolean') {
+            clearCancel();
+            return shouldSend;
+          }
+          if (_chatInstance !== chat) {
+            clearCancel();
+            return shouldSend;
+          }
+          return trackTurn(() => {
+            const decision = Promise.resolve(shouldSend);
+            return Promise.race([decision, cancelled]).then(
+              (shouldContinue) => {
+                clearCancel();
+                return shouldContinue;
+              },
+              (error) => {
+                clearCancel();
+                throw error;
+              }
+            );
+          }, false);
         },
         transport,
         shouldRepairToolInput(toolName) {
