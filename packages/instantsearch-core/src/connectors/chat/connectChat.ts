@@ -597,8 +597,8 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     // runs before the queue and is no longer listed: moving it to the front
     // would move the bubbles under the user's focus and pointer.
     let queuedNext: (typeof queue)[number] | undefined;
-    // Identifies the latest Send now, so render code run by its stop cannot
-    // replace the chosen message.
+    // Identifies the latest Send now or Stop, so render code run by a stop
+    // cannot replace the chosen message after a later Stop.
     let queueSelection = 0;
     let nextQueuedId = 0;
     let isQueuePaused = false;
@@ -847,7 +847,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       // pending by an earlier Stop that the chat can hold without reading as
       // running (a provided chat's late tool result). Either would start a
       // request in front of the chosen message.
-      stop();
+      stopReply();
 
       // Render code run by the stop can change the queue or select another
       // message, which then takes over.
@@ -902,7 +902,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       setMessages(next);
     };
 
-    const stop = () => {
+    const stopReply = () => {
       pauseQueue();
       isPausedTurnSettling = true;
       // Retires turns that started before Stop from the rejection guard: a
@@ -912,6 +912,11 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       pausedToolCallIds = unansweredToolCallIds();
       cancelPendingContinuations();
       return _chatInstance.stop();
+    };
+
+    const stop = () => {
+      queueSelection++;
+      return stopReply();
     };
 
     const regenerate: Chat<TUiMessage>['regenerate'] = (...args) => {
@@ -1342,9 +1347,13 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           if (_chatInstance !== chat) {
             return sendAutomaticallyWhen(predicateOptions);
           }
+          let isCancelled = false;
           let cancel!: () => void;
           const cancelled = new Promise<false>((resolve) => {
-            cancel = () => resolve(false);
+            cancel = () => {
+              isCancelled = true;
+              resolve(false);
+            };
           });
           const clearCancel = () => {
             pendingContinuationCancels.delete(cancel);
@@ -1361,7 +1370,12 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           }
           if (typeof shouldSend === 'boolean') {
             clearCancel();
-            return shouldSend;
+            return isCancelled ? false : shouldSend;
+          }
+          if (isCancelled) {
+            clearCancel();
+            void Promise.resolve(shouldSend).catch(() => undefined);
+            return false;
           }
           if (_chatInstance !== chat) {
             clearCancel();
@@ -1372,10 +1386,11 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
             return Promise.race([decision, cancelled]).then(
               (shouldContinue) => {
                 clearCancel();
-                return shouldContinue;
+                return isCancelled ? false : shouldContinue;
               },
               (error) => {
                 clearCancel();
+                if (isCancelled) return false;
                 throw error;
               }
             );

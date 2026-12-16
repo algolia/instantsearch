@@ -7577,4 +7577,117 @@ describe('AbstractChat pending tool call occurrence tracking', () => {
       ];
     }).not.toThrow();
   });
+
+  it('keeps two initial messages sharing a stateful tool part stopped for a scoped result on the first', async () => {
+    const sendAutomaticallyWhen = jest.fn(() => true);
+    let reads = 0;
+    const sharedPart = {
+      type: 'tool-search',
+      toolCallId: 'call-1',
+      state: 'input-available',
+      input: {
+        toJSON() {
+          reads += 1;
+          return reads;
+        },
+      },
+    };
+    const state = new RuntimeChatState<UIMessage>(
+      'test-chat',
+      [
+        {
+          id: 'assistant-1',
+          role: 'assistant',
+          parts: [sharedPart],
+        },
+        {
+          id: 'assistant-2',
+          role: 'assistant',
+          parts: [sharedPart],
+        },
+      ] as unknown as UIMessage[],
+      false
+    );
+    const setup = createTestSetup({ state, sendAutomaticallyWhen });
+
+    await setup.chat.stop();
+    await setup.chat['~addToolResultForMessage'](
+      messageById(setup.state, 'assistant-1'),
+      {
+        tool: 'search',
+        toolCallId: 'call-1',
+        output: { ok: true },
+      }
+    );
+
+    expect(sendAutomaticallyWhen).not.toHaveBeenCalled();
+    expect(setup.sendMessages).not.toHaveBeenCalled();
+    expect(messageById(setup.state, 'assistant-1').parts[0]).toMatchObject({
+      state: 'output-available',
+      output: { ok: true },
+    });
+  });
+
+  it('keeps Stop protection when committing one stopped call snapshots a sibling with stateful toJSON input', async () => {
+    const sendAutomaticallyWhen = jest.fn(() => true);
+    const sendMessages = jest.fn(() => Promise.resolve(null));
+    const statefulToolInput = () => {
+      let reads = 0;
+      return {
+        toJSON() {
+          reads += 1;
+          return reads;
+        },
+      };
+    };
+    const chat = new RuntimeChat<UIMessage>({
+      id: 'test-chat',
+      messages: [
+        {
+          id: 'u1',
+          role: 'user',
+          parts: [{ type: 'text', text: 'go' }],
+        },
+        {
+          id: 'a1',
+          role: 'assistant',
+          parts: [
+            {
+              type: 'tool-search',
+              toolCallId: 'call-1',
+              state: 'input-available',
+              input: statefulToolInput(),
+            },
+            {
+              type: 'tool-search',
+              toolCallId: 'call-2',
+              state: 'input-available',
+              input: statefulToolInput(),
+            },
+          ],
+        },
+      ] as unknown as UIMessage[],
+      transport: {
+        sendMessages,
+        reconnectToStream: jest.fn(() => Promise.resolve(null)),
+      } as any,
+      sendAutomaticallyWhen,
+      persistence: false,
+    });
+
+    await chat.stop();
+    await chat.addToolResult({
+      tool: 'search',
+      toolCallId: 'call-1',
+      output: { ok: true },
+    } as any);
+    await chat.addToolResult({
+      tool: 'search',
+      toolCallId: 'call-2',
+      output: { ok: true },
+    } as any);
+
+    expect(sendAutomaticallyWhen).not.toHaveBeenCalled();
+    expect(sendMessages).not.toHaveBeenCalled();
+  });
 });

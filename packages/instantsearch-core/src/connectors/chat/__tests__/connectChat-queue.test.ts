@@ -833,6 +833,37 @@ describe('connectChat queue for sends made while a reply runs', () => {
       await finishReply(2);
       await expect(secondSent).resolves.toBeUndefined();
     });
+
+    it('keeps the chosen message queued when render code calls Stop during the stop', async () => {
+      const {
+        getRenderState,
+        sentTexts,
+        queuedTexts,
+        startFirstReply,
+        renderFn,
+      } = setup();
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      getRenderState().sendMessage({ text: 'third' });
+      let stopDuringReady = false;
+      renderFn.mockImplementation(
+        (renderState: { status: string; stop: () => void }) => {
+          if (stopDuringReady && renderState.status === 'ready') {
+            stopDuringReady = false;
+            renderState.stop();
+          }
+        }
+      );
+      stopDuringReady = true;
+      const [second] = getRenderState().queuedMessages;
+
+      getRenderState().sendQueuedMessageNow(second.id);
+      await tick();
+      await tick();
+
+      expect(sentTexts()).toEqual(['first']);
+      expect(queuedTexts()).toEqual(['second', 'third']);
+    });
   });
 
   it('sends right away after a stop when nothing waits', async () => {
@@ -3162,6 +3193,164 @@ describe('connectChat queue for sends made while a reply runs', () => {
       expect(sendMessages).toHaveBeenCalledTimes(2);
       expect(sentTexts()).not.toContain('second');
       expect(queuedTexts()).toEqual(['second']);
+    });
+  });
+
+  describe('a continuation predicate that cancels while it decides', () => {
+    const toolCall = {
+      type: 'tool-input-available',
+      toolCallId: 'call-1',
+      toolName: 'demo',
+      input: {},
+    } as const;
+    const runToPredicate = async (
+      created: ReturnType<typeof setup>,
+      predicate: jest.Mock
+    ) => {
+      created.getRenderState().sendMessage({ text: 'first' });
+      await waitFor(() => expect(created.replies).toHaveLength(1));
+      created.replies[0].enqueue(toolCall);
+      await waitFor(() =>
+        expect(JSON.stringify(created.chat.messages)).toContain('call-1')
+      );
+      created.replies[0].enqueue({ type: 'finish' });
+      created.replies[0].close();
+      await waitFor(() => expect(predicate).toHaveBeenCalled());
+    };
+
+    it('does not continue when the predicate disposes the widget and returns true', async () => {
+      let widgetRef: ReturnType<typeof setup>['widget'] | undefined;
+      const predicate = jest.fn(() => {
+        widgetRef!.dispose();
+        return true;
+      });
+      const created = setup(
+        { sendAutomaticallyWhen: predicate } as any,
+        {},
+        { builtChat: true }
+      );
+      widgetRef = created.widget;
+
+      await runToPredicate(created, predicate);
+      await tick();
+      await tick();
+
+      expect(created.sendMessages).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not continue when the predicate disposes the widget and resolves true', async () => {
+      let widgetRef: ReturnType<typeof setup>['widget'] | undefined;
+      const predicate = jest.fn(() => {
+        widgetRef!.dispose();
+        return Promise.resolve(true);
+      });
+      const created = setup(
+        { sendAutomaticallyWhen: predicate } as any,
+        {},
+        { builtChat: true }
+      );
+      widgetRef = created.widget;
+
+      await runToPredicate(created, predicate);
+      await tick();
+      await tick();
+
+      expect(created.sendMessages).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not continue when the predicate replaces the widget', async () => {
+      let reinitRef: (() => void) | undefined;
+      const predicate = jest.fn(() => {
+        reinitRef?.();
+        return Promise.resolve(true);
+      });
+      const created = setup(
+        { sendAutomaticallyWhen: predicate } as any,
+        {},
+        { builtChat: true }
+      );
+      reinitRef = created.reinit;
+
+      await runToPredicate(created, predicate);
+      await tick();
+      await tick();
+
+      expect(created.sendMessages).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports a predicate that throws without continuing', async () => {
+      const predicate = jest.fn(() => {
+        throw new Error('predicate failed');
+      });
+      const created = setup(
+        { sendAutomaticallyWhen: predicate } as any,
+        {},
+        { builtChat: true }
+      );
+      created.getRenderState().sendMessage({ text: 'first' });
+      await waitFor(() => expect(created.replies).toHaveLength(1));
+      created.getRenderState().sendMessage({ text: 'second' });
+      created.replies[0].enqueue(toolCall);
+      await waitFor(() =>
+        expect(JSON.stringify(created.chat.messages)).toContain('call-1')
+      );
+      created.replies[0].enqueue({ type: 'finish' });
+      created.replies[0].close();
+      await waitFor(() => expect(predicate).toHaveBeenCalled());
+      await waitFor(() => expect(created.chat.status).toBe('error'));
+      await tick();
+
+      expect(created.sentTexts()).toEqual(['first']);
+      expect(created.queuedTexts()).toEqual(['second']);
+      expect(created.sendMessages).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not send a continuation when Stop runs while preparing outbound messages', async () => {
+      let stop: (() => void) | undefined;
+      const predicate = jest.fn(() => true);
+      const resolveCancelledToolOutput = jest.fn(() => {
+        stop?.();
+        return { output: { cancelled: true } };
+      });
+      const created = setup({}, {
+        messages: [
+          { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+          {
+            id: 'a1',
+            role: 'assistant',
+            parts: [
+              {
+                type: 'tool-demo',
+                toolCallId: 'call-1',
+                state: 'input-available',
+                input: {},
+              },
+              {
+                type: 'tool-demo',
+                toolCallId: 'call-2',
+                state: 'input-available',
+                input: {},
+              },
+            ],
+          },
+        ],
+        sendAutomaticallyWhen: predicate,
+        resolveCancelledToolOutput,
+      } as any);
+      stop = () => {
+        created.getRenderState().stop();
+      };
+
+      void created.chat.addToolResult({
+        tool: 'demo',
+        toolCallId: 'call-1',
+        output: { ok: true },
+      } as any);
+      await waitFor(() => expect(predicate).toHaveBeenCalledTimes(1));
+      await tick();
+
+      expect(resolveCancelledToolOutput).toHaveBeenCalled();
+      expect(created.sendMessages).not.toHaveBeenCalled();
     });
   });
 

@@ -395,12 +395,13 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     string,
     PendingToolCallOccurrence
   >();
-  // Occurrence keys serialize every field, including values whose `toJSON`
-  // may return a new value per call. Remembering the key for a stored part
-  // object keeps repeated lookups stable; state updates publish new objects.
-  private toolCallOccurrenceKeys = new WeakMap<
-    object,
-    { messageId: string; key: string }
+  // A stateful `toJSON` returns a new value per call, so remember occurrence
+  // keys per part object and message id. Awaiting parts' keys also transfer
+  // across a replacement until they are cached on the published parts.
+  private toolCallOccurrenceKeys = new WeakMap<object, Map<string, string>>();
+  private toolCallOccurrenceKeyTransfers = new Map<
+    string,
+    Map<number, string>
   >();
   private responsesByToolCallId = new Map<string, Set<ResponseRecord>>();
   private responseByMessage = new WeakMap<TUIMessage, ResponseRecord>();
@@ -442,6 +443,47 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     this.trackPendingToolCalls(this.state.messages);
   }
 
+  private getCachedToolCallOccurrenceKey(
+    messageId: string,
+    part: TUIMessage['parts'][number] | Record<string, unknown>
+  ): string | undefined {
+    return this.toolCallOccurrenceKeys.get(part as object)?.get(messageId);
+  }
+
+  private setCachedToolCallOccurrenceKey(
+    messageId: string,
+    part: TUIMessage['parts'][number] | Record<string, unknown>,
+    key: string
+  ): void {
+    const keysByMessage = this.toolCallOccurrenceKeys.get(part as object);
+    if (keysByMessage) {
+      keysByMessage.set(messageId, key);
+      return;
+    }
+    this.toolCallOccurrenceKeys.set(
+      part as object,
+      new Map([[messageId, key]])
+    );
+  }
+
+  private getTransferredToolCallOccurrenceKey(
+    messageId: string,
+    part: TUIMessage['parts'][number] | Record<string, unknown>
+  ): string | undefined {
+    const transfers = this.toolCallOccurrenceKeyTransfers.get(messageId);
+    if (!transfers) return undefined;
+    let transferred: string | undefined;
+    this.messages.forEach((message) => {
+      if (transferred !== undefined || message.id !== messageId) return;
+      const partIndex = message.parts.indexOf(
+        part as TUIMessage['parts'][number]
+      );
+      if (partIndex === -1) return;
+      transferred = transfers.get(partIndex);
+    });
+    return transferred;
+  }
+
   private getToolCallOccurrenceKey(
     messageId: string,
     part: TUIMessage['parts'][number] | Record<string, unknown>
@@ -458,9 +500,15 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     };
     if (typeof candidate.toolCallId !== 'string') return undefined;
 
-    const cached = this.toolCallOccurrenceKeys.get(part as object);
-    if (cached && cached.messageId === messageId) {
-      return cached.key;
+    const cached = this.getCachedToolCallOccurrenceKey(messageId, part);
+    if (cached !== undefined) return cached;
+    const transferred = this.getTransferredToolCallOccurrenceKey(
+      messageId,
+      part
+    );
+    if (transferred !== undefined) {
+      this.setCachedToolCallOccurrenceKey(messageId, part, transferred);
+      return transferred;
     }
     const key = serializeOccurrenceKey([
       ['messageId', messageId],
@@ -473,7 +521,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       ['providerExecuted', candidate.providerExecuted === true],
       ['preliminary', candidate.preliminary === true],
     ]);
-    this.toolCallOccurrenceKeys.set(part as object, { messageId, key });
+    this.setCachedToolCallOccurrenceKey(messageId, part, key);
     return key;
   }
 
@@ -1007,8 +1055,36 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     message: TUIMessage,
     response?: ResponseRecord
   ): TUIMessage {
-    this.state.replaceMessage(index, message);
+    const messageId = message.id;
+    const transferredKeys = new Map<number, string>();
+    message.parts.forEach((part, partIndex) => {
+      if (!isToolCallAwaitingResult(part)) return;
+      const key = this.getCachedToolCallOccurrenceKey(messageId, part);
+      if (key !== undefined) transferredKeys.set(partIndex, key);
+    });
+    const previousTransfers =
+      this.toolCallOccurrenceKeyTransfers.get(messageId);
+    if (transferredKeys.size > 0) {
+      this.toolCallOccurrenceKeyTransfers.set(messageId, transferredKeys);
+    }
+    try {
+      this.state.replaceMessage(index, message);
+    } finally {
+      if (previousTransfers) {
+        this.toolCallOccurrenceKeyTransfers.set(messageId, previousTransfers);
+      } else {
+        this.toolCallOccurrenceKeyTransfers.delete(messageId);
+      }
+    }
     const canonicalMessage = this.messages[index] ?? message;
+    if (transferredKeys.size > 0 && canonicalMessage.id === messageId) {
+      canonicalMessage.parts.forEach((part, partIndex) => {
+        const key = transferredKeys.get(partIndex);
+        if (key !== undefined && isToolCallAwaitingResult(part)) {
+          this.setCachedToolCallOccurrenceKey(messageId, part, key);
+        }
+      });
+    }
     if (response && this.messages.includes(canonicalMessage)) {
       this.responseByMessage.set(canonicalMessage, response);
     }
@@ -1257,7 +1333,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
             if (response.isRetired) return undefined;
           }
           return shouldSend && !isCancelled
-            ? this.makeRequest({ trigger: 'submit-message' })
+            ? this.makeRequest({ trigger: 'submit-message' }, stopGeneration)
             : undefined;
         },
         (error) => {
@@ -1492,7 +1568,8 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     options: {
       trigger: 'submit-message' | 'regenerate-message';
       messageId?: string;
-    } & ChatRequestOptions
+    } & ChatRequestOptions,
+    stopGeneration?: number
   ): Promise<void> {
     if (!this.transport) {
       return Promise.reject(
@@ -1505,6 +1582,13 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     // Resolved as late as possible, so a tool that submits its output in the
     // meantime is sent as answered.
     const messages = this.getOutboundMessages();
+
+    if (
+      stopGeneration !== undefined &&
+      stopGeneration !== this.stopGeneration
+    ) {
+      return Promise.resolve();
+    }
 
     return this.consume((abortSignal) =>
       this.transport!.sendMessages({
