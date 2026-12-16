@@ -1294,6 +1294,597 @@ describe('AbstractChat.processStreamWithCallbacks', () => {
       expect(setup.sendMessages).toHaveBeenCalledTimes(1);
     });
 
+    describe('stop tracking scope', () => {
+      it('does not continue a stopped restored call after another message sharing its tool call id commits', async () => {
+        const sendAutomaticallyWhen = jest.fn(() => true);
+        const setup = createTestSetup({ sendAutomaticallyWhen });
+        setup.chat.messages = [
+          {
+            id: 'assistant-old',
+            role: 'assistant',
+            parts: [
+              {
+                type: 'tool-search',
+                toolCallId: 'call-1',
+                state: 'input-available',
+                input: { q: 'old' },
+              },
+            ],
+          },
+          {
+            id: 'assistant-new',
+            role: 'assistant',
+            parts: [
+              {
+                type: 'tool-search',
+                toolCallId: 'call-1',
+                state: 'input-available',
+                input: { q: 'new' },
+              },
+            ],
+          },
+        ];
+        await setup.chat.stop();
+
+        await setup.chat['~addToolResultForMessage'](
+          messageById(setup.state, 'assistant-new'),
+          {
+            tool: 'search',
+            toolCallId: 'call-1',
+            output: { owner: 'new' },
+          }
+        );
+        expect(sendAutomaticallyWhen).not.toHaveBeenCalled();
+
+        await setup.chat['~addToolResultForMessage'](
+          messageById(setup.state, 'assistant-old'),
+          {
+            tool: 'search',
+            toolCallId: 'call-1',
+            output: { owner: 'old' },
+          }
+        );
+
+        expect(sendAutomaticallyWhen).not.toHaveBeenCalled();
+        expect(setup.sendMessages).not.toHaveBeenCalled();
+      });
+
+      it('continues each restored call sharing a tool call id when no Stop happened', async () => {
+        const sendAutomaticallyWhen = jest.fn(() => true);
+        const setup = createTestSetup({
+          chunksByRequest: [
+            [startChunk('assistant-a'), finishChunk()],
+            [startChunk('assistant-b'), finishChunk()],
+          ],
+          sendAutomaticallyWhen,
+        });
+        setup.chat.messages = [
+          {
+            id: 'assistant-old',
+            role: 'assistant',
+            parts: [
+              {
+                type: 'tool-search',
+                toolCallId: 'call-1',
+                state: 'input-available',
+                input: { q: 'old' },
+              },
+            ],
+          },
+          {
+            id: 'assistant-new',
+            role: 'assistant',
+            parts: [
+              {
+                type: 'tool-search',
+                toolCallId: 'call-1',
+                state: 'input-available',
+                input: { q: 'new' },
+              },
+            ],
+          },
+        ];
+
+        await setup.chat['~addToolResultForMessage'](
+          messageById(setup.state, 'assistant-new'),
+          {
+            tool: 'search',
+            toolCallId: 'call-1',
+            output: { owner: 'new' },
+          }
+        );
+        await setup.chat['~addToolResultForMessage'](
+          messageById(setup.state, 'assistant-old'),
+          {
+            tool: 'search',
+            toolCallId: 'call-1',
+            output: { owner: 'old' },
+          }
+        );
+
+        expect(sendAutomaticallyWhen).toHaveBeenCalledTimes(2);
+        expect(setup.sendMessages).toHaveBeenCalledTimes(2);
+      });
+
+      it('continues a fresh restored call that appears after Stop reusing a stopped call id', async () => {
+        const sendAutomaticallyWhen = jest.fn(() => true);
+        const setup = createTestSetup({
+          chunksByRequest: [[startChunk('assistant-follow-up'), finishChunk()]],
+          sendAutomaticallyWhen,
+        });
+        setup.chat.messages = [
+          {
+            id: 'assistant-old',
+            role: 'assistant',
+            parts: [
+              {
+                type: 'tool-search',
+                toolCallId: 'call-1',
+                state: 'input-available',
+                input: { q: 'old' },
+              },
+            ],
+          },
+        ];
+        await setup.chat.stop();
+        setup.chat.messages = [
+          {
+            id: 'assistant-fresh',
+            role: 'assistant',
+            parts: [
+              {
+                type: 'tool-search',
+                toolCallId: 'call-1',
+                state: 'input-available',
+                input: { q: 'fresh' },
+              },
+            ],
+          },
+        ];
+
+        await setup.chat['~addToolResultForMessage'](
+          messageById(setup.state, 'assistant-fresh'),
+          {
+            tool: 'search',
+            toolCallId: 'call-1',
+            output: { owner: 'fresh' },
+          }
+        );
+
+        expect(sendAutomaticallyWhen).toHaveBeenCalledTimes(1);
+        expect(setup.sendMessages).toHaveBeenCalledTimes(1);
+      });
+
+      it('keeps duplicate restored calls with the same message id and tool call id stopped', async () => {
+        const sendAutomaticallyWhen = jest.fn(() => true);
+        const setup = createTestSetup({ sendAutomaticallyWhen });
+        setup.chat.messages = [
+          {
+            id: 'assistant-duplicate',
+            role: 'assistant',
+            parts: [
+              {
+                type: 'tool-search',
+                toolCallId: 'call-1',
+                state: 'input-available',
+                input: { q: 'old' },
+              },
+            ],
+          },
+          {
+            id: 'assistant-duplicate',
+            role: 'assistant',
+            parts: [
+              {
+                type: 'tool-search',
+                toolCallId: 'call-1',
+                state: 'input-available',
+                input: { q: 'new' },
+              },
+            ],
+          },
+        ];
+        await setup.chat.stop();
+
+        await setup.chat['~addToolResultForMessage'](
+          messageById(setup.state, 'assistant-duplicate'),
+          {
+            tool: 'search',
+            toolCallId: 'call-1',
+            output: { owner: 'first' },
+          }
+        );
+        await setup.chat['~addToolResultForMessage'](setup.state.messages[1], {
+          tool: 'search',
+          toolCallId: 'call-1',
+          output: { owner: 'second' },
+        });
+
+        expect(sendAutomaticallyWhen).not.toHaveBeenCalled();
+        expect(setup.sendMessages).not.toHaveBeenCalled();
+      });
+
+      it('keeps identical restored duplicate calls stopped after the first result commits', async () => {
+        const sendAutomaticallyWhen = jest.fn(() => true);
+        const setup = createTestSetup({ sendAutomaticallyWhen });
+        const pendingPart = {
+          type: 'tool-search',
+          toolCallId: 'call-1',
+          state: 'input-available',
+          input: { q: 'same' },
+        } as const;
+        setup.chat.messages = [
+          {
+            id: 'assistant-duplicate',
+            role: 'assistant',
+            parts: [{ ...pendingPart }],
+          },
+          {
+            id: 'assistant-duplicate',
+            role: 'assistant',
+            parts: [{ ...pendingPart }],
+          },
+        ];
+        await setup.chat.stop();
+
+        await setup.chat['~addToolResultForMessage'](setup.state.messages[0], {
+          tool: 'search',
+          toolCallId: 'call-1',
+          output: { owner: 'first' },
+        });
+        expect(sendAutomaticallyWhen).not.toHaveBeenCalled();
+        expect(setup.sendMessages).not.toHaveBeenCalled();
+
+        await setup.chat['~addToolResultForMessage'](setup.state.messages[1], {
+          tool: 'search',
+          toolCallId: 'call-1',
+          output: { owner: 'second' },
+        });
+
+        expect(sendAutomaticallyWhen).not.toHaveBeenCalled();
+        expect(setup.sendMessages).not.toHaveBeenCalled();
+      });
+
+      it('continues identical restored duplicate calls when no Stop happened', async () => {
+        const sendAutomaticallyWhen = jest.fn(() => true);
+        const setup = createTestSetup({
+          chunksByRequest: [
+            [startChunk('assistant-a'), finishChunk()],
+            [startChunk('assistant-b'), finishChunk()],
+          ],
+          sendAutomaticallyWhen,
+        });
+        const pendingPart = {
+          type: 'tool-search',
+          toolCallId: 'call-1',
+          state: 'input-available',
+          input: { q: 'same' },
+        } as const;
+        setup.chat.messages = [
+          {
+            id: 'assistant-duplicate',
+            role: 'assistant',
+            parts: [{ ...pendingPart }],
+          },
+          {
+            id: 'assistant-duplicate',
+            role: 'assistant',
+            parts: [{ ...pendingPart }],
+          },
+        ];
+
+        await setup.chat['~addToolResultForMessage'](setup.state.messages[0], {
+          tool: 'search',
+          toolCallId: 'call-1',
+          output: { owner: 'first' },
+        });
+        await setup.chat['~addToolResultForMessage'](setup.state.messages[1], {
+          tool: 'search',
+          toolCallId: 'call-1',
+          output: { owner: 'second' },
+        });
+
+        expect(sendAutomaticallyWhen).toHaveBeenCalledTimes(2);
+        expect(setup.sendMessages).toHaveBeenCalledTimes(2);
+      });
+
+      it('continues a fresh restored call reusing a stopped message id and tool call id', async () => {
+        const sendAutomaticallyWhen = jest.fn(() => true);
+        const setup = createTestSetup({
+          chunksByRequest: [[startChunk('assistant-follow-up'), finishChunk()]],
+          sendAutomaticallyWhen,
+        });
+        setup.chat.messages = [
+          {
+            id: 'assistant-reused',
+            role: 'assistant',
+            parts: [
+              {
+                type: 'tool-search',
+                toolCallId: 'call-1',
+                state: 'input-available',
+                input: { q: 'old' },
+              },
+            ],
+          },
+        ];
+        await setup.chat.stop();
+        setup.chat.messages = [
+          {
+            id: 'assistant-reused',
+            role: 'assistant',
+            parts: [
+              {
+                type: 'tool-search',
+                toolCallId: 'call-1',
+                state: 'input-available',
+                input: { q: 'fresh' },
+              },
+            ],
+          },
+        ];
+
+        await setup.chat['~addToolResultForMessage'](
+          messageById(setup.state, 'assistant-reused'),
+          {
+            tool: 'search',
+            toolCallId: 'call-1',
+            output: { owner: 'fresh' },
+          }
+        );
+
+        expect(sendAutomaticallyWhen).toHaveBeenCalledTimes(1);
+        expect(setup.sendMessages).toHaveBeenCalledTimes(1);
+      });
+
+      it('keeps Stop protection after equivalent message rehydration', async () => {
+        const sendAutomaticallyWhen = jest.fn(() => true);
+        const setup = createTestSetup({ sendAutomaticallyWhen });
+        setup.chat.messages = [
+          {
+            id: 'assistant-rehydrated',
+            role: 'assistant',
+            parts: [
+              {
+                type: 'tool-search',
+                toolCallId: 'call-1',
+                state: 'input-available',
+                input: { q: 'rehydrated' },
+              },
+            ],
+          },
+        ];
+        await setup.chat.stop();
+        setup.chat.messages = JSON.parse(
+          JSON.stringify(setup.chat.messages)
+        ) as UIMessage[];
+
+        await setup.chat['~addToolResultForMessage'](
+          messageById(setup.state, 'assistant-rehydrated'),
+          {
+            tool: 'search',
+            toolCallId: 'call-1',
+            output: { owner: 'rehydrated' },
+          }
+        );
+
+        expect(sendAutomaticallyWhen).not.toHaveBeenCalled();
+        expect(setup.sendMessages).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('stop from a synchronous messages observer', () => {
+      const pendingMessages = [
+        {
+          id: 'user-1',
+          role: 'user',
+          parts: [{ type: 'text', text: 'search' }],
+        },
+        {
+          id: 'assistant-1',
+          role: 'assistant',
+          parts: [
+            {
+              type: 'tool-search',
+              toolCallId: 'call-1',
+              state: 'input-available',
+              input: {},
+            },
+          ],
+        },
+      ] as UIMessage[];
+
+      const toolChunks: Array<[string, UIMessageChunk]> = [
+        [
+          'tool-input-start',
+          {
+            type: 'tool-input-start',
+            toolName: 'search',
+            toolCallId: 'call-1',
+            input: {},
+          },
+        ],
+        [
+          'tool-input-delta',
+          {
+            type: 'tool-input-delta',
+            toolName: 'search',
+            toolCallId: 'call-1',
+            inputTextDelta: '{}',
+          },
+        ],
+        [
+          'tool-input-available',
+          {
+            type: 'tool-input-available',
+            toolName: 'search',
+            toolCallId: 'call-1',
+            input: {},
+          },
+        ],
+      ];
+
+      const submitResult = (chat: TestChat) =>
+        chat.addToolResult({
+          tool: 'search',
+          toolCallId: 'call-1',
+          output: { ok: true },
+        } as any);
+
+      it('does not continue a tool call published in messages when an observer stops during the update', async () => {
+        const state = new RuntimeChatState<UIMessage>('test-chat', [], false);
+        const sendAutomaticallyWhen = jest.fn(() => true);
+        const setup = createTestSetup({ state, sendAutomaticallyWhen });
+        let stopped = false;
+        state['~registerMessagesCallback'](() => {
+          if (!stopped) {
+            stopped = true;
+            setup.chat.stop();
+          }
+        });
+
+        setup.chat.messages = pendingMessages;
+        expect(stopped).toBe(true);
+        await submitResult(setup.chat);
+
+        expect(sendAutomaticallyWhen).not.toHaveBeenCalled();
+        expect(setup.sendMessages).not.toHaveBeenCalled();
+      });
+
+      it('continues a tool call published in messages when no observer stops', async () => {
+        const state = new RuntimeChatState<UIMessage>('test-chat', [], false);
+        const sendAutomaticallyWhen = jest.fn(() => true);
+        const setup = createTestSetup({ state, sendAutomaticallyWhen });
+
+        setup.chat.messages = pendingMessages;
+        await submitResult(setup.chat);
+
+        expect(sendAutomaticallyWhen).toHaveBeenCalledTimes(1);
+        expect(setup.sendMessages).toHaveBeenCalledTimes(1);
+      });
+
+      it.each(toolChunks)(
+        'does not continue a streamed tool call when an observer stops during %s',
+        async (_name, chunk) => {
+          const state = new RuntimeChatState<UIMessage>('test-chat', [], false);
+          const sendAutomaticallyWhen = jest.fn(() => true);
+          const setup = createTestSetup({
+            state,
+            chunksByRequest: [
+              [startChunk('assistant-1'), chunk, finishChunk()],
+              [startChunk('assistant-2'), finishChunk()],
+            ],
+            sendAutomaticallyWhen,
+          });
+          let stopped = false;
+          state['~registerMessagesCallback'](() => {
+            if (
+              !stopped &&
+              state.messages.some((message) =>
+                message.parts.some((part) => 'toolCallId' in part)
+              )
+            ) {
+              stopped = true;
+              setup.chat.stop();
+            }
+          });
+
+          await setup.chat.sendMessage({ text: 'search' });
+          expect(stopped).toBe(true);
+          await submitResult(setup.chat);
+
+          expect(sendAutomaticallyWhen).not.toHaveBeenCalled();
+          expect(setup.sendMessages).toHaveBeenCalledTimes(1);
+        }
+      );
+
+      it.each(toolChunks)(
+        'continues a streamed tool call when no observer stops during %s',
+        async (_name, chunk) => {
+          const state = new RuntimeChatState<UIMessage>('test-chat', [], false);
+          const sendAutomaticallyWhen = jest.fn(() => true);
+          const setup = createTestSetup({
+            state,
+            chunksByRequest: [
+              [startChunk('assistant-1'), chunk, finishChunk()],
+              [startChunk('assistant-2'), finishChunk()],
+            ],
+            sendAutomaticallyWhen,
+          });
+
+          await setup.chat.sendMessage({ text: 'search' });
+          await submitResult(setup.chat);
+
+          expect(sendAutomaticallyWhen).toHaveBeenCalledTimes(1);
+          expect(setup.sendMessages).toHaveBeenCalledTimes(2);
+        }
+      );
+
+      const outputDeltaChunks: UIMessageChunk[] = [
+        startChunk('assistant-1'),
+        {
+          type: 'data-tool-output-delta',
+          data: {
+            toolCallId: 'call-1',
+            toolName: 'search',
+            delta: '{"ok":true}',
+          },
+        } as any,
+        finishChunk(),
+      ];
+
+      it('does not continue a preliminary tool output when an observer stops during data-tool-output-delta', async () => {
+        const state = new RuntimeChatState<UIMessage>('test-chat', [], false);
+        const sendAutomaticallyWhen = jest.fn(() => true);
+        const setup = createTestSetup({
+          state,
+          chunksByRequest: [
+            outputDeltaChunks,
+            [startChunk('assistant-2'), finishChunk()],
+          ],
+          sendAutomaticallyWhen,
+        });
+        let stopped = false;
+        state['~registerMessagesCallback'](() => {
+          if (
+            !stopped &&
+            state.messages.some((message) =>
+              message.parts.some((part) => 'toolCallId' in part)
+            )
+          ) {
+            stopped = true;
+            setup.chat.stop();
+          }
+        });
+
+        await setup.chat.sendMessage({ text: 'search' });
+        expect(stopped).toBe(true);
+        await submitResult(setup.chat);
+
+        expect(sendAutomaticallyWhen).not.toHaveBeenCalled();
+        expect(setup.sendMessages).toHaveBeenCalledTimes(1);
+      });
+
+      it('continues a preliminary tool output when no observer stops during data-tool-output-delta', async () => {
+        const state = new RuntimeChatState<UIMessage>('test-chat', [], false);
+        const sendAutomaticallyWhen = jest.fn(() => true);
+        const setup = createTestSetup({
+          state,
+          chunksByRequest: [
+            outputDeltaChunks,
+            [startChunk('assistant-2'), finishChunk()],
+          ],
+          sendAutomaticallyWhen,
+        });
+
+        await setup.chat.sendMessage({ text: 'search' });
+        await submitResult(setup.chat);
+
+        expect(sendAutomaticallyWhen).toHaveBeenCalledTimes(1);
+        expect(setup.sendMessages).toHaveBeenCalledTimes(2);
+      });
+    });
+
     describe('a pending continuation decision when stopped', () => {
       function setupPendingDecision(decision: Promise<boolean>) {
         let chat!: TestChat;

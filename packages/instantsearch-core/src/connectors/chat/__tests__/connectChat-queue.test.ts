@@ -3463,7 +3463,62 @@ describe('connectChat queue for sends made while a reply runs', () => {
       expect(sentTexts()).toEqual(['old']);
     });
 
-    it('does not continue a tool call assigned after Stop', async () => {
+    it.each(['restored', 'assigned through messages'] as const)(
+      'does not continue a preliminary tool output after Stop (%s)',
+      async (mode) => {
+        const predicate = jest.fn(() => true);
+        const preliminaryMessages = [
+          {
+            id: 'u-restored',
+            role: 'user',
+            parts: [{ type: 'text', text: 'old' }],
+          },
+          {
+            id: 'a-restored',
+            role: 'assistant',
+            parts: [
+              {
+                type: 'tool-demo',
+                toolCallId: 'call-restored',
+                state: 'output-available',
+                input: {},
+                output: { partial: true },
+                preliminary: true,
+              },
+            ],
+          },
+        ] as UIMessage[];
+        const { chat, sendMessages } = setup({}, {
+          ...(mode === 'restored' ? { messages: preliminaryMessages } : {}),
+          sendAutomaticallyWhen: predicate,
+          onToolCall: () => undefined,
+        } as any);
+        if (mode !== 'restored') {
+          chat.messages = preliminaryMessages;
+        }
+        await chat.stop();
+        chat.addToolResult({
+          tool: 'demo',
+          toolCallId: 'call-restored',
+          output: { ok: true },
+        } as any);
+        await tick();
+        await tick();
+
+        const part = chat.messages.find(
+          (message) => message.id === 'a-restored'
+        )?.parts[0] as any;
+        expect(part).toMatchObject({
+          state: 'output-available',
+          output: { ok: true },
+        });
+        expect(part.preliminary).toBeUndefined();
+        expect(predicate).not.toHaveBeenCalled();
+        expect(sendMessages).not.toHaveBeenCalled();
+      }
+    );
+
+    it('does not continue a tool call that was pending before Stop', async () => {
       const predicate = jest.fn(() => true);
       const { chat, sendMessages } = setup({}, {
         sendAutomaticallyWhen: predicate,
