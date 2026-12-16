@@ -3321,6 +3321,53 @@ describe('connectChat queue for sends made while a reply runs', () => {
       expect(sendMessages).toHaveBeenCalledTimes(2);
     });
 
+    it('sends the chosen message when Send now races a rejected pending decision', async () => {
+      let rejectDecision: (reason: unknown) => void = () => {};
+      let markDecisionLoaded!: () => void;
+      const decisionLoaded = new Promise<void>((resolve) => {
+        markDecisionLoaded = resolve;
+      });
+      const predicate = jest.fn(
+        () =>
+          ({
+            then(
+              _onFulfilled?: ((value: boolean) => unknown) | null,
+              onRejected?: ((reason: unknown) => unknown) | null
+            ) {
+              rejectDecision = (reason) => {
+                onRejected?.(reason);
+              };
+              markDecisionLoaded();
+              return Promise.resolve();
+            },
+          }) as unknown as PromiseLike<boolean>
+      );
+      const { chat, getRenderState, sentTexts, sendMessages, replies } = setup(
+        { sendAutomaticallyWhen: predicate } as any,
+        {},
+        { builtChat: true }
+      );
+      getRenderState().sendMessage({ text: 'first' });
+      await waitFor(() => expect(replies).toHaveLength(1));
+      replies[0].enqueue(toolCall);
+      await waitFor(() =>
+        expect(JSON.stringify(chat.messages)).toContain('call-1')
+      );
+      getRenderState().sendMessage({ text: 'second' });
+      await tick();
+      replies[0].enqueue({ type: 'finish' });
+      replies[0].close();
+      await waitFor(() => expect(predicate).toHaveBeenCalled());
+      await decisionLoaded;
+
+      const [second] = getRenderState().queuedMessages;
+      rejectDecision(new Error('decision failed'));
+      getRenderState().sendQueuedMessageNow(second.id);
+
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
+      expect(sendMessages).toHaveBeenCalledTimes(2);
+    });
+
     it('ignores a late continuation after Stop and still sends the chosen message in a provided chat', async () => {
       let chat!: Chat<UIMessage>;
       const predicate = jest.fn(() => new Promise<boolean>(() => {}));
@@ -3497,13 +3544,11 @@ describe('connectChat queue for sends made while a reply runs', () => {
           chat.messages = preliminaryMessages;
         }
         await chat.stop();
-        chat.addToolResult({
+        await chat.addToolResult({
           tool: 'demo',
           toolCallId: 'call-restored',
           output: { ok: true },
         } as any);
-        await tick();
-        await tick();
 
         const part = chat.messages.find(
           (message) => message.id === 'a-restored'
