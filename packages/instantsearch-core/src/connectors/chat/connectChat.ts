@@ -34,7 +34,7 @@ import type {
   ClientSideTools,
   UserClientSideTool,
 } from './types';
-import type { ChatOnToolCallCallback } from '../../lib/ai-lite';
+import type { ChatOnToolCallCallback, UIMessageChunk } from '../../lib/ai-lite';
 import type {
   AbstractChat,
   ChatInit as ChatInitAi,
@@ -478,6 +478,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         : tools_;
 
     let _chatInstance: Chat<TUiMessage>;
+    let disposeBuiltChatTransport: (() => void) | undefined;
     let input = '';
     let open = false;
     let sendEvent: SendEventForHits;
@@ -933,20 +934,21 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       // finds the queue empty.
       dropQueue();
       cancelPendingContinuations();
-      // Also when idle: a provided chat can hold a pending continuation
-      // decision without reading as running, which would start a request on
-      // the cleared conversation.
-      _chatInstance.stop();
       // The next send goes straight to the chat, which runs it once the
       // stopped reply has settled.
       forgetPendingTurns();
-      // Reset the non-reactive state first: `setMessages` and `clearError` emit
-      // ChatState callbacks that synchronously re-render, so they must run last
-      // for that render to see the cleared feedback and rotated conversation id.
+      // Update the non-reactive state and commit the cleared transcript and
+      // rotated conversation id before stopping: stopping after the reset makes
+      // the synchronous `ready` notification see only the cleared transcript and
+      // rotated conversation id, and does not encode the discarded transcript.
       feedbackState = {};
       records.clear();
       _chatInstance.resetConversationId();
       setMessages([]);
+      // Still stop when idle: a provided chat can hold a pending continuation
+      // decision without reading as running, which would start a request on
+      // the cleared conversation.
+      _chatInstance.stop();
       _chatInstance.clearError();
     };
 
@@ -1223,6 +1225,27 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         );
       }
 
+      // Disposal invalidates continuations of the chat built here: once the
+      // widget is disposed, an in-flight continuation sends nothing to the
+      // transport. A provided chat keeps its own transport and behavior.
+      let isBuiltChatDisposed = false;
+      disposeBuiltChatTransport = () => {
+        isBuiltChatDisposed = true;
+      };
+      const originalSendMessages = transport.sendMessages.bind(transport);
+      transport.sendMessages = (
+        ...args: Parameters<DefaultChatTransport<UIMessage>['sendMessages']>
+      ) =>
+        isBuiltChatDisposed
+          ? Promise.resolve(
+              new ReadableStream<UIMessageChunk>({
+                start(controller) {
+                  controller.close();
+                },
+              })
+            )
+          : originalSendMessages(...args);
+
       // A prompt-shortcut turn (`__SHORTCUT_<id>__`, or the `compare` widget's
       // `__ALGOLIA_COMPARISON_<id>__`) sends a sentinel as the user message,
       // which Agent Studio resolves into the natural-language text it
@@ -1346,6 +1369,9 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         sendAutomaticallyWhen: (predicateOptions) => {
           if (_chatInstance !== chat) {
             return sendAutomaticallyWhen(predicateOptions);
+          }
+          if (isBuiltChatDisposed) {
+            return false;
           }
           let isCancelled = false;
           let cancel!: () => void;
@@ -1845,6 +1871,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         feedbackAbortController?.abort();
         cancelPendingContinuations();
         unsubscribeChatCallbacks();
+        disposeBuiltChatTransport?.();
         renderQueue = noop;
         dropQueue();
         unmountFn();

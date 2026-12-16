@@ -6655,6 +6655,49 @@ describe('AbstractChat pending tool call occurrence tracking', () => {
     ['Boolean', () => Object.create(Boolean.prototype) as unknown],
   ] as const;
 
+  const hostileToolInputs: Array<[string, () => unknown]> = [
+    [
+      'a throwing toJSON getter',
+      () => ({
+        get toJSON() {
+          throw new Error('boom-toJSON');
+        },
+        ok: true,
+      }),
+    ],
+    [
+      'a throwing toJSON function',
+      () => ({
+        toJSON() {
+          throw new Error('boom-toJSON-call');
+        },
+        ok: true,
+      }),
+    ],
+    [
+      'a throwing enumerable property getter',
+      () => ({
+        get secret() {
+          throw new Error('boom-getter');
+        },
+        ok: true,
+      }),
+    ],
+    [
+      'a throwing array index getter',
+      () => {
+        const list: unknown[] = [1];
+        Object.defineProperty(list, '0', {
+          get() {
+            throw new Error('boom-index');
+          },
+          enumerable: true,
+        });
+        return list;
+      },
+    ],
+  ];
+
   it('does not read restored transcript parts while streamed tool input updates', async () => {
     const restoredParts = [
       {
@@ -7689,5 +7732,98 @@ describe('AbstractChat pending tool call occurrence tracking', () => {
 
     expect(sendAutomaticallyWhen).not.toHaveBeenCalled();
     expect(sendMessages).not.toHaveBeenCalled();
+    const committed = chat.messages.find((message) => message.id === 'a1')!;
+    expect(committed.parts).toEqual([
+      expect.objectContaining({
+        toolCallId: 'call-1',
+        state: 'output-available',
+        output: { ok: true },
+      }),
+      expect.objectContaining({
+        toolCallId: 'call-2',
+        state: 'output-available',
+        output: { ok: true },
+      }),
+    ]);
+  });
+
+  it.each(hostileToolInputs)(
+    'does not throw while tracking a pending tool call whose input has %s on construction',
+    (_name, makeInput) => {
+      const state = new InMemoryChatState();
+      state.messages = [
+        assistantMessage({
+          type: 'tool-search',
+          toolCallId: 'call-1',
+          state: 'input-available',
+          input: makeInput(),
+        }),
+      ];
+
+      expect(() =>
+        createTestSetup({
+          state,
+          sendAutomaticallyWhen: jest.fn(() => true),
+        })
+      ).not.toThrow();
+    }
+  );
+
+  it.each(hostileToolInputs)(
+    'does not throw while tracking a pending tool call whose input has %s on messages assignment',
+    (_name, makeInput) => {
+      const setup = createTestSetup({
+        sendAutomaticallyWhen: jest.fn(() => true),
+      });
+
+      expect(() => {
+        setup.chat.messages = [
+          assistantMessage({
+            type: 'tool-search',
+            toolCallId: 'call-1',
+            state: 'input-available',
+            input: makeInput(),
+          }),
+        ];
+      }).not.toThrow();
+      expect(setup.chat.messages).toHaveLength(1);
+    }
+  );
+
+  it('keeps Stop protection when a pending tool call input has hostile getters', async () => {
+    const sendAutomaticallyWhen = jest.fn(() => true);
+    const hostileInput = {
+      get toJSON() {
+        throw new Error('boom-toJSON');
+      },
+      get secret() {
+        throw new Error('boom-getter');
+      },
+      ok: true,
+    };
+    const state = new InMemoryChatState();
+    state.messages = [
+      assistantMessage({
+        type: 'tool-search',
+        toolCallId: 'call-1',
+        state: 'input-available',
+        input: hostileInput,
+      }),
+    ];
+    const setup = createTestSetup({ state, sendAutomaticallyWhen });
+
+    await setup.chat.stop();
+    await setup.chat.addToolResult({
+      tool: 'search',
+      toolCallId: 'call-1',
+      output: { ok: true },
+    } as any);
+
+    expect(sendAutomaticallyWhen).not.toHaveBeenCalled();
+    expect(setup.sendMessages).not.toHaveBeenCalled();
+    expect(messageById(setup.state, 'assistant-1').parts[0]).toMatchObject({
+      state: 'output-available',
+      output: { ok: true },
+    });
   });
 });

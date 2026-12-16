@@ -193,18 +193,27 @@ function serializeJsonValue(
     (typeof value === 'object' && value !== null) ||
     typeof value === 'function';
   if (canConvert) {
-    const toJSON = (value as { toJSON?: unknown }).toJSON;
+    let toJSON: unknown;
+    try {
+      toJSON = (value as { toJSON?: unknown }).toJSON;
+    } catch {
+      toJSON = undefined;
+    }
     if (typeof toJSON === 'function') {
       if (converting.has(value)) return '~circular~';
       converting.add(value);
+      let converted: unknown;
+      let didConvert = false;
       try {
-        return serializeConvertedValue(
-          (toJSON as (key: string) => unknown).call(value, key),
-          seen,
-          converting
-        );
+        converted = (toJSON as (key: string) => unknown).call(value, key);
+        didConvert = true;
+      } catch {
+        didConvert = false;
       } finally {
         converting.delete(value);
+      }
+      if (didConvert) {
+        return serializeConvertedValue(converted, seen, converting);
       }
     }
   }
@@ -288,8 +297,14 @@ function serializeConvertedValue(
     if (Array.isArray(value)) {
       const items: string[] = [];
       for (let i = 0; i < value.length; i += 1) {
+        let itemValue: unknown;
+        try {
+          itemValue = record[String(i)];
+        } catch {
+          itemValue = undefined;
+        }
         const serialized = serializeJsonValue(
-          record[String(i)],
+          itemValue,
           String(i),
           seen,
           converting
@@ -299,19 +314,29 @@ function serializeConvertedValue(
       return `[${items.join(',')}]`;
     }
     const entries: string[] = [];
-    Object.keys(record)
-      .sort()
-      .forEach((propertyKey) => {
-        const serialized = serializeJsonValue(
-          record[propertyKey],
-          propertyKey,
-          seen,
-          converting
-        );
-        if (serialized !== undefined) {
-          entries.push(`${JSON.stringify(propertyKey)}:${serialized}`);
-        }
-      });
+    let keys: string[];
+    try {
+      keys = Object.keys(record);
+    } catch {
+      keys = [];
+    }
+    keys.sort().forEach((propertyKey) => {
+      let propertyValue: unknown;
+      try {
+        propertyValue = record[propertyKey];
+      } catch {
+        propertyValue = undefined;
+      }
+      const serialized = serializeJsonValue(
+        propertyValue,
+        propertyKey,
+        seen,
+        converting
+      );
+      if (serialized !== undefined) {
+        entries.push(`${JSON.stringify(propertyKey)}:${serialized}`);
+      }
+    });
     return `{${entries.join(',')}}`;
   } finally {
     seen.delete(record);
@@ -1045,8 +1070,12 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
    * Clear the error state and set the status to ready if the chat is in an error state.
    */
   clearError = (): void => {
-    if (this.state.status === 'error') {
-      this.setStatus({ status: 'ready', error: undefined });
+    const isErrorStatus = this.state.status === 'error';
+    if (this.state.error !== undefined) {
+      this.state.error = undefined;
+    }
+    if (isErrorStatus) {
+      this.setStatus({ status: 'ready' });
     }
   };
 
@@ -1235,7 +1264,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       let repairedParts: TUIMessage['parts'] | undefined;
 
       message.parts.forEach((part, partIndex) => {
-        if (!isPendingToolPart(part)) return;
+        if (!isToolCallAwaitingResult(part)) return;
 
         repairedParts = repairedParts || [...message.parts];
         repairedParts[partIndex] = withTerminalToolState(

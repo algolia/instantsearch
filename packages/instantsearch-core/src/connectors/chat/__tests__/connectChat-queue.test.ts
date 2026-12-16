@@ -834,6 +834,122 @@ describe('connectChat queue for sends made while a reply runs', () => {
       await expect(secondSent).resolves.toBeUndefined();
     });
 
+    it('repairs a preliminary client tool output in the outbound turn when Send now interrupts it', async () => {
+      const {
+        chat,
+        getRenderState,
+        sendMessages,
+        sentMessages,
+        replies,
+        finishReply,
+      } = setup();
+      getRenderState().sendMessage({ text: 'first' });
+      await waitFor(() => expect(replies).toHaveLength(1));
+
+      replies[0].enqueue({
+        type: 'data-tool-output-delta',
+        data: {
+          toolCallId: 'call-preliminary',
+          toolName: 'demo',
+          delta: '{"partial":true}',
+        },
+      } as any);
+      replies[0].enqueue({
+        type: 'tool-input-available',
+        toolCallId: 'call-provider',
+        toolName: 'demo',
+        input: {},
+        providerExecuted: true,
+      } as any);
+      replies[0].enqueue({
+        type: 'data-tool-output-delta',
+        data: {
+          toolCallId: 'call-provider',
+          toolName: 'demo',
+          delta: '{"provider":true}',
+        },
+      } as any);
+      replies[0].enqueue({
+        type: 'tool-input-available',
+        toolCallId: 'call-completed',
+        toolName: 'demo',
+        input: {},
+      } as any);
+      replies[0].enqueue({
+        type: 'tool-output-available',
+        toolCallId: 'call-completed',
+        output: { done: true },
+      } as any);
+
+      await waitFor(() => {
+        const assistant = chat.messages.find(
+          (message) => message.role === 'assistant'
+        );
+        expect(assistant?.parts.map((part: any) => part.toolCallId)).toEqual([
+          'call-preliminary',
+          'call-provider',
+          'call-completed',
+        ]);
+      });
+
+      getRenderState().sendMessage({ text: 'second' });
+      await waitFor(() =>
+        expect(getRenderState().queuedMessages).toHaveLength(1)
+      );
+      const [second] = getRenderState().queuedMessages;
+      getRenderState().sendQueuedMessageNow(second.id);
+      await waitFor(() => expect(sendMessages).toHaveBeenCalledTimes(2));
+
+      const outboundAssistant = sentMessages(1).find(
+        (message) => message.role === 'assistant'
+      );
+      const outboundParts = outboundAssistant!.parts as any[];
+      const repairedPart = outboundParts.find(
+        (part) => part.toolCallId === 'call-preliminary'
+      );
+      expect(repairedPart).toMatchObject({
+        state: 'output-error',
+        errorText:
+          'The tool call was cancelled: the conversation moved on before a result was provided.',
+      });
+      expect(repairedPart.output).toBeUndefined();
+      expect(repairedPart.preliminary).toBeUndefined();
+      expect(
+        outboundParts.find((part) => part.toolCallId === 'call-provider')
+      ).toMatchObject({
+        state: 'output-available',
+        output: { provider: true },
+        preliminary: true,
+        providerExecuted: true,
+      });
+      const completedPart = outboundParts.find(
+        (part) => part.toolCallId === 'call-completed'
+      );
+      expect(completedPart).toMatchObject({
+        state: 'output-available',
+        output: { done: true },
+      });
+      expect(completedPart.preliminary).toBeUndefined();
+
+      await finishReply(1);
+      await chat.addToolResult({
+        tool: 'demo',
+        toolCallId: 'call-preliminary',
+        output: { final: true },
+      } as any);
+
+      const localPart = chat.messages
+        .find((message) => message.id === 'assistant-1')!
+        .parts.find(
+          (part: any) => part.toolCallId === 'call-preliminary'
+        ) as any;
+      expect(localPart).toMatchObject({
+        state: 'output-available',
+        output: { final: true },
+      });
+      expect(localPart.preliminary).toBeUndefined();
+    });
+
     it('keeps the chosen message queued when render code calls Stop during the stop', async () => {
       const {
         getRenderState,
@@ -904,6 +1020,143 @@ describe('connectChat queue for sends made while a reply runs', () => {
 
     expect(sentTexts()).toEqual(['first', 'second']);
     expect(queuedTexts()).toEqual(['third']);
+  });
+
+  describe('clearing an idle conversation', () => {
+    it('renders only the cleared transcript and rotated id while idle Clear runs', () => {
+      const { getRenderState, renderFn } = setup();
+      getRenderState().setMessages([
+        {
+          id: 'old-message',
+          role: 'user',
+          parts: [{ type: 'text', text: 'old' }],
+        },
+      ]);
+      const idBeforeClear = getRenderState().id;
+      const renderedDuringClear: Array<{
+        id: string;
+        messages: UIMessage[];
+      }> = [];
+      let isClearing = false;
+      renderFn.mockImplementation(
+        (renderState: { id: string; messages: UIMessage[] }) => {
+          if (isClearing) {
+            renderedDuringClear.push({
+              id: renderState.id,
+              messages: renderState.messages,
+            });
+          }
+        }
+      );
+
+      isClearing = true;
+      getRenderState().clearMessages();
+      isClearing = false;
+
+      const rotatedId = getRenderState().id;
+      expect(rotatedId).not.toBe(idBeforeClear);
+      expect(renderedDuringClear.length).toBeGreaterThan(0);
+      renderedDuringClear.forEach(({ id, messages }) => {
+        expect(id).toBe(rotatedId);
+        expect(messages).toEqual([]);
+      });
+    });
+
+    it('keeps a conversation adopted during the idle Clear render', () => {
+      const { getRenderState, renderFn } = setup();
+      getRenderState().setMessages([
+        {
+          id: 'old-message',
+          role: 'user',
+          parts: [{ type: 'text', text: 'old' }],
+        },
+      ]);
+      let shouldAdopt = false;
+      let adopted = false;
+      renderFn.mockImplementation(
+        (renderState: {
+          adoptConversation: (conversation: {
+            id: string;
+            source: string;
+            messages: UIMessage[];
+          }) => void;
+        }) => {
+          if (shouldAdopt && !adopted) {
+            adopted = true;
+            renderState.adoptConversation({
+              id: 'adopted-conversation',
+              source: 'test',
+              messages: [
+                {
+                  id: 'adopted-message',
+                  role: 'user',
+                  parts: [{ type: 'text', text: 'adopted' }],
+                },
+              ],
+            });
+          }
+        }
+      );
+
+      shouldAdopt = true;
+      getRenderState().clearMessages();
+      shouldAdopt = false;
+
+      expect(adopted).toBe(true);
+      expect(getRenderState().messages.map((message) => message.id)).toEqual([
+        'adopted-message',
+      ]);
+    });
+
+    it('clears a persisted provided chat whose idle transcript holds a BigInt tool input', () => {
+      const { chat, getRenderState } = setup({}, {
+        persistence: true,
+        messages: [
+          {
+            id: 'u1',
+            role: 'user',
+            parts: [{ type: 'text', text: 'old' }],
+          },
+          {
+            id: 'a1',
+            role: 'assistant',
+            parts: [
+              {
+                type: 'tool-demo',
+                toolCallId: 'call-1',
+                state: 'input-available',
+                input: { count: BigInt(1) },
+              },
+            ],
+          },
+        ],
+      } as any);
+      const idBeforeClear = getRenderState().id;
+
+      expect(() => getRenderState().clearMessages()).not.toThrow();
+      expect(chat.messages).toEqual([]);
+      const firstIdAfterClear = getRenderState().id;
+      expect(firstIdAfterClear).not.toBe(idBeforeClear);
+
+      expect(() => getRenderState().clearMessages()).not.toThrow();
+      expect(chat.messages).toEqual([]);
+      expect(getRenderState().id).not.toBe(firstIdAfterClear);
+    });
+
+    it('clears the error state of an errored idle conversation', async () => {
+      const { chat, getRenderState, replies, startFirstReply } = setup();
+      await startFirstReply('first');
+      replies[0].error(new Error('disconnected'));
+      await waitFor(() => expect(chat.status).toBe('error'));
+      expect(getRenderState().error).toBeInstanceOf(Error);
+
+      getRenderState().clearMessages();
+
+      expect(chat.status).toBe('ready');
+      expect(chat.error).toBeUndefined();
+      expect(getRenderState().error).toBeUndefined();
+      expect(chat.messages).toEqual([]);
+    });
   });
 
   it('drops the queue on clear', async () => {
@@ -3256,6 +3509,150 @@ describe('connectChat queue for sends made while a reply runs', () => {
       await tick();
 
       expect(created.sendMessages).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not continue when the predicate queues disposal in a microtask and returns true', async () => {
+      let widgetRef: ReturnType<typeof setup>['widget'] | undefined;
+      const predicate = jest.fn(() => {
+        queueMicrotask(() => widgetRef!.dispose());
+        return true;
+      });
+      const created = setup(
+        { sendAutomaticallyWhen: predicate } as any,
+        {},
+        { builtChat: true }
+      );
+      widgetRef = created.widget;
+
+      await runToPredicate(created, predicate);
+      await tick();
+      await tick();
+
+      expect(created.sendMessages).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not continue when the predicate disposes through Promise.then and returns true', async () => {
+      let widgetRef: ReturnType<typeof setup>['widget'] | undefined;
+      const predicate = jest.fn(() => {
+        void Promise.resolve().then(() => widgetRef!.dispose());
+        return true;
+      });
+      const created = setup(
+        { sendAutomaticallyWhen: predicate } as any,
+        {},
+        { builtChat: true }
+      );
+      widgetRef = created.widget;
+
+      await runToPredicate(created, predicate);
+      await tick();
+      await tick();
+
+      expect(created.sendMessages).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not continue when onFinish disposes the widget before the decision registers', async () => {
+      let widgetRef: ReturnType<typeof setup>['widget'] | undefined;
+      const predicate = jest.fn(() => true);
+      const created = setup(
+        {
+          sendAutomaticallyWhen: predicate,
+          onFinish: () => {
+            widgetRef?.dispose();
+          },
+        } as any,
+        {},
+        { builtChat: true }
+      );
+      widgetRef = created.widget;
+
+      created.getRenderState().sendMessage({ text: 'first' });
+      await waitFor(() => expect(created.replies).toHaveLength(1));
+      created.replies[0].enqueue(toolCall);
+      await waitFor(() =>
+        expect(JSON.stringify(created.chat.messages)).toContain('call-1')
+      );
+      created.replies[0].enqueue({ type: 'finish' });
+      created.replies[0].close();
+      await waitFor(() => expect(created.chat.status).toBe('ready'));
+      await tick();
+      await tick();
+
+      expect(created.sendMessages).toHaveBeenCalledTimes(1);
+    });
+
+    it('continues when the predicate returns true without disposal', async () => {
+      const predicate = jest.fn(() => true);
+      const created = setup(
+        { sendAutomaticallyWhen: predicate } as any,
+        {},
+        { builtChat: true }
+      );
+
+      await runToPredicate(created, predicate);
+      await waitFor(() =>
+        expect(created.sendMessages).toHaveBeenCalledTimes(2)
+      );
+    });
+
+    it('does not continue when the predicate returns false', async () => {
+      const predicate = jest.fn(() => false);
+      const created = setup(
+        { sendAutomaticallyWhen: predicate } as any,
+        {},
+        { builtChat: true }
+      );
+
+      await runToPredicate(created, predicate);
+      await tick();
+      await tick();
+
+      expect(created.sendMessages).toHaveBeenCalledTimes(1);
+    });
+
+    it('cancels a pending async decision when the widget is disposed after registration', async () => {
+      let resolvePredicate!: (value: boolean) => void;
+      const predicate = jest.fn(
+        () => new Promise<boolean>((resolve) => (resolvePredicate = resolve))
+      );
+      const created = setup(
+        { sendAutomaticallyWhen: predicate } as any,
+        {},
+        { builtChat: true }
+      );
+      await runToPredicate(created, predicate);
+
+      created.widget.dispose();
+      resolvePredicate(true);
+      await tick();
+      await tick();
+
+      expect(created.sendMessages).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a provided chat continuation when the widget is disposed during a microtask', async () => {
+      let widgetRef: ReturnType<typeof setup>['widget'] | undefined;
+      let chat!: Chat<UIMessage>;
+      const predicate = jest.fn(() => {
+        queueMicrotask(() => widgetRef!.dispose());
+        return true;
+      });
+      const created = setup({}, {
+        sendAutomaticallyWhen: predicate,
+        onToolCall: ({ toolCall }: any) =>
+          chat.addToolResult({
+            tool: toolCall.toolName,
+            toolCallId: toolCall.toolCallId,
+            output: { ok: true },
+          } as any),
+      } as any);
+      chat = created.chat;
+      widgetRef = created.widget;
+
+      await runToPredicate(created, predicate);
+      await waitFor(() =>
+        expect(created.sendMessages).toHaveBeenCalledTimes(2)
+      );
     });
 
     it('does not continue when the predicate replaces the widget', async () => {
