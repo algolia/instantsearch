@@ -30,8 +30,8 @@ function _merge(target, source) {
   for (var key in source) {
     if (
       !Object.prototype.hasOwnProperty.call(source, key) ||
-      key === '__proto__' ||
-      key === 'constructor'
+      ((key === '__proto__' || key === 'constructor') &&
+        Object.getPrototypeOf(target) !== null)
     ) {
       // eslint-disable-next-line no-continue
       continue;

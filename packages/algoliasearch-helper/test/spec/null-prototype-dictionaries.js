@@ -295,3 +295,63 @@ test('SearchResults keeps response facet data safe when adding excludes', functi
   ).toBe(true);
   expect(results.facets[0].data['__proto__']).toBe(0);
 });
+
+test('setQueryParameters ignores unsafe top-level parameters', function () {
+  var state = new SearchParameters({ query: 'original' });
+  var next = state.setQueryParameters(
+    JSON.parse(
+      '{"__proto__":{"page":"42"},"constructor":{"page":"43"},"prototype":{"page":"44"}}'
+    )
+  );
+
+  expect(next.query).toBe('original');
+  expect(next.page).toBe(state.page);
+  expect(next.page).not.toBe(42);
+  expect(Object.getPrototypeOf(next)).toBe(SearchParameters.prototype);
+  expect(typeof next.getQueryParams).toBe('function');
+  expect(state.setQueryParameter('__proto__', { page: '45' })).toBe(state);
+  expect(state.setQueryParameter('constructor', { page: '46' })).toBe(state);
+  expect({}.page).toBeUndefined();
+});
+
+test('adding numeric refinements preserves __proto__ and constructor keys', function () {
+  var state = new SearchParameters(
+    JSON.parse(
+      '{"numericRefinements":{"__proto__":{">=":[1]},"constructor":{"=":[2]},"price":{"__proto__":[3],"constructor":[4],">=":[5]}}}'
+    )
+  );
+
+  var withProto = state.addNumericRefinement('__proto__', '>=', 2);
+  expectNullPrototypeObject(withProto.numericRefinements);
+  expect(
+    Object.prototype.hasOwnProperty.call(
+      withProto.numericRefinements,
+      '__proto__'
+    )
+  ).toBe(true);
+  expect(withProto.numericRefinements['__proto__']['>=']).toEqual([1, 2]);
+  expect(
+    Object.prototype.hasOwnProperty.call(
+      withProto.numericRefinements,
+      'constructor'
+    )
+  ).toBe(true);
+  expect(withProto.numericRefinements.constructor['=']).toEqual([2]);
+
+  var withPrice = state.addNumericRefinement('price', '>=', 6);
+  expect(withPrice.numericRefinements['__proto__']['>=']).toEqual([1]);
+  expect(withPrice.numericRefinements.constructor['=']).toEqual([2]);
+  expect(
+    Object.prototype.hasOwnProperty.call(
+      withPrice.numericRefinements.price,
+      '__proto__'
+    )
+  ).toBe(true);
+  expect(withPrice.numericRefinements.price['__proto__']).toEqual([3]);
+  expect(withPrice.numericRefinements.price.constructor).toEqual([4]);
+  expect(withPrice.numericRefinements.price['>=']).toEqual([5, 6]);
+
+  var withConstructor = state.addNumericRefinement('constructor', '=', 3);
+  expect(withConstructor.numericRefinements.constructor['=']).toEqual([2, 3]);
+  expect(withConstructor.numericRefinements['__proto__']['>=']).toEqual([1]);
+});

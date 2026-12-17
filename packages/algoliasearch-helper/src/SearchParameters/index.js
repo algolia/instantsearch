@@ -14,6 +14,10 @@ var copyNestedToNullObject = nullObject.copyNestedToNullObject;
 
 var RefinementList = require('./RefinementList');
 
+function isUnsafeParameterName(name) {
+  return name === '__proto__' || name === 'constructor' || name === 'prototype';
+}
+
 /**
  * isEqual, but only for numeric refinement values, possible values:
  * - 5
@@ -217,12 +221,8 @@ function SearchParameters(newParameters) {
   Object.keys(params).forEach(function (paramName) {
     var isKeyKnown = SearchParameters.PARAMETERS.indexOf(paramName) !== -1;
     var isValueDefined = params[paramName] !== undefined;
-    var isUnsafeKey =
-      paramName === '__proto__' ||
-      paramName === 'constructor' ||
-      paramName === 'prototype';
 
-    if (!isKeyKnown && isValueDefined && !isUnsafeKey) {
+    if (!isKeyKnown && isValueDefined && !isUnsafeParameterName(paramName)) {
       self[paramName] = params[paramName];
     }
   });
@@ -1557,6 +1557,7 @@ SearchParameters.prototype = {
    * @return {SearchParameters} the updated state
    */
   setQueryParameter: function setParameter(parameter, value) {
+    if (isUnsafeParameterName(parameter)) return this;
     if (this[parameter] === value) return this;
 
     var modification = {};
@@ -1584,7 +1585,9 @@ SearchParameters.prototype = {
     var self = this;
     var nextWithNumbers = SearchParameters._parseNumbers(params);
     var previousPlainObject = Object.keys(this).reduce(function (acc, key) {
-      acc[key] = self[key];
+      if (!isUnsafeParameterName(key)) {
+        acc[key] = self[key];
+      }
       return acc;
     }, {});
 
@@ -1592,7 +1595,13 @@ SearchParameters.prototype = {
       previous,
       key
     ) {
-      var isPreviousValueDefined = previous[key] !== undefined;
+      if (isUnsafeParameterName(key)) {
+        return previous;
+      }
+
+      var isPreviousValueDefined =
+        Object.prototype.hasOwnProperty.call(previous, key) &&
+        previous[key] !== undefined;
       var isNextValueDefined = nextWithNumbers[key] !== undefined;
 
       if (isPreviousValueDefined && !isNextValueDefined) {
