@@ -527,7 +527,12 @@ const plugin = {
       create(context) {
         const { sourceCode } = context;
         const reported = new WeakSet();
-        const dictionaryNames = new Set(['data', 'mainFacets', 'reverseOrder']);
+        const dictionaryNames = new Set([
+          'data',
+          'mainFacets',
+          'newRefinementList',
+          'reverseOrder',
+        ]);
         const dictionaryReturnFunctions = new Set(['clearRefinement']);
 
         function isDictionaryName(name) {
