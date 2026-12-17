@@ -100,7 +100,22 @@ it('does not pollute the prototype', () => {
 
   const out = defaultsPure({}, payload);
 
-  expect(out).toEqual({});
+  expect(Object.prototype.hasOwnProperty.call(out, '__proto__')).toBe(true);
+  expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
+  expect(out.__proto__).toEqual({ polluted: 'vulnerable to PP' });
 
   expect({}.polluted).toBe(undefined);
+});
+
+it('creates a null-prototype object when an input is null-prototype', () => {
+  var source = Object.create(null);
+  source['__proto__'] = ['value'];
+  source.brand = ['acme'];
+
+  var out = defaultsPure(source, Object.create(null));
+
+  expect(Object.getPrototypeOf(out)).toBe(null);
+  expect(Object.prototype.hasOwnProperty.call(out, '__proto__')).toBe(true);
+  expect(out['__proto__']).toEqual(['value']);
+  expect(out.brand).toEqual(['acme']);
 });

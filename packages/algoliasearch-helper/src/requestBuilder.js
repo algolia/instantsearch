@@ -314,7 +314,8 @@ var requestBuilder = {
     var numericFilters = [];
 
     Object.keys(state.numericRefinements).forEach(function (attribute) {
-      var operators = state.numericRefinements[attribute] || {};
+      var operators =
+        state.numericRefinements[attribute] || Object.create(null);
       Object.keys(operators).forEach(function (operator) {
         var values = operators[operator] || [];
         if (facetName !== attribute) {
@@ -361,7 +362,7 @@ var requestBuilder = {
   _getFacetFilters: function (state, facet, hierarchicalRootLevel) {
     var facetFilters = [];
 
-    var facetsRefinements = state.facetsRefinements || {};
+    var facetsRefinements = state.facetsRefinements || Object.create(null);
     Object.keys(facetsRefinements)
       .sort()
       .forEach(function (facetName) {
@@ -374,7 +375,7 @@ var requestBuilder = {
           });
       });
 
-    var facetsExcludes = state.facetsExcludes || {};
+    var facetsExcludes = state.facetsExcludes || Object.create(null);
     Object.keys(facetsExcludes)
       .sort()
       .forEach(function (facetName) {
@@ -384,7 +385,8 @@ var requestBuilder = {
         });
       });
 
-    var disjunctiveFacetsRefinements = state.disjunctiveFacetsRefinements || {};
+    var disjunctiveFacetsRefinements =
+      state.disjunctiveFacetsRefinements || Object.create(null);
     Object.keys(disjunctiveFacetsRefinements)
       .sort()
       .forEach(function (facetName) {
@@ -405,7 +407,7 @@ var requestBuilder = {
       });
 
     var hierarchicalFacetsRefinements =
-      state.hierarchicalFacetsRefinements || {};
+      state.hierarchicalFacetsRefinements || Object.create(null);
     Object.keys(hierarchicalFacetsRefinements)
       .sort()
       .forEach(function (facetName) {

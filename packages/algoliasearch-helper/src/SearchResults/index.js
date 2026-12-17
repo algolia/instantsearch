@@ -5,11 +5,14 @@ var defaultsPure = require('../functions/defaultsPure');
 var fv = require('../functions/escapeFacetValue');
 var formatSort = require('../functions/formatSort');
 var mergeNumericMax = require('../functions/mergeNumericMax');
+var nullObject = require('../functions/nullObject');
 var orderBy = require('../functions/orderBy');
 var escapeFacetValue = fv.escapeFacetValue;
 var unescapeFacetValue = fv.unescapeFacetValue;
 
 var generateHierarchicalTree = require('./generate-hierarchical-tree');
+
+var copyToNullObject = nullObject.copyToNullObject;
 
 /**
  * @typedef SearchResults.Facet
@@ -58,7 +61,7 @@ var generateHierarchicalTree = require('./generate-hierarchical-tree');
  * @return {object} the list of attributes indexed by attribute name
  */
 function getIndices(attributes) {
-  var indices = {};
+  var indices = Object.create(null);
 
   attributes.forEach(function (val, idx) {
     indices[val] = idx;
@@ -67,9 +70,16 @@ function getIndices(attributes) {
   return indices;
 }
 
+function getOwnProperty(object, key) {
+  return object && Object.prototype.hasOwnProperty.call(object, key)
+    ? object[key]
+    : undefined;
+}
+
 function assignFacetStats(dest, facetStats, key) {
-  if (facetStats && facetStats[key]) {
-    dest.stats = facetStats[key];
+  var stats = getOwnProperty(facetStats, key);
+  if (stats) {
+    dest.stats = stats;
   }
 }
 
@@ -404,10 +414,10 @@ function SearchResults(state, results, options) {
   // Since we send request only for disjunctive facets that have been refined,
   // we get the facets information from the first, general, response.
 
-  var mainFacets = mainSubResponse.facets || {};
+  var mainFacets = mainSubResponse.facets || Object.create(null);
 
   Object.keys(mainFacets).forEach(function (facetKey) {
-    var facetValueObject = mainFacets[facetKey];
+    var facetValueObject = copyToNullObject(mainFacets[facetKey]);
 
     var hierarchicalFacet = findMatchingHierarchicalFacetFromAttributeName(
       state.hierarchicalFacets,
@@ -466,7 +476,7 @@ function SearchResults(state, results, options) {
   // aggregate the refined disjunctive facets
   disjunctiveFacets.forEach(function (disjunctiveFacet) {
     var result = results[nextDisjunctiveResult];
-    var facets = result && result.facets ? result.facets : {};
+    var facets = (result && result.facets) || Object.create(null);
     var hierarchicalFacet = state.getHierarchicalFacetByName(disjunctiveFacet);
 
     // There should be only item in facets.
@@ -499,7 +509,7 @@ function SearchResults(state, results, options) {
         position = disjunctiveFacetsIndices[dfacet];
 
         var dataFromMainRequest =
-          (mainSubResponse.facets && mainSubResponse.facets[dfacet]) || {};
+          getOwnProperty(mainFacets, dfacet) || Object.create(null);
 
         self.disjunctiveFacets[position] = {
           name: dfacet,
@@ -545,7 +555,7 @@ function SearchResults(state, results, options) {
     }
 
     results.slice(nextDisjunctiveResult).forEach(function (result) {
-      var facets = result && result.facets ? result.facets : {};
+      var facets = (result && result.facets) || Object.create(null);
 
       Object.keys(facets).forEach(function (dfacet) {
         var facetResults = facets[dfacet];
@@ -563,9 +573,11 @@ function SearchResults(state, results, options) {
           return;
         }
 
+        var existingData =
+          self.hierarchicalFacets[position][attributeIndex].data;
         self.hierarchicalFacets[position][attributeIndex].data = defaultsPure(
           facetResults,
-          self.hierarchicalFacets[position][attributeIndex].data
+          existingData || Object.create(null)
         );
       });
 
@@ -575,17 +587,22 @@ function SearchResults(state, results, options) {
 
   // add the excludes
   Object.keys(state.facetsExcludes).forEach(function (facetName) {
+    if (!Object.prototype.hasOwnProperty.call(facetsIndices, facetName)) {
+      return;
+    }
+
     var excludes = state.facetsExcludes[facetName];
     var position = facetsIndices[facetName];
+    var currentFacet = self.facets[position];
 
     self.facets[position] = {
       name: facetName,
-      data: mainFacets[facetName],
+      data: currentFacet ? currentFacet.data : undefined,
       exhaustive: mainSubResponse.exhaustiveFacetsCount,
     };
     excludes.forEach(function (facetValue) {
-      self.facets[position] = self.facets[position] || { name: facetName };
-      self.facets[position].data = self.facets[position].data || {};
+      self.facets[position].data =
+        self.facets[position].data || Object.create(null);
       self.facets[position].data[facetValue] = 0;
     });
   });
@@ -751,7 +768,7 @@ function sortViaFacetOrdering(facetValues, facetOrdering) {
   var reverseOrder = order.reduce(function (acc, name, i) {
     acc[name] = i;
     return acc;
-  }, {});
+  }, Object.create(null));
 
   facetValues.forEach(function (item) {
     // hierarchical facets get sorted using their raw name

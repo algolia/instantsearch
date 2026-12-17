@@ -2,7 +2,13 @@
 
 function clone(value) {
   if (typeof value === 'object' && value !== null) {
-    return _merge(Array.isArray(value) ? [] : {}, value);
+    if (Array.isArray(value)) {
+      return _merge([], value);
+    }
+    return _merge(
+      Object.getPrototypeOf(value) === null ? Object.create(null) : {},
+      value
+    );
   }
   return value;
 }
@@ -32,7 +38,9 @@ function _merge(target, source) {
     }
 
     var sourceVal = source[key];
-    var targetVal = target[key];
+    var targetVal = Object.prototype.hasOwnProperty.call(target, key)
+      ? target[key]
+      : undefined;
 
     if (typeof targetVal !== 'undefined' && typeof sourceVal === 'undefined') {
       // eslint-disable-next-line no-continue

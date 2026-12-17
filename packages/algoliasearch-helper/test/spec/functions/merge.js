@@ -198,3 +198,37 @@ it('does not pollute the prototype in error condition', () => {
 
   expect({}.polluted).toBe(undefined);
 });
+
+it('does not mutate inherited Object.prototype properties', () => {
+  var originalToString = Object.prototype.toString;
+  var originalHasOwnProperty = Object.prototype.hasOwnProperty;
+
+  var actual = merge(
+    {},
+    {
+      toString: { '>=': [1] },
+      hasOwnProperty: { '=': [2] },
+      valueOf: [3],
+    }
+  );
+
+  expect(Object.prototype.toString).toBe(originalToString);
+  expect(Object.prototype.hasOwnProperty).toBe(originalHasOwnProperty);
+  expect(Object.keys(Object.prototype.toString)).toEqual([]);
+  expect(Object.keys(Object.prototype.hasOwnProperty)).toEqual([]);
+  expect(Object.keys(Object.prototype.valueOf)).toEqual([]);
+  expect(Object.prototype.hasOwnProperty.call(actual, 'toString')).toBe(true);
+  expect(actual.toString).toEqual({ '>=': [1] });
+});
+
+it('preserves null-prototype objects when cloning', () => {
+  var source = Object.create(null);
+  source.price = Object.create(null);
+  source.price['>='] = [10];
+
+  var actual = merge(Object.create(null), source);
+
+  expect(Object.getPrototypeOf(actual)).toBe(null);
+  expect(Object.getPrototypeOf(actual.price)).toBe(null);
+  expect(actual.price['>=']).toEqual([10]);
+});

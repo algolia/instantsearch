@@ -5,5 +5,13 @@
     "new-cap": "off",
     "no-console": "off",
     "no-var": "off"
-  }
+  },
+  "overrides": [
+    {
+      "files": ["src/**/*.js"],
+      "rules": {
+        "instantsearch/require-null-prototype-dictionaries": "error"
+      }
+    }
+  ]
 }

@@ -20,7 +20,7 @@ function mergeNumericMax() {
       }
     });
     return acc;
-  }, {});
+  }, Object.create(null));
 }
 
 module.exports = mergeNumericMax;

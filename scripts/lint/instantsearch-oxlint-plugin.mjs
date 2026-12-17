@@ -511,6 +511,267 @@ const plugin = {
         };
       },
     },
+    'require-null-prototype-dictionaries': {
+      meta: {
+        docs: {
+          description:
+            'Require null-prototype objects for facet-name and facet-value keyed dictionaries in algoliasearch-helper.',
+        },
+        messages: {
+          forbidden:
+            'Use Object.create(null) or copyToNullObject() for facet-name or facet-value keyed dictionaries. Plain objects inherit from Object.prototype, so a lookup with "__proto__" can resolve to Object.prototype and lead to prototype pollution.',
+        },
+        schema: [],
+        type: 'problem',
+      },
+      create(context) {
+        const { sourceCode } = context;
+        const reported = new WeakSet();
+        const dictionaryNames = new Set(['data', 'mainFacets', 'reverseOrder']);
+        const dictionaryReturnFunctions = new Set(['clearRefinement']);
+
+        function isDictionaryName(name) {
+          return (
+            typeof name === 'string' &&
+            (dictionaryNames.has(name) ||
+              /(?:Refinements|Excludes|Indices|Facets)$/.test(name))
+          );
+        }
+
+        function isEmptyObjectExpression(node) {
+          return (
+            node &&
+            node.type === 'ObjectExpression' &&
+            node.properties.length === 0
+          );
+        }
+
+        function getStaticPropertyName(node) {
+          if (!node || node.type !== 'MemberExpression') {
+            return null;
+          }
+
+          if (!node.computed && node.property.type === 'Identifier') {
+            return node.property.name;
+          }
+
+          if (
+            node.computed &&
+            node.property.type === 'Literal' &&
+            typeof node.property.value === 'string'
+          ) {
+            return node.property.value;
+          }
+
+          return null;
+        }
+
+        function referencesDictionaryName(node) {
+          return someDescendant(node, sourceCode.visitorKeys, (current) => {
+            if (
+              current.type === 'Identifier' &&
+              isDictionaryName(current.name)
+            ) {
+              return true;
+            }
+
+            if (
+              current.type === 'MemberExpression' &&
+              isDictionaryName(getStaticPropertyName(current))
+            ) {
+              return true;
+            }
+
+            return false;
+          });
+        }
+
+        function report(node) {
+          if (reported.has(node)) {
+            return;
+          }
+
+          reported.add(node);
+          context.report({
+            messageId: 'forbidden',
+            node: node,
+          });
+        }
+
+        function checkValue(node) {
+          if (!node) {
+            return;
+          }
+
+          if (isEmptyObjectExpression(node)) {
+            report(node);
+            return;
+          }
+
+          if (
+            node.type === 'LogicalExpression' &&
+            node.operator === '||' &&
+            isEmptyObjectExpression(node.right)
+          ) {
+            report(node.right);
+            return;
+          }
+
+          if (node.type === 'ConditionalExpression') {
+            checkValue(node.consequent);
+            checkValue(node.alternate);
+            return;
+          }
+
+          if (node.type === 'CallExpression') {
+            const callee = node.callee;
+            const args = node.arguments;
+
+            if (callee && callee.type === 'MemberExpression') {
+              const method = getStaticPropertyName(callee);
+
+              if (
+                (method === 'reduce' || method === 'reduceRight') &&
+                args.length >= 2
+              ) {
+                checkValue(args[1]);
+              } else if (
+                method === 'assign' &&
+                callee.object.type === 'Identifier' &&
+                callee.object.name === 'Object' &&
+                args.length > 0
+              ) {
+                checkValue(args[0]);
+              }
+            }
+          }
+        }
+
+        function getPatternNames(pattern) {
+          if (!pattern) {
+            return [];
+          }
+
+          if (pattern.type === 'Identifier') {
+            return [pattern.name];
+          }
+
+          if (pattern.type === 'AssignmentPattern') {
+            return getPatternNames(pattern.left);
+          }
+
+          return [];
+        }
+
+        function getEnclosingFunctionName(node) {
+          let current = node.parent;
+
+          while (current) {
+            if (current.type === 'FunctionDeclaration') {
+              return current.id && current.id.type === 'Identifier'
+                ? current.id.name
+                : null;
+            }
+
+            if (
+              current.type === 'FunctionExpression' ||
+              current.type === 'ArrowFunctionExpression'
+            ) {
+              if (current.id && current.id.type === 'Identifier') {
+                return current.id.name;
+              }
+
+              if (
+                current.parent &&
+                current.parent.type === 'Property' &&
+                current.parent.value === current
+              ) {
+                return getPropertyKeyName(current.parent.key);
+              }
+
+              if (
+                current.parent &&
+                current.parent.type === 'VariableDeclarator'
+              ) {
+                return getPatternNames(current.parent.id)[0] || null;
+              }
+
+              return null;
+            }
+
+            current = current.parent;
+          }
+
+          return null;
+        }
+
+        function getPropertyKeyName(node) {
+          if (!node) {
+            return null;
+          }
+
+          if (node.type === 'Identifier') {
+            return node.name;
+          }
+
+          if (node.type === 'Literal' && typeof node.value === 'string') {
+            return node.value;
+          }
+
+          return getStaticPropertyName(node);
+        }
+
+        return {
+          VariableDeclarator(node) {
+            const names = getPatternNames(node.id);
+
+            if (names.some(isDictionaryName)) {
+              checkValue(node.init);
+            }
+          },
+          AssignmentExpression(node) {
+            const targetName = getPropertyKeyName(node.left);
+
+            if (
+              (targetName && isDictionaryName(targetName)) ||
+              (node.left.type === 'Identifier' &&
+                isDictionaryName(node.left.name)) ||
+              referencesDictionaryName(node.left)
+            ) {
+              checkValue(node.right);
+            }
+          },
+          Property(node) {
+            if (isDictionaryName(getPropertyKeyName(node.key))) {
+              checkValue(node.value);
+            }
+          },
+          LogicalExpression(node) {
+            if (
+              node.operator === '||' &&
+              isEmptyObjectExpression(node.right) &&
+              referencesDictionaryName(node.left)
+            ) {
+              report(node.right);
+            }
+          },
+          ReturnStatement(node) {
+            if (!node.argument || !isEmptyObjectExpression(node.argument)) {
+              return;
+            }
+
+            const functionName = getEnclosingFunctionName(node);
+
+            if (
+              isDictionaryName(functionName) ||
+              dictionaryReturnFunctions.has(functionName)
+            ) {
+              report(node.argument);
+            }
+          },
+        };
+      },
+    },
     'no-static-react-exports': {
       meta: {
         docs: {
