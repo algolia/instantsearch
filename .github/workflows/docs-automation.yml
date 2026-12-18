@@ -40,21 +40,20 @@ env:
   DOCS_BRANCH_NAME: instantsearch/staging
 
 concurrency:
-  # The staging branch is shared mutable state - serialize everything that writes it
+  # The staging branch is shared mutable state - serialize everything that writes it.
+  # Keep queued runs so a pending release run is not replaced by a feature run.
   group: instantsearch-docs-staging
   cancel-in-progress: false
+  queue: max
 
 jobs:
   release-docs:
     name: Sweep and open the release pull request
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # TEMPORARY: disabled while v5 is rebased; the explicit PR already covers
-    # the documentation. Remove `if: false` and uncomment the condition below
-    # to re-enable.
-    if: false
-    # if: >-
-    #   github.event_name == 'workflow_dispatch' || (startsWith(github.event.head_commit.message, 'chore:') && contains(github.event.head_commit.message, 'release'))
+    if: >-
+      github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'chore: release')
+
 
     steps:
       - name: Checkout instantsearch
@@ -260,6 +259,7 @@ jobs:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
           AGENT_STATUS: ${{ steps.agent.outputs.status }}
           AGENT_VERIFY: ${{ steps.agent.outputs.verify }}
+          COMMIT_TITLE: ${{ steps.commit.outputs.title }}
         working-directory: docs-new
         run: |
           set -euo pipefail
@@ -272,7 +272,7 @@ jobs:
 
           # The branch title comes from the sweep when it made changes, and
           # otherwise from the accumulated per-change commits.
-          TITLE="${{ steps.commit.outputs.title }}"
+          TITLE="${COMMIT_TITLE:-}"
           if [ -z "$TITLE" ]; then
             COUNT=$(git log "origin/${DOCS_DEFAULT_BRANCH}..HEAD" --oneline | wc -l | tr -d ' ')
             if [ "$COUNT" -eq 1 ]; then
