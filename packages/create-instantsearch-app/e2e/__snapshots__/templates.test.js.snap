@@ -100,7 +100,7 @@ Open http://localhost:3000 to see your app."
 
 exports[`Templates Autocomplete File content: app.js 1`] = `
 "import { autocomplete, getAlgoliaResults } from '@algolia/autocomplete-js';
-import algoliasearch from 'algoliasearch';
+import { liteClient as algoliasearch } from 'algoliasearch/lite';
 import { h } from 'preact';
 
 import '@algolia/autocomplete-theme-classic';
@@ -1768,10 +1768,10 @@ exports[`Templates InstantSearch.js File content: index.html 1`] = `
   <link rel=\\"shortcut icon\\" href=\\"./favicon.png\\">
 
   <!--
-    Do not use @8 in production, use a complete version like x.x.x, see website for latest version:
+    Do not use @9 in production, use a complete version like x.x.x, see website for latest version:
     https://www.algolia.com/doc/guides/building-search-ui/installation/js/#load-the-styles
   -->
-  <link rel=\\"stylesheet\\" href=\\"https://cdn.jsdelivr.net/npm/instantsearch.css@8/themes/satellite-min.css\\">
+  <link rel=\\"stylesheet\\" href=\\"https://cdn.jsdelivr.net/npm/instantsearch.css@9/themes/satellite-min.css\\">
   <link rel=\\"stylesheet\\" href=\\"./src/index.css\\">
   <link rel=\\"stylesheet\\" href=\\"./src/app.css\\">
 
@@ -2783,7 +2783,7 @@ exports[`Templates InstantSearch.js widget File content: example/index.html 1`] 
     <meta name=\\"viewport\\" content=\\"width=device-width, initial-scale=1.0\\" />
     <link
       rel=\\"stylesheet\\"
-      href=\\"https://cdn.jsdelivr.net/npm/instantsearch.css@8/themes/algolia-min.css\\"
+      href=\\"https://cdn.jsdelivr.net/npm/instantsearch.css@9/themes/algolia-min.css\\"
     />
     <link rel=\\"stylesheet\\" href=\\"style.css\\" />
     <title>date-picker example</title>
@@ -3431,7 +3431,7 @@ exports[`Templates JavaScript Client File content: package.json 1`] = `
     \\"lint:fix\\": \\"npm run lint -- --fix\\"
   },
   \\"partialDependencies\\": {
-    \\"algoliasearch\\": \\"2.1.0\\"
+    \\"algoliasearch\\": \\"5.0.0\\"
   }
 }"
 `;
@@ -3524,18 +3524,22 @@ exports[`Templates JavaScript Client File content: src/app.css 1`] = `
 `;
 
 exports[`Templates JavaScript Client File content: src/app.js 1`] = `
-"import algoliasearch from 'algoliasearch';
+"import { algoliasearch } from 'algoliasearch';
 
 const client = algoliasearch('appId', 'apiKey');
-const index = client.initIndex('indexName');
 
 const $searchBox = document.querySelector('#searchBox input[type=search]');
 const $hits = document.querySelector('#hits');
 
 function renderHits(query) {
-  index.search(query).then((result) => {
-    // Please sanitize user-provided data when using \`innerHTML\` to avoid XSS
-    $hits.innerHTML = \`
+  client
+    .searchSingleIndex({
+      indexName: 'indexName',
+      searchParams: { query },
+    })
+    .then((result) => {
+      // Please sanitize user-provided data when using \`innerHTML\` to avoid XSS
+      $hits.innerHTML = \`
       <ol class=\\"ais-hits\\">
         \${result.hits
           .map(
@@ -3552,7 +3556,7 @@ function renderHits(query) {
           )
           .join('')}
       </ol>\`;
-  });
+    });
 }
 
 $searchBox.addEventListener('input', (event) => {
@@ -3994,12 +3998,12 @@ exports[`Templates React InstantSearch File content: index.html 1`] = `
     <link rel=\\"shortcut icon\\" href=\\"favicon.png\\" />
 
     <!--
-      Do not use @8 in production, use a complete version like x.x.x, see website for latest version:
+      Do not use @9 in production, use a complete version like x.x.x, see website for latest version:
       https://www.algolia.com/doc/guides/building-search-ui/installation/js/#load-the-styles
     -->
     <link
       rel=\\"stylesheet\\"
-      href=\\"https://cdn.jsdelivr.net/npm/instantsearch.css@8/themes/satellite-min.css\\"
+      href=\\"https://cdn.jsdelivr.net/npm/instantsearch.css@9/themes/satellite-min.css\\"
     />
 
     <title>react-instantsearch-app</title>
@@ -4822,12 +4826,12 @@ exports[`Templates Vue InstantSearch File content: public/index.html 1`] = `
     <meta name=\\"viewport\\" content=\\"width=device-width,initial-scale=1.0\\" />
     <link rel=\\"icon\\" href=\\"<%= BASE_URL %>favicon.png\\" />
     <!--
-      Do not use @8 in production, use a complete version like x.x.x, see website for latest version:
+      Do not use @9 in production, use a complete version like x.x.x, see website for latest version:
       https://www.algolia.com/doc/guides/building-search-ui/installation/js/#load-the-styles
     -->
     <link
       rel=\\"stylesheet\\"
-      href=\\"https://cdn.jsdelivr.net/npm/instantsearch.css@8/themes/satellite-min.css\\"
+      href=\\"https://cdn.jsdelivr.net/npm/instantsearch.css@9/themes/satellite-min.css\\"
     />
     <title>vue-instantsearch-app</title>
   </head>
@@ -5117,12 +5121,12 @@ exports[`Templates Vue InstantSearch with Vue 3 File content: index.html 1`] = `
     <meta name=\\"viewport\\" content=\\"width=device-width, initial-scale=1.0\\" />
     <link rel=\\"icon\\" href=\\"/favicon.png\\" />
     <!--
-      Do not use @8 in production, use a complete version like x.x.x, see website for latest version:
+      Do not use @9 in production, use a complete version like x.x.x, see website for latest version:
       https://www.algolia.com/doc/guides/building-search-ui/installation/js/#load-the-styles
     -->
     <link
       rel=\\"stylesheet\\"
-      href=\\"https://cdn.jsdelivr.net/npm/instantsearch.css@8/themes/satellite-min.css\\"
+      href=\\"https://cdn.jsdelivr.net/npm/instantsearch.css@9/themes/satellite-min.css\\"
     />
     <title>vue-instantsearch-app</title>
   </head>
