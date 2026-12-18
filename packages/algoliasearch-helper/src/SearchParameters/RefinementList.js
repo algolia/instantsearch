@@ -35,7 +35,7 @@ var lib = {
       ? [valueAsString]
       : refinementList[attribute].concat(valueAsString);
 
-    var mod = {};
+    var mod = Object.create(null);
 
     mod[attribute] = facetRefinement;
 
@@ -112,7 +112,7 @@ var lib = {
       if (!objectHasKeys(refinementList)) {
         return refinementList;
       }
-      return {};
+      return Object.create(null);
     } else if (typeof attribute === 'string') {
       return omit(refinementList, [attribute]);
     } else if (typeof attribute === 'function') {
@@ -134,7 +134,7 @@ var lib = {
         memo[key] = facetList;
 
         return memo;
-      }, {});
+      }, Object.create(null));
 
       if (hasChanged) return newRefinementList;
       return refinementList;

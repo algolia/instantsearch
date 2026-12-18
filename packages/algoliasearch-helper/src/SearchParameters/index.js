@@ -3,12 +3,20 @@
 var defaultsPure = require('../functions/defaultsPure');
 var intersection = require('../functions/intersection');
 var merge = require('../functions/merge');
+var nullObject = require('../functions/nullObject');
 var objectHasKeys = require('../functions/objectHasKeys');
 var omit = require('../functions/omit');
 var valToNumber = require('../functions/valToNumber');
 var isValidUserToken = require('../utils/isValidUserToken');
 
+var copyToNullObject = nullObject.copyToNullObject;
+var copyNestedToNullObject = nullObject.copyNestedToNullObject;
+
 var RefinementList = require('./RefinementList');
+
+function isUnsafeParameterName(name) {
+  return name === '__proto__' || name === 'constructor' || name === 'prototype';
+}
 
 /**
  * isEqual, but only for numeric refinement values, possible values:
@@ -141,7 +149,7 @@ function SearchParameters(newParameters) {
    * be translated into the `facetFilters` attribute.
    * @member {Object.<string, SearchParameters.FacetList>}
    */
-  this.facetsRefinements = params.facetsRefinements || {};
+  this.facetsRefinements = copyToNullObject(params.facetsRefinements);
   /**
    * This attribute contains all the filters that need to be
    * excluded from the conjunctive facets. Each facet must be properly
@@ -154,7 +162,7 @@ function SearchParameters(newParameters) {
    * be translated into the `facetFilters` attribute.
    * @member {Object.<string, SearchParameters.FacetList>}
    */
-  this.facetsExcludes = params.facetsExcludes || {};
+  this.facetsExcludes = copyToNullObject(params.facetsExcludes);
   /**
    * This attribute contains all the filters that need to be
    * applied on the disjunctive facets. Each facet must be properly
@@ -167,7 +175,9 @@ function SearchParameters(newParameters) {
    * be translated into the `facetFilters` attribute.
    * @member {Object.<string, SearchParameters.FacetList>}
    */
-  this.disjunctiveFacetsRefinements = params.disjunctiveFacetsRefinements || {};
+  this.disjunctiveFacetsRefinements = copyToNullObject(
+    params.disjunctiveFacetsRefinements
+  );
   /**
    * This attribute contains all the filters that need to be
    * applied on the numeric attributes.
@@ -179,7 +189,7 @@ function SearchParameters(newParameters) {
    * be translated into the `numericFilters` attribute.
    * @member {Object.<string, SearchParameters.OperatorList>}
    */
-  this.numericRefinements = params.numericRefinements || {};
+  this.numericRefinements = copyNestedToNullObject(params.numericRefinements);
   /**
    * This attribute contains all the tags used to refine the query.
    *
@@ -202,8 +212,9 @@ function SearchParameters(newParameters) {
    * be translated into the `facetFilters` attribute.
    * @member {Object.<string, SearchParameters.FacetList>}
    */
-  this.hierarchicalFacetsRefinements =
-    params.hierarchicalFacetsRefinements || {};
+  this.hierarchicalFacetsRefinements = copyToNullObject(
+    params.hierarchicalFacetsRefinements
+  );
 
   // eslint-disable-next-line consistent-this
   var self = this;
@@ -211,7 +222,7 @@ function SearchParameters(newParameters) {
     var isKeyKnown = SearchParameters.PARAMETERS.indexOf(paramName) !== -1;
     var isValueDefined = params[paramName] !== undefined;
 
-    if (!isKeyKnown && isValueDefined) {
+    if (!isKeyKnown && isValueDefined && !isUnsafeParameterName(paramName)) {
       self[paramName] = params[paramName];
     }
   });
@@ -296,11 +307,14 @@ SearchParameters._parseNumbers = function (partialState) {
     );
   }
 
+  var parsedNumericRefinements;
+
   if (partialState.numericRefinements) {
-    var numericRefinements = {};
+    parsedNumericRefinements = Object.create(null);
     Object.keys(partialState.numericRefinements).forEach(function (attribute) {
-      var operators = partialState.numericRefinements[attribute] || {};
-      numericRefinements[attribute] = {};
+      var operators =
+        partialState.numericRefinements[attribute] || Object.create(null);
+      parsedNumericRefinements[attribute] = Object.create(null);
       Object.keys(operators).forEach(function (operator) {
         var values = operators[operator];
         var parsedValues = values.map(function (v) {
@@ -321,13 +335,18 @@ SearchParameters._parseNumbers = function (partialState) {
           }
           return v;
         });
-        numericRefinements[attribute][operator] = parsedValues;
+        parsedNumericRefinements[attribute][operator] = parsedValues;
       });
     });
-    numbers.numericRefinements = numericRefinements;
   }
 
-  return merge(partialState, numbers);
+  var parsedState = merge(partialState, numbers);
+
+  if (parsedNumericRefinements) {
+    parsedState.numericRefinements = parsedNumericRefinements;
+  }
+
+  return parsedState;
 };
 
 /**
@@ -590,9 +609,9 @@ SearchParameters.prototype = {
 
     if (this.isNumericRefined(attribute, operator, val)) return this;
 
-    var mod = merge({}, this.numericRefinements);
+    var mod = merge(Object.create(null), this.numericRefinements);
 
-    mod[attribute] = merge({}, mod[attribute]);
+    mod[attribute] = merge(Object.create(null), mod[attribute]);
 
     if (mod[attribute][operator]) {
       // Array copy
@@ -700,7 +719,7 @@ SearchParameters.prototype = {
    * @return {SearchParameters.OperatorList} list of refinements
    */
   getNumericRefinements: function (facetName) {
-    return this.numericRefinements[facetName] || {};
+    return this.numericRefinements[facetName] || Object.create(null);
   },
   /**
    * Return the current refinement for the (attribute, operator)
@@ -729,7 +748,7 @@ SearchParameters.prototype = {
       if (!objectHasKeys(this.numericRefinements)) {
         return this.numericRefinements;
       }
-      return {};
+      return Object.create(null);
     } else if (typeof attribute === 'string') {
       return omit(this.numericRefinements, [attribute]);
     } else if (typeof attribute === 'function') {
@@ -738,9 +757,9 @@ SearchParameters.prototype = {
       var newNumericRefinements = Object.keys(numericRefinements).reduce(
         function (memo, key) {
           var operators = numericRefinements[key];
-          var operatorList = {};
+          var operatorList = Object.create(null);
 
-          operators = operators || {};
+          operators = operators || Object.create(null);
           Object.keys(operators).forEach(function (operator) {
             var values = operators[operator] || [];
             var outValues = [];
@@ -762,7 +781,7 @@ SearchParameters.prototype = {
 
           return memo;
         },
-        {}
+        Object.create(null)
       );
 
       if (hasChanged) return newNumericRefinements;
@@ -1197,7 +1216,7 @@ SearchParameters.prototype = {
       this.getHierarchicalFacetByName(facet)
     );
 
-    var mod = {};
+    var mod = Object.create(null);
 
     var upOneOrMultipleLevel =
       this.hierarchicalFacetsRefinements[facet] !== undefined &&
@@ -1249,7 +1268,7 @@ SearchParameters.prototype = {
           ' is not defined in the hierarchicalFacets attribute of the helper configuration.'
       );
     }
-    var mod = {};
+    var mod = Object.create(null);
     mod[facet] = [path];
     return this.setQueryParameters({
       hierarchicalFacetsRefinements: defaultsPure(
@@ -1269,7 +1288,7 @@ SearchParameters.prototype = {
     if (!this.isHierarchicalFacetRefined(facet)) {
       return this;
     }
-    var mod = {};
+    var mod = Object.create(null);
     mod[facet] = [];
     return this.setQueryParameters({
       hierarchicalFacetsRefinements: defaultsPure(
@@ -1538,6 +1557,7 @@ SearchParameters.prototype = {
    * @return {SearchParameters} the updated state
    */
   setQueryParameter: function setParameter(parameter, value) {
+    if (isUnsafeParameterName(parameter)) return this;
     if (this[parameter] === value) return this;
 
     var modification = {};
@@ -1565,7 +1585,9 @@ SearchParameters.prototype = {
     var self = this;
     var nextWithNumbers = SearchParameters._parseNumbers(params);
     var previousPlainObject = Object.keys(this).reduce(function (acc, key) {
-      acc[key] = self[key];
+      if (!isUnsafeParameterName(key)) {
+        acc[key] = self[key];
+      }
       return acc;
     }, {});
 
@@ -1573,7 +1595,13 @@ SearchParameters.prototype = {
       previous,
       key
     ) {
-      var isPreviousValueDefined = previous[key] !== undefined;
+      if (isUnsafeParameterName(key)) {
+        return previous;
+      }
+
+      var isPreviousValueDefined =
+        Object.prototype.hasOwnProperty.call(previous, key) &&
+        previous[key] !== undefined;
       var isNextValueDefined = nextWithNumbers[key] !== undefined;
 
       if (isPreviousValueDefined && !isNextValueDefined) {

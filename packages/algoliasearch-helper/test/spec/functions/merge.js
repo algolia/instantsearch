@@ -198,3 +198,55 @@ it('does not pollute the prototype in error condition', () => {
 
   expect({}.polluted).toBe(undefined);
 });
+
+it('does not mutate inherited Object.prototype properties', () => {
+  var originalToString = Object.prototype.toString;
+  var originalHasOwnProperty = Object.prototype.hasOwnProperty;
+
+  var actual = merge(
+    {},
+    {
+      toString: { '>=': [1] },
+      hasOwnProperty: { '=': [2] },
+      valueOf: [3],
+    }
+  );
+
+  expect(Object.prototype.toString).toBe(originalToString);
+  expect(Object.prototype.hasOwnProperty).toBe(originalHasOwnProperty);
+  expect(Object.keys(Object.prototype.toString)).toEqual([]);
+  expect(Object.keys(Object.prototype.hasOwnProperty)).toEqual([]);
+  expect(Object.keys(Object.prototype.valueOf)).toEqual([]);
+  expect(Object.prototype.hasOwnProperty.call(actual, 'toString')).toBe(true);
+  expect(actual.toString).toEqual({ '>=': [1] });
+});
+
+it('preserves __proto__ and constructor keys for null-prototype targets', () => {
+  var source = JSON.parse('{"__proto__":{"a":1},"constructor":{"b":2},"c":3}');
+  var target = Object.create(null);
+  var actual = merge(target, source);
+
+  expect(actual).toBe(target);
+  expect(Object.getPrototypeOf(actual)).toBe(null);
+  expect(Object.prototype.hasOwnProperty.call(actual, '__proto__')).toBe(true);
+  expect(actual['__proto__']).toEqual({ a: 1 });
+  expect(Object.prototype.hasOwnProperty.call(actual, 'constructor')).toBe(
+    true
+  );
+  expect(actual.constructor).toEqual({ b: 2 });
+  expect(actual.c).toBe(3);
+  expect({}.a).toBeUndefined();
+  expect({}.b).toBeUndefined();
+});
+
+it('preserves null-prototype objects when cloning', () => {
+  var source = Object.create(null);
+  source.price = Object.create(null);
+  source.price['>='] = [10];
+
+  var actual = merge(Object.create(null), source);
+
+  expect(Object.getPrototypeOf(actual)).toBe(null);
+  expect(Object.getPrototypeOf(actual.price)).toBe(null);
+  expect(actual.price['>=']).toEqual([10]);
+});

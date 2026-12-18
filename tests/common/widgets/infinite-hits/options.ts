@@ -642,7 +642,7 @@ function createCustomCache() {
   }
 
   function sort<TValue extends BaseHit>(obj: TValue = {} as TValue) {
-    return Object.entries(obj).sort();
+    return Object.entries(obj).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   }
 
   function isEqual<TValue extends BaseHit>(
