@@ -31,12 +31,9 @@ jobs:
     name: Document the merged change
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # TEMPORARY: disabled while v5 is rebased; the explicit PR already covers
-    # the documentation. Remove `if: false` and uncomment the condition below
-    # to re-enable.
-    if: false
-    # if: >-
-    #   startsWith(github.event.head_commit.message, 'feat') || startsWith(github.event.head_commit.message, 'fix')
+    if: >-
+      startsWith(github.event.head_commit.message, 'feat') || startsWith(github.event.head_commit.message, 'fix')
+
 
     steps:
       - name: Checkout instantsearch

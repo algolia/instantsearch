@@ -49,12 +49,9 @@ jobs:
     name: Sweep and open the release pull request
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # TEMPORARY: disabled while v5 is rebased; the explicit PR already covers
-    # the documentation. Remove `if: false` and uncomment the condition below
-    # to re-enable.
-    if: false
-    # if: >-
-    #   github.event_name == 'workflow_dispatch' || (startsWith(github.event.head_commit.message, 'chore:') && contains(github.event.head_commit.message, 'release'))
+    if: >-
+      github.event_name == 'workflow_dispatch' || (startsWith(github.event.head_commit.message, 'chore:') && contains(github.event.head_commit.message, 'release'))
+
 
     steps:
       - name: Checkout instantsearch
