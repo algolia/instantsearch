@@ -49,7 +49,7 @@ The helper is available on different platforms. You can use it as a script or np
 Using scripts, you can import the helper directly in your webpage. You will also need to import the [Algolia JS client](https://github.com/algolia/algoliasearch-client-js). To import the libraries, add those lines in your page:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/algoliasearch@4/dist/algoliasearch-lite.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/algoliasearch@5/dist/lite/builds/browser.umd.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/algoliasearch-helper@{{pkg.version}}/dist/algoliasearch.helper.min.js"></script>
 ```
 
@@ -67,11 +67,19 @@ You can also use Yarn:
 
 The first step toward searching in your index is to initialize the client and provide it to the helper factory.
 
+If you use the script tag, initialize the client from the `window['algoliasearch/lite']` global:
+
 ```javascript
-/* if you use npm, you also need to add the correct requirements
-var algoliasearch = require('algoliasearch');
+var client = window['algoliasearch/lite'].liteClient(applicationID, apiKey);
+var helper = algoliasearchHelper(client, indexName);
+```
+
+If you use npm, import `liteClient` from `algoliasearch/lite`:
+
+```javascript
+var { liteClient: algoliasearch } = require('algoliasearch/lite');
 var algoliasearchHelper = require('algoliasearch-helper');
-*/
+
 var client = algoliasearch(applicationID, apiKey);
 var helper = algoliasearchHelper(client, indexName);
 ```

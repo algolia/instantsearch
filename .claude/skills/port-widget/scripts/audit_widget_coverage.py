@@ -91,7 +91,7 @@ def build_rows(
             (
                 root
                 / "packages"
-                / "instantsearch.js"
+                / "instantsearch-core"
                 / "src"
                 / "connectors"
                 / widget
@@ -100,7 +100,7 @@ def build_rows(
             str(
                 root
                 / "packages"
-                / "instantsearch.js"
+                / "instantsearch-core"
                 / "src"
                 / "connectors"
                 / widget
@@ -201,13 +201,13 @@ def build_rows(
             file_contains(
                 root
                 / "packages"
-                / "instantsearch.js"
+                / "instantsearch-core"
                 / "src"
                 / "connectors"
                 / "index.ts",
                 f"connect{pascal}",
             ),
-            "packages/instantsearch.js/src/connectors/index.ts",
+            "packages/instantsearch-core/src/connectors/index.ts",
         ),
         (
             "js widget export",

@@ -152,11 +152,19 @@ Here are the main files and folders of the project.
 ```
 ▸ examples/                            << Examples, grouped per flavor
 ▸ packages/                            << Packages of the project
+  ▸ instantsearch-core/                  << Core runtime, connectors and shared types
   ▸ instantsearch-ui-components/         << Shared UI components library across all flavors
   ▸ react-instantsearch/                 << Bundled React InstantSearch library
   ▸ react-instantsearch-core/            << Runtime-independent React InstantSearch version
+  ▸ react-instantsearch-nextjs/          << Next.js App Router integration for React InstantSearch
+  ▸ react-instantsearch-router-nextjs/   << Next.js Pages Router routing for React InstantSearch
   ▸ instantsearch.js/                    << The InstantSearch.js library
   ▸ vue-instantsearch/                   << Bundled Vue InstantSearch library
+  ▸ algoliasearch-helper/                << Search state manager used by connectors
+  ▸ instantsearch.css/                   << Default CSS themes for InstantSearch
+  ▸ create-instantsearch-app/            << Project scaffolding CLI
+  ▸ instantsearch-cli/                   << CLI for scaffolding and integrating InstantSearch projects
+  ▸ instantsearch-codemods/              << Codemods for migrating InstantSearch versions
 ▸ tests/                               << The test utilites
   ▸ mocks/                             << Fake versions of the API, for testing
   ▸ utils/                             << Global utilities for the tests

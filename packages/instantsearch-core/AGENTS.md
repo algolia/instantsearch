@@ -1,6 +1,6 @@
 # instantsearch-core
 
-The **logic layer** every flavor is built on: connectors, the `InstantSearch` runtime, routers, state mappings, middlewares, the chat machinery and the shared types. Published separately (`instantsearch-core`, currently `1.0.0-beta.x`) so flavors can depend on and type against it — but users install their flavor, which re-exports this package's public root. `instantsearch.js` re-exports this package's root, so logic whose name looks flavour-shaped lives _here_, not in the flavor.
+The **logic layer** every flavor is built on: connectors, the `InstantSearch` runtime, routers, state mappings, middlewares, the chat machinery and the shared types. Published separately (`instantsearch-core`, currently `1.0.0`) so flavors can depend on and type against it — but users install their flavor, which re-exports this package's public root. `instantsearch.js` re-exports this package's root, so logic whose name looks flavour-shaped lives _here_, not in the flavor.
 
 > Most behavior bugs and every new connector option belong here, not in a flavor. The flavors only wrap what this package exposes — see the repo-root `AGENTS.md` for the cross-flavor recipe (`/expose-option`).
 

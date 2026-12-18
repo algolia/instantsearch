@@ -2,6 +2,8 @@ _Coming from V1 (or js client v2)?_ Read the [migration guide](https://github.co
 
 _Coming from V2?_ Read the [migration guide](https://github.com/algolia/algoliasearch-helper-js/wiki/Migration-guide-:-V2-to-V3) to the new version of the Helper.
 
+_Coming from V3?_ Read the [migration guide](https://community.algolia.com/algoliasearch-helper-js/upgrade.html#upgrade-to-version-4) to the new version of the Helper.
+
 **The JavaScript helper is an advanced library we provide to our users. If you are looking to build a complete search interface, we recommend you to use [InstantSearch](https://www.algolia.com/doc/guides/building-search-ui/what-is-instantsearch/js/). If you want to build an autocomplete menu, see [Autocomplete](https://github.com/algolia/autocomplete).**
 
 # algoliasearch-helper
@@ -60,10 +62,10 @@ This module is the companion of the [algolia/algoliasearch-client-javascript](ht
 
 ### Vanilla JavaScript
 
-A small example that uses Browserify to manage modules.
+A small example that uses Browserify to manage modules. This example uses the `algoliasearch` v5 client; with v4, use `var algoliasearch = require('algoliasearch');` instead.
 
 ```js
-var algoliasearch = require('algoliasearch');
+var { algoliasearch } = require('algoliasearch');
 var algoliasearchHelper = require('algoliasearch-helper');
 
 var client = algoliasearch('appId', 'apiKey');
@@ -98,7 +100,7 @@ See more examples in the [examples folder](examples/)
 
 Use our [jsDelivr](http://www.jsdelivr.com/) build:
 
-`<script src="https://cdn.jsdelivr.net/algoliasearch.helper/2/algoliasearch.helper.min.js"></script>`
+`<script src="https://cdn.jsdelivr.net/npm/algoliasearch-helper@4/dist/algoliasearch.helper.min.js"></script>`
 
 ### With npm
 

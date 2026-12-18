@@ -13,7 +13,7 @@ description: Port or introduce an InstantSearch widget or connector-driven featu
 
 ## Layer map
 
-- Connector: `packages/instantsearch.js/src/connectors/<widget>/connect<Pascal>.ts`
+- Connector: `packages/instantsearch-core/src/connectors/<widget>/connect<Pascal>.ts`
 - JS widget: `packages/instantsearch.js/src/widgets/<widget>/<widget>.tsx`
 - React hook: `packages/react-instantsearch-core/src/connectors/use<Pascal>.ts`
 - React widget: `packages/react-instantsearch/src/widgets/<Pascal>.tsx`
@@ -33,13 +33,13 @@ Known variants: `menuSelect` → `connectMenu`/`useMenu`.
 1. Decide the scope.
    - Existing connector, missing wrapper: keep the connector API unchanged and port only the wrapper plus wrapper tests.
    - Variant widget (shared connector, different UI): skip connector/hook creation; reuse the existing hook and set a distinct `$$widgetType`.
-   - Missing connector or changed render state: start in `instantsearch.js`, then update every flavor and both common test suites.
+   - Missing connector or changed render state: start in `instantsearch-core`, then update every flavor and both common test suites.
    - Vue port for a newer recommendation or chat feature: inspect `Hits.js`, `Highlighter.js`, `DynamicWidgets.js`, and `util/vue-compat.js` before designing the wrapper.
 2. Match a real precedent.
    - Pick one close widget in the target flavor and one close widget in another flavor.
    - Reuse the same prop names, slot or component escape hatches, `$$widgetType`, and test style.
 3. Build from the bottom up.
-   - Connector exports belong in `packages/instantsearch.js/src/connectors/index.ts`.
+   - Connector exports belong in `packages/instantsearch-core/src/connectors/index.ts`, and must also be registered in `packages/instantsearch.js/src/umd/connectors.ts` for UMD availability.
    - JS widget exports belong in `packages/instantsearch.js/src/widgets/index.ts`.
    - React hook exports belong in `packages/react-instantsearch-core/src/index.ts`.
    - React widget exports belong in `packages/react-instantsearch/src/widgets/index.ts`; `packages/react-instantsearch/src/index.ts` already re-exports widgets.

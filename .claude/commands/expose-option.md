@@ -17,9 +17,9 @@ This is a checklist for a cross-flavor option rollout. The connector is the sing
 
 ## Steps
 
-1. **Scope the contract first.** Read the connector `packages/instantsearch.js/src/connectors/<name>/connect<Pascal>.ts` and its JS widget `packages/instantsearch.js/src/widgets/<name>/<name>.tsx`. Confirm the option doesn't already exist and settle the exact semantics + the option's type signature. This is the contract every flavor must match.
+1. **Scope the contract first.** Read the connector `packages/instantsearch-core/src/connectors/<name>/connect<Pascal>.ts` and its JS widget `packages/instantsearch.js/src/widgets/<name>/<name>.tsx`. Confirm the option doesn't already exist and settle the exact semantics + the option's type signature. This is the contract every flavor must match.
 
-2. **Connector first** (in `packages/instantsearch.js`):
+2. **Connector first** (in `packages/instantsearch-core`):
    - Add the option to the connector's widget-params type with a TSDoc comment.
    - Implement the behavior in the lifecycle (`init`/`render`/`getWidgetSearchParameters`/etc.).
    - Surface it on the **typed render state** if consumers need it (untyped render state is an oxlint error).
@@ -37,7 +37,7 @@ This is a checklist for a cross-flavor option rollout. The connector is the sing
 
 6. **Verify.** Confirm all three flavors expose the same option with consistent naming/types, then:
    ```bash
-   yarn jest packages/instantsearch.js/src/connectors/<name>
+   yarn jest packages/instantsearch-core/src/connectors/<name>
    yarn jest <the react/vue paths you touched>
    yarn type-check
    yarn lint:changed
