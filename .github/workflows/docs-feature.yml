@@ -22,9 +22,11 @@ env:
   DOCS_BRANCH_NAME: instantsearch/staging
 
 concurrency:
-  # The staging branch is shared mutable state - serialize everything that writes it
+  # The staging branch is shared mutable state - serialize everything that writes it.
+  # Keep queued runs so a pending release run is not replaced by a feature run.
   group: instantsearch-docs-staging
   cancel-in-progress: false
+  queue: max
 
 jobs:
   document:
