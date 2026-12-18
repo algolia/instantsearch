@@ -50,7 +50,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     if: >-
-      github.event_name == 'workflow_dispatch' || (startsWith(github.event.head_commit.message, 'chore:') && contains(github.event.head_commit.message, 'release'))
+      github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'chore: release')
 
 
     steps:
@@ -257,6 +257,7 @@ jobs:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
           AGENT_STATUS: ${{ steps.agent.outputs.status }}
           AGENT_VERIFY: ${{ steps.agent.outputs.verify }}
+          COMMIT_TITLE: ${{ steps.commit.outputs.title }}
         working-directory: docs-new
         run: |
           set -euo pipefail
@@ -269,7 +270,7 @@ jobs:
 
           # The branch title comes from the sweep when it made changes, and
           # otherwise from the accumulated per-change commits.
-          TITLE="${{ steps.commit.outputs.title }}"
+          TITLE="${COMMIT_TITLE:-}"
           if [ -z "$TITLE" ]; then
             COUNT=$(git log "origin/${DOCS_DEFAULT_BRANCH}..HEAD" --oneline | wc -l | tr -d ' ')
             if [ "$COUNT" -eq 1 ]; then
