@@ -49,6 +49,14 @@ You should be using InstantSearch if you want to:
 Using InstantSearch.js is as simple as adding this JavaScript code to your page:
 
 ```javascript
+import { liteClient as algoliasearch } from 'algoliasearch/lite';
+import {
+  instantsearch,
+  searchBox,
+  hits,
+  refinementList,
+} from 'instantsearch.js';
+
 // 1. Instantiate the search
 const search = instantsearch({
   indexName: 'instant_search',
@@ -57,13 +65,13 @@ const search = instantsearch({
 
 search.addWidgets([
   // 2. Create an interactive search box
-  instantsearch.widgets.searchBox({
+  searchBox({
     container: '#searchbox',
     placeholder: 'Search for products',
   }),
 
   // 3. Plug the search results into the product container
-  instantsearch.widgets.hits({
+  hits({
     container: '#products',
     templates: {
       item: (hit, { html, components }) => html`
@@ -74,7 +82,7 @@ search.addWidgets([
   }),
 
   // 4. Make the brands refinable
-  instantsearch.widgets.refinementList({
+  refinementList({
     container: '#brand',
     attribute: 'brand',
   }),

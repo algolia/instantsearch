@@ -16,7 +16,7 @@ packages/instantsearch.js/src/widgets/<widget>/
 
 ## Wrapper pattern
 
-- Import the connector from `../../connectors/<widget>/connect<Pascal>`.
+- Import the connector from `'instantsearch-core'`.
 - Build a `createRenderer(...)` helper that closes over `containerNode`, classes, templates, and any normalized props.
 - Use `getContainerNode(container)` and throw via `createDocumentationMessageGenerator` when `container` is missing.
 - Mount with `render(<UiComponent ... />, containerNode)` and unmount with `render(null, containerNode)`.
@@ -30,5 +30,5 @@ packages/instantsearch.js/src/widgets/<widget>/
 
 ## Registration checklist
 
-- Export the connector from `packages/instantsearch.js/src/connectors/index.ts`.
+- Export the connector from `packages/instantsearch-core/src/connectors/index.ts`.
 - Export the widget from `packages/instantsearch.js/src/widgets/index.ts`.

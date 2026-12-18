@@ -68,9 +68,9 @@ InstantSearch.css is a living standard. This table tracks down the version imple
 
 | Project             | Version |
 | ------------------- | ------- |
-| InstantSearch.js    | 7       |
-| React InstantSearch | 7       |
-| Vue InstantSearch   | 7       |
+| InstantSearch.js    | 9       |
+| React InstantSearch | 9       |
+| Vue InstantSearch   | 9       |
 
 ## Contributing
 

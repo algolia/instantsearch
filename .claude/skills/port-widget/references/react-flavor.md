@@ -2,14 +2,14 @@
 
 ## Package split
 
-- `packages/react-instantsearch-core`: hooks that wrap `instantsearch.js` connectors
+- `packages/react-instantsearch-core`: hooks that wrap `instantsearch-core` connectors
 - `packages/react-instantsearch`: public widgets and optional React-only UI components
 
 ## Hook pattern
 
 File: `packages/react-instantsearch-core/src/connectors/use<Pascal>.ts`
 
-- Import the connector from `instantsearch.js/es/connectors/<widget>/connect<Pascal>`.
+- Import the connector from `'instantsearch-core'`.
 - Import `useConnector` and `AdditionalWidgetProperties` from `../hooks/useConnector`.
 - Export `Use<Pascal>Props = <Pascal>ConnectorParams`.
 - Pass `additionalWidgetProperties` through to `useConnector(...)`.

@@ -22,7 +22,7 @@
 
 ## Implementation rules
 
-- Import connectors from `instantsearch.js/es/connectors/index`.
+- Import connectors from `'instantsearch-core'`.
 - Use `createWidgetMixin({ connector: ... }, { $$widgetType: 'ais.<camelName>' })`.
 - Use `createSuitMixin({ name: '<Pascal>' })` for BEM classes. When the widget delegates all rendering to a shared `createXxxComponent` factory, the suit mixin's `suit()` method goes unused but the `classNames` prop it provides is still convenient. Pass `this.classNames` directly to the shared component's `classNames` prop (semantic keys like `{ root, container }`, not BEM keys).
 - Expose connector params through a computed `widgetParams()` object.
