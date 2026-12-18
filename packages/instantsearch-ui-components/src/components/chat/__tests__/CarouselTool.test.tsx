@@ -36,10 +36,47 @@ const ItemComponent: ItemComponentProps = ({ item }: ItemArgs) =>
     </div>
   ) as JSX.Element;
 
+// The turn state a widget would derive for the fixture, so a fixture can't
+// declare a `status` and an `isBusy` that contradict each other.
+type ToolContext = ClientSideToolComponentProps['context'];
+type DerivedKeys =
+  | 'hasActiveReasoning'
+  | 'isBusy'
+  | 'lastMessage'
+  | 'parentMessage'
+  | 'phase'
+  | 'showLoader';
+
 function toolProps(
-  context: ClientSideToolComponentProps['context']
+  context: Omit<ToolContext, DerivedKeys> &
+    Partial<Pick<ToolContext, DerivedKeys>>
 ): ClientSideToolComponentProps {
-  return { context };
+  // Fixtures that don't care which message owns the tool call get the one from
+  // the conversation, or a minimal stand-in wrapping the part.
+  const parentMessage = context.parentMessage ||
+    context.messages.find((message) =>
+      message.parts.includes(context.message)
+    ) || {
+      id: 'parent',
+      role: 'assistant' as const,
+      parts: [context.message],
+    };
+
+  const isBusy =
+    context.status === 'submitted' || context.status === 'streaming';
+
+  return {
+    context: {
+      phase: isBusy ? 'ran-tool' : 'idle',
+      hasActiveReasoning: false,
+      showLoader: false,
+      ...context,
+      isBusy: context.isBusy ?? isBusy,
+      lastMessage:
+        context.lastMessage ?? context.messages[context.messages.length - 1],
+      parentMessage,
+    },
+  };
 }
 
 function buildMessage(

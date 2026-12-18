@@ -14,9 +14,18 @@ import type {
   ClientSideToolComponentProps,
 } from 'instantsearch-core';
 
-const metadata: ChatComponentContext = {
+// An idle turn. Fixtures that stream set `status` and `isBusy` together, so
+// they never declare a busy status and an idle turn at once.
+const metadata: ChatComponentContext &
+  Pick<ClientSideToolComponentProps['context'], 'parentMessage'> = {
   messages: [],
   status: 'ready',
+  // Fixtures with a conversation point this at its message instead.
+  parentMessage: { id: 'parent', role: 'assistant', parts: [] },
+  phase: 'idle',
+  hasActiveReasoning: false,
+  isBusy: false,
+  showLoader: false,
   isClearing: false,
   open: true,
   maximized: false,
@@ -75,6 +84,9 @@ const createMessages = (
 const conversationOf = (messages: ChatComponentContext['messages']) => ({
   messages,
   records: collectChatRecords(messages),
+  lastMessage: messages[messages.length - 1],
+  // The tool part lives in the last message of every fixture conversation.
+  parentMessage: messages[messages.length - 1],
 });
 
 const conversation = (
@@ -114,6 +126,7 @@ describe('createGroupedResultsTool', () => {
           ...metadata,
           ...conversation(message, [{ objectID: '1', name: 'Air Runner' }]),
           status: 'streaming',
+          isBusy: true,
           message,
           applyFilters: jest.fn(),
           indexUiState: {},
@@ -162,6 +175,7 @@ describe('createGroupedResultsTool', () => {
             )
           ),
           status: 'streaming' as const,
+          isBusy: true,
           message,
           applyFilters: jest.fn(),
           indexUiState: {},
@@ -213,6 +227,7 @@ describe('createGroupedResultsTool', () => {
             createMessages(message, [{ objectID: '1', name: 'Runner' }])
           ),
           status: 'streaming',
+          isBusy: true,
           message,
           applyFilters: jest.fn(),
           indexUiState: {},
@@ -819,6 +834,7 @@ describe('createGroupedResultsTool', () => {
           ...metadata,
           ...conversationOf(createMessages(message, [])),
           status: 'streaming',
+          isBusy: true,
           message,
           applyFilters: jest.fn(),
           indexUiState: {},

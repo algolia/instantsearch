@@ -394,6 +394,9 @@ function ChatInner<
   const chatProps = {
     ...props,
     tools,
+    // The connector decides the loader, which an open, streaming reasoning
+    // disclosure replaces. Reasoning renders unless turned off.
+    showReasoning: showReasoning !== false,
     disableTriggerValidation: effectiveDisableTriggerValidation,
     '~skipChangedFunctionsWarning': true,
   };
@@ -403,6 +406,7 @@ function ChatInner<
     messages,
     sendMessage,
     status,
+    turnState,
     regenerate,
     stop,
     error,
@@ -475,10 +479,10 @@ function ChatInner<
   // `preserveScrollPosition` reuses the existing "only if already at the
   // bottom" gate, so this never fights a user who has scrolled up to read.
   useEffect(() => {
-    if (status === 'streaming' || status === 'submitted') {
+    if (turnState.isBusy) {
       scrollToBottom({ preserveScrollPosition: true });
     }
-  }, [messages, status, scrollToBottom]);
+  }, [messages, turnState.isBusy, scrollToBottom]);
 
   if (__DEV__ && error) {
     throw error;
@@ -518,6 +522,7 @@ function ChatInner<
       }}
       messagesProps={{
         status,
+        turnState,
         onReload: (messageId) => regenerate({ messageId }),
         onNewConversation: clearMessages,
         onClose: () => setOpen(false),

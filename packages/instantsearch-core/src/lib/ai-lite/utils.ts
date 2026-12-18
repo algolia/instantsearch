@@ -5,6 +5,12 @@ import type {
   UITools,
 } from './types';
 
+export function isToolPart(
+  part: UIMessage['parts'][number]
+): part is UIMessage['parts'][number] & { state: string } {
+  return part.type.indexOf('tool-') === 0 || part.type === 'dynamic-tool';
+}
+
 export function generateId(): string {
   return Math.random().toString(36).substring(2, 9);
 }

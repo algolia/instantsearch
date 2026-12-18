@@ -5,6 +5,7 @@ import {
   isPartText,
   isPartTextEmpty,
   isPartTool,
+  isReasoningPartActive,
 } from 'instantsearch-core/internal';
 
 import { cx } from '../../lib';
@@ -23,7 +24,11 @@ import {
 } from './icons';
 
 import type { ComponentProps, Hooks, Renderer } from '../../types';
-import type { ChatComponentContext, ChatStatus } from 'instantsearch-core';
+import type {
+  ChatComponentContext,
+  ChatPhase,
+  ChatStatus,
+} from 'instantsearch-core';
 import type { ChatMessageBase } from 'instantsearch-core/internal';
 
 export type ResultCardStatus =
@@ -304,9 +309,42 @@ export function createResultCardComponent({
       status !== 'failed' &&
       (overflowing || expanded);
 
+    const lastMessage = messages[messages.length - 1];
+    const lastParts = lastMessage?.parts ?? [];
+    // Coarser than the chat's own phase: the card renders no tools, so all it
+    // tells apart is waiting, writing the answer, a tool step, and anything
+    // else before the answer.
+    let phase: ChatPhase = 'idle';
+    if (status === 'loading') {
+      phase = 'awaiting-response';
+    } else if (status === 'streaming') {
+      if (hasVisibleAnswer) {
+        phase = 'answering';
+      } else if (isToolRunning) {
+        phase =
+          lastProgressPart.state === 'input-streaming'
+            ? 'calling-tool'
+            : 'ran-tool';
+      } else {
+        phase = 'thinking';
+      }
+    }
+
     const context: ChatComponentContext<TMessage> = {
       messages,
       status: CHAT_STATUS[status],
+      phase,
+      isBusy,
+      lastMessage,
+      activePart:
+        isBusy && lastMessage?.role === 'assistant'
+          ? lastParts[lastParts.length - 1]
+          : undefined,
+      hasActiveReasoning: lastParts.some((_, index) =>
+        isReasoningPartActive(lastParts, index)
+      ),
+      // The card draws its own skeleton in place of the chat's loader.
+      showLoader: false,
       error,
       isClearing: false,
       open: true,
@@ -430,14 +468,7 @@ export function createResultCardComponent({
               />
             ) : !hasVisibleAnswer && isToolRunning ? (
               // Text-free: the card has no tool layouts to name the step.
-              <ChatMessageLoader
-                inline
-                context={{
-                  ...context,
-                  phase: 'tool',
-                  message: lastAssistantMessage,
-                }}
-              />
+              <ChatMessageLoader inline context={context} />
             ) : !hasVisibleAnswer ? (
               // Skeleton only: the header already marks the card as AI, and
               // three lines match the clipped body height (see the theme).

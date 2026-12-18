@@ -19,6 +19,9 @@ export {
   holdContainerInertUntilReveal,
   restoreContainerInertUntilReveal,
   openChat,
+  createClientSideToolContextExtras,
+  getChatTurnState,
+  isStatusBusy,
   isSilentUserMessage,
   isReasoningPartActive,
   isPartTextEmpty,
@@ -32,7 +35,9 @@ export {
 export type {
   OpenChatOptions,
   ChatReferer,
+  ClientSideToolContextExtras,
   ContainerAnimationSnapshot,
+  MessageScopedClientSideTool,
 } from './lib/chat';
 export { default as createVoiceSearchHelper } from './lib/voiceSearchHelper';
 export type {
