@@ -187,13 +187,16 @@ describe('Chat message styles', () => {
       expect(computed.visibility).not.toBe('hidden');
     });
 
-    test('gives the remove button a target of at least 24 by 24 pixels', () => {
+    test.each([
+      'ais-ChatMessage-removeQueued',
+      'ais-ChatMessage-sendQueuedNow',
+    ])('gives %s a target of at least 24 by 24 pixels', (className) => {
       const style = document.createElement('style');
       style.textContent = compileChatStylesheet('_chat-message.scss');
       document.head.appendChild(style);
 
       const button = document.createElement('button');
-      button.className = 'ais-ChatMessage-removeQueued';
+      button.className = className;
       document.body.appendChild(button);
 
       const computed = getComputedStyle(button);

@@ -22,18 +22,25 @@ async function setupChatWithOpenReplies(
   })
 ) {
   const replies: Array<ReadableStreamDefaultController<UIMessageChunk>> = [];
-  const sendMessages = jest.fn(() =>
-    Promise.resolve(
-      new ReadableStream<UIMessageChunk>({
-        start(controller) {
-          controller.enqueue({
-            type: 'start',
-            messageId: `assistant-${replies.length + 1}`,
-          });
-          replies.push(controller);
-        },
-      })
-    )
+  const sendMessages = jest.fn(
+    ({ abortSignal }: { abortSignal?: AbortSignal }) =>
+      Promise.resolve(
+        new ReadableStream<UIMessageChunk>({
+          start(controller) {
+            controller.enqueue({
+              type: 'start',
+              messageId: `assistant-${replies.length + 1}`,
+            });
+            replies.push(controller);
+            // Like a fetch body: a stopped request errors its stream.
+            abortSignal?.addEventListener('abort', () => {
+              const error = new Error('The operation was aborted.');
+              error.name = 'AbortError';
+              controller.error(error);
+            });
+          },
+        })
+      )
   );
   const chat = new Chat({
     persistence: false,
@@ -78,6 +85,10 @@ async function setupChatWithOpenReplies(
     document.querySelector<HTMLButtonElement>(
       `.ais-ChatMessage-removeQueued[aria-label="Remove queued message: ${text}"]`
     )!;
+  const getSendNowButton = (text: string) =>
+    document.querySelector<HTMLButtonElement>(
+      `.ais-ChatMessage-sendQueuedNow[aria-label="Send queued message now: ${text}"]`
+    )!;
   const getSubmitButton = () =>
     document.querySelector<HTMLButtonElement>('.ais-ChatPrompt-submit')!;
   const getSentTexts = () =>
@@ -95,6 +106,7 @@ async function setupChatWithOpenReplies(
     send,
     getQueuedTexts,
     getRemoveButton,
+    getSendNowButton,
     getSubmitButton,
     getSentTexts,
   };
@@ -157,6 +169,92 @@ export function createQueueTests(
       expect(sendMessages).toHaveBeenCalledTimes(2);
       expect(getQueuedTexts()).toEqual(['third']);
       expect(getSentTexts()).toEqual(['first', 'second']);
+    });
+
+    test('sends a queued message right away and leaves the rest of the queue', async () => {
+      const {
+        chat,
+        replies,
+        sendMessages,
+        settle,
+        send,
+        getQueuedTexts,
+        getSendNowButton,
+        getSentTexts,
+      } = await setupChatWithOpenReplies(setup, act);
+
+      await send('first');
+      await send('second');
+      await send('third');
+      expect(getQueuedTexts()).toEqual(['second', 'third']);
+
+      Array.from(document.querySelectorAll('.ais-ChatMessage--queued')).forEach(
+        (bubble) => {
+          expect(
+            bubble.querySelectorAll('.ais-ChatMessage-action')
+          ).toHaveLength(2);
+        }
+      );
+
+      userEvent.click(getSendNowButton('second'));
+      await settle();
+
+      expect(sendMessages).toHaveBeenCalledTimes(2);
+      expect(chat.status).toBe('streaming');
+      expect(getSentTexts()).toEqual(['first', 'second']);
+      expect(getQueuedTexts()).toEqual(['third']);
+
+      await act(async () => {
+        replies[1].enqueue({ type: 'finish' });
+        replies[1].close();
+      });
+      await settle();
+
+      expect(sendMessages).toHaveBeenCalledTimes(3);
+      expect(getSentTexts()).toEqual(['first', 'second', 'third']);
+    });
+
+    test('sends the last queued message right away and moves focus to the one before it', async () => {
+      const { settle, send, getQueuedTexts, getSendNowButton, getSentTexts } =
+        await setupChatWithOpenReplies(setup, act);
+
+      await send('first');
+      await send('second');
+      await send('third');
+
+      userEvent.click(getSendNowButton('third'));
+      await settle();
+
+      expect(getSentTexts()).toEqual(['first', 'third']);
+      expect(getQueuedTexts()).toEqual(['second']);
+      expect(getSendNowButton('second')).toHaveFocus();
+    });
+
+    test('sends only the chosen message when the same Send now spot is clicked twice', async () => {
+      const { settle, send, getQueuedTexts, getSentTexts } =
+        await setupChatWithOpenReplies(setup, act);
+      const getLastSendNowButton = () =>
+        Array.from(
+          document.querySelectorAll<HTMLButtonElement>(
+            '.ais-ChatMessage-sendQueuedNow'
+          )
+        ).pop()!;
+
+      await send('first');
+      await send('second');
+      await send('third');
+
+      userEvent.click(getLastSendNowButton());
+      await settle();
+      expect(getLastSendNowButton().getAttribute('aria-label')).toBe(
+        'Send queued message now: second'
+      );
+      // The second click of a double click carries detail 2.
+      userEvent.click(getLastSendNowButton(), undefined, { clickCount: 1 });
+      await settle();
+
+      expect(getSentTexts()).toEqual(['first', 'third']);
+      expect(getQueuedTexts()).toEqual(['second']);
     });
 
     test('removes a queued message and moves focus to the next one, then to the composer', async () => {

@@ -39,6 +39,7 @@ type ResponseOutcome = 'active' | 'succeeded' | 'aborted' | 'failed';
 type ResponseRecord = {
   abortController: AbortController;
   messageId?: string;
+  stopGeneration: number;
   outcome: ResponseOutcome;
   isRetired: boolean;
   requiredToolCallIds: Set<string>;
@@ -125,6 +126,29 @@ function isPendingToolPart<TPart>(part: TPart): part is TPart & {
   );
 }
 
+// A tool call whose final output has not arrived yet. A preliminary output
+// streams before the final result, so the call stays open until it is replaced.
+function isToolCallAwaitingResult<TPart>(part: TPart): part is TPart & {
+  toolCallId: string;
+} {
+  if (isPendingToolPart(part)) return true;
+  const candidate = part as {
+    type?: unknown;
+    toolCallId?: unknown;
+    state?: unknown;
+    preliminary?: unknown;
+    providerExecuted?: unknown;
+  };
+
+  return (
+    typeof candidate.type === 'string' &&
+    typeof candidate.toolCallId === 'string' &&
+    candidate.state === 'output-available' &&
+    candidate.preliminary === true &&
+    candidate.providerExecuted !== true
+  );
+}
+
 // Drops the fields that only belong to the state being left behind:
 // `output-error` forbids `output`, and a committed output is not `preliminary`.
 function withTerminalToolState<TPart>(
@@ -144,6 +168,286 @@ function withTerminalToolState<TPart>(
   } = part as any;
 
   return { ...retainedPart, ...terminalState } as TPart;
+}
+
+type PendingToolCallOccurrence = {
+  generation: number;
+  count: number;
+};
+
+type PreviousPendingToolCall = {
+  part: Record<string, unknown>;
+  occurrenceKey: string;
+  generation: number;
+  used: boolean;
+};
+
+function serializeJsonValue(
+  value: unknown,
+  key: string,
+  seen: Set<object>,
+  converting: Set<unknown>
+): string | undefined {
+  const canConvert =
+    typeof value === 'bigint' ||
+    (typeof value === 'object' && value !== null) ||
+    typeof value === 'function';
+  if (canConvert) {
+    let toJSON: unknown;
+    try {
+      toJSON = (value as { toJSON?: unknown }).toJSON;
+    } catch {
+      toJSON = undefined;
+    }
+    if (typeof toJSON === 'function') {
+      if (converting.has(value)) return '~circular~';
+      converting.add(value);
+      try {
+        let converted: unknown;
+        let didConvert = false;
+        try {
+          converted = Reflect.apply(toJSON as (key: string) => unknown, value, [
+            key,
+          ]);
+          didConvert = true;
+        } catch {
+          didConvert = false;
+        }
+        if (didConvert) {
+          return serializeConvertedValue(converted, seen, converting);
+        }
+      } finally {
+        converting.delete(value);
+      }
+    }
+  }
+  return serializeConvertedValue(value, seen, converting);
+}
+
+function hasBoxedNumberData(value: object): boolean {
+  try {
+    Number.prototype.valueOf.call(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function hasBoxedStringData(value: object): boolean {
+  try {
+    String.prototype.valueOf.call(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function hasBoxedBooleanData(value: object): boolean {
+  try {
+    Boolean.prototype.valueOf.call(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isOrdinaryJsonContainer(value: object): boolean {
+  let prototype: object | null;
+  try {
+    prototype = Object.getPrototypeOf(value);
+  } catch {
+    return false;
+  }
+  if (prototype !== Object.prototype && prototype !== Array.prototype) {
+    return false;
+  }
+  const isExpectedArray = prototype === Array.prototype;
+  try {
+    if (Array.isArray(value) !== isExpectedArray) {
+      return false;
+    }
+  } catch {
+    return false;
+  }
+  try {
+    if (Symbol.toStringTag in value) {
+      return false;
+    }
+  } catch {
+    return false;
+  }
+  try {
+    const tag = Object.prototype.toString.call(value);
+    return isExpectedArray
+      ? tag === '[object Array]'
+      : tag === '[object Object]';
+  } catch {
+    return false;
+  }
+}
+
+function unboxBoxedPrimitive(value: object): { value: unknown } | undefined {
+  if (isOrdinaryJsonContainer(value)) {
+    return undefined;
+  }
+  if (hasBoxedNumberData(value)) {
+    // Match JSON serialization, and fall back to the internal value when a
+    // coercion override throws.
+    try {
+      return { value: Number(value) };
+    } catch {
+      return { value: Number.prototype.valueOf.call(value) };
+    }
+  }
+  if (hasBoxedStringData(value)) {
+    try {
+      return { value: String(value) };
+    } catch {
+      return { value: String.prototype.valueOf.call(value) };
+    }
+  }
+  if (hasBoxedBooleanData(value)) {
+    return { value: Boolean.prototype.valueOf.call(value) };
+  }
+  return undefined;
+}
+
+function serializeConvertedValue(
+  value: unknown,
+  seen: Set<object>,
+  converting: Set<unknown>
+): string | undefined {
+  if (value === null) return 'null';
+
+  if (typeof value === 'object' && value !== null) {
+    const unboxed = unboxBoxedPrimitive(value);
+    if (unboxed !== undefined) {
+      return serializeConvertedValue(unboxed.value, seen, converting);
+    }
+  }
+
+  switch (typeof value) {
+    case 'undefined':
+    case 'function':
+    case 'symbol':
+      return undefined;
+    case 'bigint':
+      return `${value}n`;
+    case 'number':
+      return Number.isFinite(value) ? JSON.stringify(value) : 'null';
+    case 'string':
+    case 'boolean':
+      return JSON.stringify(value);
+    default:
+      break;
+  }
+
+  if (seen.has(value as object)) return '~circular~';
+  const record = value as Record<string, unknown>;
+  seen.add(record);
+  try {
+    let isArray = false;
+    try {
+      isArray = Array.isArray(value);
+    } catch {
+      isArray = false;
+    }
+    if (isArray) {
+      let length = 0;
+      try {
+        const candidateLength = record.length;
+        if (
+          typeof candidateLength === 'number' &&
+          Number.isFinite(candidateLength)
+        ) {
+          length = candidateLength;
+        }
+      } catch {
+        length = 0;
+      }
+      const items: string[] = [];
+      for (let i = 0; i < length; i += 1) {
+        let itemValue: unknown;
+        try {
+          itemValue = record[String(i)];
+        } catch {
+          itemValue = undefined;
+        }
+        const serialized = serializeJsonValue(
+          itemValue,
+          String(i),
+          seen,
+          converting
+        );
+        items.push(serialized ?? 'null');
+      }
+      return `[${items.join(',')}]`;
+    }
+    const entries: string[] = [];
+    let keys: string[];
+    try {
+      keys = Object.keys(record);
+    } catch {
+      keys = [];
+    }
+    keys.sort().forEach((propertyKey) => {
+      let propertyValue: unknown;
+      try {
+        propertyValue = record[propertyKey];
+      } catch {
+        propertyValue = undefined;
+      }
+      const serialized = serializeJsonValue(
+        propertyValue,
+        propertyKey,
+        seen,
+        converting
+      );
+      if (serialized !== undefined) {
+        entries.push(`${JSON.stringify(propertyKey)}:${serialized}`);
+      }
+    });
+    return `{${entries.join(',')}}`;
+  } finally {
+    seen.delete(record);
+  }
+}
+
+function serializeOccurrenceValue(value: unknown, key: string): string {
+  if (value === undefined) return 'undefined';
+  return serializeJsonValue(value, key, new Set(), new Set()) ?? 'undefined';
+}
+
+function serializeOccurrenceKey(fields: Array<[string, unknown]>): string {
+  return `[${fields
+    .map(([key, value]) => serializeOccurrenceValue(value, key))
+    .join(',')}]`;
+}
+
+function getAwaitedToolCallStateRank(state: unknown): number {
+  if (state === 'input-streaming') return 0;
+  if (state === 'input-available') return 1;
+  if (state === 'output-available') return 2;
+  return -1;
+}
+
+// A rehydrated awaiting call that only advances its state (or streams more
+// fields) keeps its Stop marker; a fresh call at a settled state does not.
+function isProgressedAwaitedToolCall(
+  previousPart: Record<string, unknown>,
+  nextPart: Record<string, unknown>
+): boolean {
+  const previousState = previousPart.state;
+  const nextState = nextPart.state;
+  const previousRank = getAwaitedToolCallStateRank(previousState);
+  const nextRank = getAwaitedToolCallStateRank(nextState);
+  if (previousRank === -1 || nextRank === -1 || nextRank < previousRank) {
+    return false;
+  }
+  if (nextRank > previousRank) return true;
+  return (
+    previousState === 'input-streaming' || previousState === 'output-available'
+  );
 }
 
 /**
@@ -172,6 +476,28 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
 
   private activeResponse: ResponseRecord | null = null;
   private latestResponse: ResponseRecord | null = null;
+  // Settles a pending asynchronous continuation decision as `false`, so a
+  // stopped reply does not start another request.
+  private pendingContinuationCancels = new Set<() => void>();
+  // Bumped by Stop so a finish that already reached its callbacks does not
+  // start a continuation request.
+  private stopGeneration = 0;
+  // Stop generation when each unowned pending tool call was first seen and how
+  // many matching awaiting occurrences remain, keyed by message id and
+  // structural call fields. An entry stays until every matching occurrence
+  // settles, so a Stop still cancels duplicates.
+  private pendingToolCallOccurrences = new Map<
+    string,
+    PendingToolCallOccurrence
+  >();
+  // A stateful `toJSON` returns a new value per call, so remember occurrence
+  // keys per part object and message id. Awaiting parts' keys also transfer
+  // across a replacement until they are cached on the published parts.
+  private toolCallOccurrenceKeys = new WeakMap<object, Map<string, string>>();
+  private toolCallOccurrenceKeyTransfers = new Map<
+    string,
+    Map<number, string>
+  >();
   private responsesByToolCallId = new Map<string, Set<ResponseRecord>>();
   private responseByMessage = new WeakMap<TUIMessage, ResponseRecord>();
   private restoredToolCalls: Map<string, Set<string>> | undefined;
@@ -209,6 +535,289 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     this.shouldRepairRestoredPendingToolPart =
       shouldRepairRestoredPendingToolPart;
     this.resolveCancelledToolOutput = resolveCancelledToolOutput;
+    this.trackPendingToolCalls(this.state.messages);
+  }
+
+  private getCachedToolCallOccurrenceKey(
+    messageId: string,
+    part: TUIMessage['parts'][number] | Record<string, unknown>
+  ): string | undefined {
+    return this.toolCallOccurrenceKeys.get(part as object)?.get(messageId);
+  }
+
+  private setCachedToolCallOccurrenceKey(
+    messageId: string,
+    part: TUIMessage['parts'][number] | Record<string, unknown>,
+    key: string
+  ): void {
+    const keysByMessage = this.toolCallOccurrenceKeys.get(part as object);
+    if (keysByMessage) {
+      keysByMessage.set(messageId, key);
+      return;
+    }
+    this.toolCallOccurrenceKeys.set(
+      part as object,
+      new Map([[messageId, key]])
+    );
+  }
+
+  private getTransferredToolCallOccurrenceKey(
+    messageId: string,
+    part: TUIMessage['parts'][number] | Record<string, unknown>
+  ): string | undefined {
+    const transfers = this.toolCallOccurrenceKeyTransfers.get(messageId);
+    if (!transfers) return undefined;
+    let transferred: string | undefined;
+    this.messages.forEach((message) => {
+      if (transferred !== undefined || message.id !== messageId) return;
+      const partIndex = message.parts.indexOf(
+        part as TUIMessage['parts'][number]
+      );
+      if (partIndex === -1) return;
+      transferred = transfers.get(partIndex);
+    });
+    return transferred;
+  }
+
+  private getToolCallOccurrenceKey(
+    messageId: string,
+    part: TUIMessage['parts'][number] | Record<string, unknown>
+  ): string | undefined {
+    const candidate = part as {
+      type?: unknown;
+      toolCallId?: unknown;
+      state?: unknown;
+      input?: unknown;
+      output?: unknown;
+      errorText?: unknown;
+      providerExecuted?: unknown;
+      preliminary?: unknown;
+    };
+    if (typeof candidate.toolCallId !== 'string') return undefined;
+
+    const cached = this.getCachedToolCallOccurrenceKey(messageId, part);
+    if (cached !== undefined) return cached;
+    const transferred = this.getTransferredToolCallOccurrenceKey(
+      messageId,
+      part
+    );
+    if (transferred !== undefined) {
+      this.setCachedToolCallOccurrenceKey(messageId, part, transferred);
+      return transferred;
+    }
+    const key = serializeOccurrenceKey([
+      ['messageId', messageId],
+      ['type', candidate.type],
+      ['toolCallId', candidate.toolCallId],
+      ['state', candidate.state],
+      ['input', candidate.input],
+      ['output', candidate.output],
+      ['errorText', candidate.errorText],
+      ['providerExecuted', candidate.providerExecuted === true],
+      ['preliminary', candidate.preliminary === true],
+    ]);
+    this.setCachedToolCallOccurrenceKey(messageId, part, key);
+    return key;
+  }
+
+  private getToolCallOccurrenceIdentityKey(
+    messageId: string,
+    part: TUIMessage['parts'][number] | Record<string, unknown>
+  ): string {
+    const candidate = part as {
+      type?: unknown;
+      toolCallId?: unknown;
+      providerExecuted?: unknown;
+    };
+    return serializeOccurrenceKey([
+      ['messageId', messageId],
+      ['type', candidate.type],
+      ['toolCallId', candidate.toolCallId],
+      ['providerExecuted', candidate.providerExecuted === true],
+    ]);
+  }
+
+  private trackPendingToolCalls(messages: TUIMessage[]): void {
+    const previousOccurrences = this.pendingToolCallOccurrences;
+    const previousMessages =
+      previousOccurrences.size > 0 ? this.state.messages : undefined;
+    let previousByIdentity: Map<string, PreviousPendingToolCall[]> | undefined;
+    const getPreviousByIdentity = (): Map<
+      string,
+      PreviousPendingToolCall[]
+    > => {
+      if (previousByIdentity) return previousByIdentity;
+      previousByIdentity = new Map();
+      previousMessages?.forEach((message) => {
+        message.parts?.forEach((part) => {
+          if (!isToolCallAwaitingResult(part)) return;
+          const occurrenceKey = this.getToolCallOccurrenceKey(message.id, part);
+          if (!occurrenceKey) return;
+          const identityKey = this.getToolCallOccurrenceIdentityKey(
+            message.id,
+            part
+          );
+          const candidates = previousByIdentity!.get(identityKey) ?? [];
+          candidates.push({
+            part: part as Record<string, unknown>,
+            occurrenceKey,
+            generation:
+              previousOccurrences.get(occurrenceKey)?.generation ??
+              this.stopGeneration,
+            used: false,
+          });
+          previousByIdentity!.set(identityKey, candidates);
+        });
+      });
+      return previousByIdentity;
+    };
+    const remainingExactMatches = new Map<string, number>();
+    previousOccurrences.forEach((pending, occurrenceKey) => {
+      if (pending.count > 0) {
+        remainingExactMatches.set(occurrenceKey, pending.count);
+      }
+    });
+    const reserveExactMatch = (
+      messageId: string,
+      part: TUIMessage['parts'][number] | Record<string, unknown>,
+      occurrenceKey: string
+    ): void => {
+      const remaining = remainingExactMatches.get(occurrenceKey) ?? 0;
+      if (remaining <= 0) return;
+      remainingExactMatches.set(occurrenceKey, remaining - 1);
+      const candidates = getPreviousByIdentity().get(
+        this.getToolCallOccurrenceIdentityKey(messageId, part)
+      );
+      const candidate = candidates?.find(
+        (entry) => !entry.used && entry.occurrenceKey === occurrenceKey
+      );
+      if (candidate) candidate.used = true;
+    };
+    if (previousOccurrences.size > 0) {
+      messages.forEach((message) => {
+        message.parts?.forEach((part) => {
+          if (!isToolCallAwaitingResult(part)) return;
+          const occurrenceKey = this.getToolCallOccurrenceKey(message.id, part);
+          if (
+            occurrenceKey &&
+            previousOccurrences.has(occurrenceKey) &&
+            (remainingExactMatches.get(occurrenceKey) ?? 0) > 0
+          ) {
+            reserveExactMatch(message.id, part, occurrenceKey);
+          }
+        });
+      });
+    }
+    const getProgressedGeneration = (
+      messageId: string,
+      part: TUIMessage['parts'][number] | Record<string, unknown>
+    ): number | undefined => {
+      const candidates = getPreviousByIdentity().get(
+        this.getToolCallOccurrenceIdentityKey(messageId, part)
+      );
+      if (!candidates) return undefined;
+      const nextPart = part as Record<string, unknown>;
+      let best: PreviousPendingToolCall | undefined;
+      candidates.forEach((candidate) => {
+        if (candidate.used) return;
+        if (!isProgressedAwaitedToolCall(candidate.part, nextPart)) return;
+        if (
+          !best ||
+          getAwaitedToolCallStateRank(candidate.part.state) >
+            getAwaitedToolCallStateRank(best.part.state)
+        ) {
+          best = candidate;
+        }
+      });
+      if (!best) return undefined;
+      best.used = true;
+      return best.generation;
+    };
+    const occurrences = new Map<string, PendingToolCallOccurrence>();
+    messages.forEach((message) => {
+      message.parts?.forEach((part) => {
+        if (!isToolCallAwaitingResult(part)) return;
+        const occurrenceKey = this.getToolCallOccurrenceKey(message.id, part);
+        if (!occurrenceKey) return;
+        let generation = previousOccurrences.get(occurrenceKey)?.generation;
+        if (generation === undefined && previousOccurrences.size > 0) {
+          generation = getProgressedGeneration(message.id, part);
+        }
+        if (generation === undefined) generation = this.stopGeneration;
+        const existing = occurrences.get(occurrenceKey);
+        if (existing) {
+          existing.count += 1;
+          existing.generation = Math.min(existing.generation, generation);
+        } else {
+          occurrences.set(occurrenceKey, { generation, count: 1 });
+        }
+      });
+    });
+    this.pendingToolCallOccurrences = occurrences;
+  }
+
+  private adjustPendingToolCallOccurrence(
+    occurrenceKey: string,
+    delta: number
+  ): void {
+    const existing = this.pendingToolCallOccurrences.get(occurrenceKey);
+    if (!existing) return;
+    const count = existing.count + delta;
+    if (count <= 0) {
+      this.pendingToolCallOccurrences.delete(occurrenceKey);
+      return;
+    }
+    this.pendingToolCallOccurrences.set(occurrenceKey, {
+      generation: existing.generation,
+      count,
+    });
+  }
+
+  private addPendingToolCallOccurrence(
+    occurrenceKey: string,
+    generation: number
+  ): void {
+    const existing = this.pendingToolCallOccurrences.get(occurrenceKey);
+    if (existing) {
+      this.pendingToolCallOccurrences.set(occurrenceKey, {
+        generation: Math.min(existing.generation, generation),
+        count: existing.count + 1,
+      });
+      return;
+    }
+    this.pendingToolCallOccurrences.set(occurrenceKey, {
+      generation,
+      count: 1,
+    });
+  }
+
+  private releasePendingToolCall(
+    messageId: string,
+    part: TUIMessage['parts'][number] | Record<string, unknown>
+  ): void {
+    const occurrenceKey = this.getToolCallOccurrenceKey(messageId, part);
+    if (!occurrenceKey) return;
+    if (isToolCallAwaitingResult(part)) {
+      this.adjustPendingToolCallOccurrence(occurrenceKey, -1);
+      return;
+    }
+    const existing = this.pendingToolCallOccurrences.get(occurrenceKey);
+    if (existing && existing.count === 0) {
+      this.pendingToolCallOccurrences.delete(occurrenceKey);
+    }
+  }
+
+  private getToolCallStopGeneration(
+    occurrenceKey: string | undefined,
+    response?: ResponseRecord
+  ): number {
+    return (
+      response?.stopGeneration ??
+      (occurrenceKey !== undefined
+        ? this.pendingToolCallOccurrences.get(occurrenceKey)?.generation
+        : undefined) ??
+      this.stopGeneration
+    );
   }
 
   /**
@@ -333,6 +942,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     if (removedToolOwner || hasDuplicateToolCallId) {
       this.acceptsIdentifierOnlyToolResults = false;
     }
+    this.trackPendingToolCalls(messages);
     this.state.messages = messages;
     const retainedMessageIds = new Set(messages.map((message) => message.id));
     const responses = new Set<ResponseRecord>();
@@ -394,7 +1004,13 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
         },
     options?: ChatRequestOptions
   ): Promise<void> => {
+    // Captured before the job queue so Stop also cancels a file send waiting
+    // behind another job.
+    const queuedStopGeneration = this.stopGeneration;
     return this.jobExecutor.run(() => {
+      // A send stopped after its job starts does not submit; a message waiting
+      // behind a stopped reply starts after Stop and still submits.
+      let stopGeneration = this.stopGeneration;
       // Build the user message
       let userMessagePromise: Promise<TUIMessage | undefined>;
 
@@ -416,17 +1032,25 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
 
           // Add file parts if provided
           if (message.files) {
-            userMessagePromise = this.convertFilesToParts(message.files).then(
-              (fileParts) => {
-                parts.push(...fileParts);
-                return {
-                  id: messageId,
-                  role: 'user',
-                  parts,
-                  metadata: message.metadata,
-                } as TUIMessage;
-              }
-            );
+            stopGeneration = queuedStopGeneration;
+            if (stopGeneration !== this.stopGeneration) {
+              userMessagePromise = Promise.resolve(undefined);
+            } else {
+              userMessagePromise = this.convertFilesToParts(message.files).then(
+                (fileParts) => {
+                  if (stopGeneration !== this.stopGeneration) {
+                    return undefined;
+                  }
+                  parts.push(...fileParts);
+                  return {
+                    id: messageId,
+                    role: 'user',
+                    parts,
+                    metadata: message.metadata,
+                  } as TUIMessage;
+                }
+              );
+            }
           } else {
             userMessagePromise = Promise.resolve({
               id: messageId,
@@ -437,15 +1061,24 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
           }
         } else if ('files' in message && message.files) {
           // Files only
-          userMessagePromise = this.convertFilesToParts(message.files).then(
-            (fileParts) =>
-              ({
-                id: messageId,
-                role: 'user',
-                parts: fileParts,
-                metadata: message.metadata,
-              }) as TUIMessage
-          );
+          stopGeneration = queuedStopGeneration;
+          if (stopGeneration !== this.stopGeneration) {
+            userMessagePromise = Promise.resolve(undefined);
+          } else {
+            userMessagePromise = this.convertFilesToParts(message.files).then(
+              (fileParts) => {
+                if (stopGeneration !== this.stopGeneration) {
+                  return undefined;
+                }
+                return {
+                  id: messageId,
+                  role: 'user',
+                  parts: fileParts,
+                  metadata: message.metadata,
+                } as TUIMessage;
+              }
+            );
+          }
         } else {
           userMessagePromise = Promise.resolve(undefined);
         }
@@ -454,15 +1087,21 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       }
 
       return userMessagePromise.then((userMessage) => {
+        if (stopGeneration !== this.stopGeneration) {
+          return Promise.resolve();
+        }
         if (userMessage) {
           this.state.pushMessage(userMessage);
         }
 
-        return this.makeRequest({
-          trigger: 'submit-message',
-          messageId: userMessage?.id,
-          ...options,
-        });
+        return this.makeRequest(
+          {
+            trigger: 'submit-message',
+            messageId: userMessage?.id,
+            ...options,
+          },
+          stopGeneration
+        );
       });
     });
   };
@@ -530,8 +1169,12 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
    * Clear the error state and set the status to ready if the chat is in an error state.
    */
   clearError = (): void => {
-    if (this.state.status === 'error') {
-      this.setStatus({ status: 'ready', error: undefined });
+    const isErrorStatus = this.state.status === 'error';
+    if (this.state.error !== undefined) {
+      this.state.error = undefined;
+    }
+    if (isErrorStatus) {
+      this.setStatus({ status: 'ready' });
     }
   };
 
@@ -540,21 +1183,54 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     message: TUIMessage,
     response?: ResponseRecord
   ): TUIMessage {
-    this.state.replaceMessage(index, message);
+    const messageId = message.id;
+    const transferredKeys = new Map<number, string>();
+    message.parts.forEach((part, partIndex) => {
+      if (!isToolCallAwaitingResult(part)) return;
+      const key = this.getCachedToolCallOccurrenceKey(messageId, part);
+      if (key !== undefined) transferredKeys.set(partIndex, key);
+    });
+    const previousTransfers =
+      this.toolCallOccurrenceKeyTransfers.get(messageId);
+    if (transferredKeys.size > 0) {
+      this.toolCallOccurrenceKeyTransfers.set(messageId, transferredKeys);
+    }
+    try {
+      this.state.replaceMessage(index, message);
+    } finally {
+      if (previousTransfers) {
+        this.toolCallOccurrenceKeyTransfers.set(messageId, previousTransfers);
+      } else {
+        this.toolCallOccurrenceKeyTransfers.delete(messageId);
+      }
+    }
     const canonicalMessage = this.messages[index] ?? message;
+    if (transferredKeys.size > 0 && canonicalMessage.id === messageId) {
+      canonicalMessage.parts.forEach((part, partIndex) => {
+        const key = transferredKeys.get(partIndex);
+        if (key !== undefined && isToolCallAwaitingResult(part)) {
+          this.setCachedToolCallOccurrenceKey(messageId, part, key);
+        }
+      });
+    }
     if (response && this.messages.includes(canonicalMessage)) {
       this.responseByMessage.set(canonicalMessage, response);
     }
     return canonicalMessage;
   }
 
-  private commit(
+  private findToolCallTarget(
     toolCallId: string,
-    terminalState: TerminalToolState,
     messageId?: string,
-    response?: ResponseRecord,
     expectedMessage?: TUIMessage
-  ): boolean {
+  ):
+    | {
+        messageIndex: number;
+        partIndex: number;
+        message: TUIMessage;
+        part: TUIMessage['parts'][number];
+      }
+    | undefined {
     const isTargetPart = (part: TUIMessage['parts'][number]): boolean =>
       'toolCallId' in part && part.toolCallId === toolCallId;
     const messageIndex = this.messages.findIndex(
@@ -564,11 +1240,28 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
         message.parts.some(isTargetPart)
     );
 
-    if (messageIndex === -1) return false;
+    if (messageIndex === -1) return undefined;
 
     const message = this.messages[messageIndex];
     const partIndex = message.parts.findIndex(isTargetPart);
-    const part = message.parts[partIndex];
+    return { messageIndex, partIndex, message, part: message.parts[partIndex] };
+  }
+
+  private commit(
+    toolCallId: string,
+    terminalState: TerminalToolState,
+    messageId?: string,
+    response?: ResponseRecord,
+    expectedMessage?: TUIMessage
+  ): boolean {
+    const target = this.findToolCallTarget(
+      toolCallId,
+      messageId,
+      expectedMessage
+    );
+    if (!target) return false;
+
+    const { messageIndex, partIndex, message, part } = target;
     if (
       !('state' in part) ||
       (part.state === 'output-available' && !part.preliminary) ||
@@ -583,7 +1276,11 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       ...message,
       parts: updatedParts,
     } as TUIMessage;
+    const occurrences = this.pendingToolCallOccurrences;
     this.replaceMessage(messageIndex, updatedMessage, response);
+    if (this.pendingToolCallOccurrences === occurrences) {
+      this.releasePendingToolCall(message.id, part);
+    }
     return true;
   }
 
@@ -666,7 +1363,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       let repairedParts: TUIMessage['parts'] | undefined;
 
       message.parts.forEach((part, partIndex) => {
-        if (!isPendingToolPart(part)) return;
+        if (!isToolCallAwaitingResult(part)) return;
 
         repairedParts = repairedParts || [...message.parts];
         repairedParts[partIndex] = withTerminalToolState(
@@ -708,7 +1405,10 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       : { state: 'output-error', errorText: TOOL_CALL_CANCELLED_ERROR_TEXT };
   }
 
-  private continueResponse(response?: ResponseRecord): Promise<void> {
+  private continueResponse(
+    response?: ResponseRecord,
+    stopGeneration = response?.stopGeneration ?? this.stopGeneration
+  ): Promise<void> {
     if (response) {
       this.pruneDetachedResponse(response);
       if (
@@ -726,27 +1426,56 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       response.didEvaluateContinuation = true;
     }
 
+    if (stopGeneration !== this.stopGeneration) return Promise.resolve();
+
     if (!this.sendAutomaticallyWhen) return Promise.resolve();
 
-    return Promise.resolve()
-      .then(() =>
+    // Read before the decision is asked and again before its request starts:
+    // a stop in either gap comes too late to win the race below.
+    let isCancelled = false;
+    let cancel!: () => void;
+    const cancelled = new Promise<false>((resolve) => {
+      cancel = () => {
+        isCancelled = true;
+        resolve(false);
+      };
+    });
+    this.pendingContinuationCancels.add(cancel);
+    const clearCancel = () => {
+      this.pendingContinuationCancels.delete(cancel);
+    };
+    const decision = Promise.resolve().then(
+      () =>
+        !isCancelled &&
         this.sendAutomaticallyWhen!({
           messages: this.messages,
         })
-      )
-      .then((shouldSend) => {
-        if (response) {
-          this.pruneDetachedResponse(response);
-          if (response.isRetired) return undefined;
+    );
+
+    return Promise.race([decision, cancelled])
+      .then(
+        (shouldSend) => {
+          clearCancel();
+          if (response) {
+            this.pruneDetachedResponse(response);
+            if (response.isRetired) return undefined;
+          }
+          return shouldSend && !isCancelled
+            ? this.makeRequest({ trigger: 'submit-message' }, stopGeneration)
+            : undefined;
+        },
+        (error) => {
+          clearCancel();
+          throw error;
         }
-        return shouldSend
-          ? this.makeRequest({ trigger: 'submit-message' })
-          : undefined;
-      })
+      )
       .catch((error) => {
         if (response) {
           this.pruneDetachedResponse(response);
           if (response.isRetired) return;
+        }
+        if (stopGeneration !== this.stopGeneration) return;
+        if (response) {
           this.handleError(error as Error, {
             updateState: this.latestResponse === response,
           });
@@ -805,6 +1534,17 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     if (response?.isRetired) return Promise.resolve();
 
     const commitResult = (): Promise<void> => {
+      const target = this.findToolCallTarget(
+        options.toolCallId,
+        messageId,
+        expectedMessage
+      );
+      const stopGeneration = this.getToolCallStopGeneration(
+        target
+          ? this.getToolCallOccurrenceKey(target.message.id, target.part)
+          : undefined,
+        response
+      );
       if (
         !this.commit(
           options.toolCallId,
@@ -820,7 +1560,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       if (response?.requiredToolCallIds.has(options.toolCallId)) {
         response.resolvedToolCallIds.add(options.toolCallId);
       }
-      return this.continueResponse(response);
+      return this.continueResponse(response, stopGeneration);
     };
 
     if (
@@ -874,6 +1614,16 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
         warnInvalidGlobalToolResult(options.toolCallId);
         return Promise.resolve();
       }
+      const target = this.findToolCallTarget(
+        options.toolCallId,
+        message.id,
+        message
+      );
+      const stopGeneration = this.getToolCallStopGeneration(
+        target
+          ? this.getToolCallOccurrenceKey(target.message.id, target.part)
+          : undefined
+      );
       if (
         !this.commit(
           options.toolCallId,
@@ -885,7 +1635,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       ) {
         return Promise.resolve();
       }
-      return this.continueResponse();
+      return this.continueResponse(undefined, stopGeneration);
     });
   };
 
@@ -929,12 +1679,15 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
    * Abort the current request immediately, keep the generated tokens if any.
    */
   stop = (): Promise<void> => {
+    this.stopGeneration++;
     if (this.activeResponse) {
       const response = this.activeResponse;
       response.outcome = 'aborted';
       this.activeResponse = null;
       response.abortController.abort();
     }
+    this.pendingContinuationCancels.forEach((cancel) => cancel());
+    this.pendingContinuationCancels.clear();
     this.setStatus({ status: 'ready' });
     return Promise.resolve();
   };
@@ -943,7 +1696,8 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     options: {
       trigger: 'submit-message' | 'regenerate-message';
       messageId?: string;
-    } & ChatRequestOptions
+    } & ChatRequestOptions,
+    stopGeneration?: number
   ): Promise<void> {
     if (!this.transport) {
       return Promise.reject(
@@ -956,6 +1710,13 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     // Resolved as late as possible, so a tool that submits its output in the
     // meantime is sent as answered.
     const messages = this.getOutboundMessages();
+
+    if (
+      stopGeneration !== undefined &&
+      stopGeneration !== this.stopGeneration
+    ) {
+      return Promise.resolve();
+    }
 
     return this.consume((abortSignal) =>
       this.transport!.sendMessages({
@@ -982,6 +1743,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     }
     const response: ResponseRecord = {
       abortController: new AbortController(),
+      stopGeneration: this.stopGeneration,
       outcome: 'active',
       isRetired: false,
       requiredToolCallIds: new Set(),
@@ -1049,8 +1811,38 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       return part?.type === type && part.state === 'streaming' ? index : -1;
     };
     const setPart = (index: number, part: any): void => {
+      const nextPart = 'toolCallId' in part ? this.state.snapshot(part) : part;
+      const resolvedIndex = index < 0 ? currentMessage!.parts.length : index;
+      const previousPart = currentMessage!.parts[resolvedIndex];
+      const previousKey =
+        previousPart && 'toolCallId' in previousPart
+          ? this.getToolCallOccurrenceKey(currentMessage!.id, previousPart)
+          : undefined;
+      const nextKey =
+        'toolCallId' in nextPart
+          ? this.getToolCallOccurrenceKey(currentMessage!.id, nextPart)
+          : undefined;
+      if (previousKey !== nextKey) {
+        const previousGeneration =
+          previousKey !== undefined
+            ? this.pendingToolCallOccurrences.get(previousKey)?.generation
+            : undefined;
+        if (
+          previousKey !== undefined &&
+          previousPart &&
+          isToolCallAwaitingResult(previousPart)
+        ) {
+          this.adjustPendingToolCallOccurrence(previousKey, -1);
+        }
+        if (nextKey !== undefined && isToolCallAwaitingResult(nextPart)) {
+          this.addPendingToolCallOccurrence(
+            nextKey,
+            previousGeneration ?? this.stopGeneration
+          );
+        }
+      }
       const parts = [...currentMessage!.parts];
-      parts[index < 0 ? parts.length : index] = part;
+      parts[resolvedIndex] = nextPart;
       currentMessage = { ...currentMessage!, parts } as TUIMessage;
       currentMessage = this.replaceMessage(
         currentMessageIndex,
@@ -1150,6 +1942,9 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
           response.outcome === 'aborted' ||
           (!!error && error.name === 'AbortError');
         response.outcome = isAbort ? 'aborted' : error ? 'failed' : 'succeeded';
+        // Stop can run from the status or finish callbacks below and must
+        // cancel this continuation.
+        const stopGeneration = this.stopGeneration;
         if (this.activeResponse === response) {
           this.activeResponse = null;
           if (error && !isAbort) {
@@ -1164,7 +1959,11 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
           isDisconnect: !!error && !isAbort,
           isError,
         });
-        resolve(isAbort || error ? undefined : this.continueResponse(response));
+        resolve(
+          isAbort || error
+            ? undefined
+            : this.continueResponse(response, stopGeneration)
+        );
       };
 
       processStream<UIMessageChunk>(
@@ -1385,6 +2184,14 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
               };
 
               setPart(existingIndex, toolPart);
+
+              if (
+                this.activeResponse !== response ||
+                response.isRetired ||
+                response.abortController.signal.aborted
+              ) {
+                break;
+              }
 
               if (
                 this.messages.some(
@@ -1762,6 +2569,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                   currentMessage,
                   response
                 );
+                this.trackPendingToolCalls(this.messages);
               } else {
                 this.state.pushMessage(currentMessage);
                 currentMessageIndex = this.messages.length - 1;
@@ -1792,7 +2600,29 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
             }
           }
         },
-        () => Promise.all(response.returnedToolCallbacks).then(() => finish()),
+        () => {
+          const { signal } = response.abortController;
+          let didFinish = false;
+          const finishOnce = () => {
+            if (didFinish) return;
+            didFinish = true;
+            finish();
+          };
+          if (signal.aborted) {
+            finishOnce();
+            return;
+          }
+          const onAbort = () => {
+            // Stop sets the status to ready after aborting, so let that run
+            // before onFinish observes it.
+            Promise.resolve().then(finishOnce);
+          };
+          signal.addEventListener('abort', onAbort, { once: true });
+          Promise.all(response.returnedToolCallbacks).then(() => {
+            signal.removeEventListener('abort', onAbort);
+            finishOnce();
+          });
+        },
         (error) => finish(error)
       );
     });
