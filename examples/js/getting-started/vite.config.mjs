@@ -13,6 +13,7 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, 'index.html'),
         products: resolve(__dirname, 'products.html'),
+        shortcuts: resolve(__dirname, 'prompt-shortcuts.html'),
       },
     },
   },
