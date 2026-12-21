@@ -1131,20 +1131,19 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         _chatInstance.clearError();
       };
 
-    const adoptConversation: ChatRenderState<TUiMessage>['adoptConversation'] = (
-      params
-    ) => {
-      if (deferredClearOperations) {
-        deferredClearOperations.push({
-          kind: 'adopt',
-          id: params.id,
-          messages: params.messages,
-          source: params.source,
-        });
-        return;
-      }
-      adoptConversationNow(params);
-    };
+    const adoptConversation: ChatRenderState<TUiMessage>['adoptConversation'] =
+      (params) => {
+        if (deferredClearOperations) {
+          deferredClearOperations.push({
+            kind: 'adopt',
+            id: params.id,
+            messages: params.messages,
+            source: params.source,
+          });
+          return;
+        }
+        adoptConversationNow(params);
+      };
 
     const validateEntryPoints = (instantSearchInstance: InstantSearch) => {
       if (disableTriggerValidation || hasValidatedEntryPoints) {
