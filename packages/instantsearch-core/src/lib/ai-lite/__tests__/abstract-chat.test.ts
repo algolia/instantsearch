@@ -2404,6 +2404,39 @@ describe('AbstractChat.processStreamWithCallbacks', () => {
         ).toBe(true);
       });
 
+      it('removes the owned user message when an observer edits the transcript during publication', async () => {
+        const state = new RuntimeChatState<UIMessage>('test-chat', [], false);
+        const setup = createTestSetup({ state });
+        const keptMessage = {
+          id: 'kept-message',
+          role: 'user',
+          parts: [{ type: 'text', text: 'kept' }],
+        } as UIMessage;
+        let stopped = false;
+        state['~registerMessagesCallback'](() => {
+          if (
+            !stopped &&
+            state.messages.some(
+              (message) =>
+                message.role === 'user' &&
+                message.parts.some(
+                  (part) => part.type === 'text' && part.text === 'first'
+                )
+            )
+          ) {
+            stopped = true;
+            setup.chat.messages = [keptMessage, ...state.messages];
+            void setup.chat.stop();
+          }
+        });
+
+        await setup.chat.sendMessage({ text: 'first' });
+
+        expect(stopped).toBe(true);
+        expect(setup.sendMessages).not.toHaveBeenCalled();
+        expect(state.messages).toEqual([keptMessage]);
+      });
+
       it('keeps a transcript an observer replaced when Stop cancels publication', async () => {
         const state = new RuntimeChatState<UIMessage>('test-chat', [], false);
         const setup = createTestSetup({ state });
@@ -7063,6 +7096,29 @@ describe('AbstractChat sends made while a reply is in progress', () => {
       setup.state.messages.some((message) => message.id === 'assistant-late')
     ).toBe(false);
     expect(setup.state.status).toBe('ready');
+  });
+
+  it('cancels an open stream when a stream error chunk fails processing', async () => {
+    const cancel = jest.fn();
+    const setup = createTestSetup({
+      streamFactory: () =>
+        new ReadableStream<UIMessageChunk>({
+          start(controller) {
+            controller.enqueue(startChunk('assistant-1'));
+            controller.enqueue({
+              type: 'error',
+              errorText: 'stream failed',
+            } as UIMessageChunk);
+          },
+          cancel,
+        }),
+    });
+
+    await setup.chat.sendMessage({ text: 'first' });
+    await tick();
+
+    expect(setup.state.status).toBe('error');
+    expect(cancel).toHaveBeenCalledTimes(1);
   });
 
   describe('attachment sends across Stop', () => {

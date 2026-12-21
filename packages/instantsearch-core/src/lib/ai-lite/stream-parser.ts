@@ -123,6 +123,11 @@ export function processStream<T>(
   onError: (error: Error) => void
 ): void {
   const reader = stream.getReader();
+  const fail = (error: unknown): void => {
+    reader.cancel(error).catch(() => undefined);
+    reader.releaseLock();
+    onError(error as Error);
+  };
 
   const read = (): void => {
     reader.read().then(
@@ -136,19 +141,12 @@ export function processStream<T>(
         try {
           const result = onChunk(value);
           if (result && typeof result.then === 'function') {
-            result.then(
-              () => read(),
-              (error) => {
-                reader.releaseLock();
-                onError(error as Error);
-              }
-            );
+            result.then(() => read(), fail);
           } else {
             read();
           }
         } catch (error) {
-          reader.releaseLock();
-          onError(error as Error);
+          fail(error);
         }
       },
       (error) => {

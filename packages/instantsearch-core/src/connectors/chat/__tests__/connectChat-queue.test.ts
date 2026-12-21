@@ -1252,6 +1252,38 @@ describe('connectChat queue for sends made while a reply runs', () => {
       expect(replies).toHaveLength(4);
     });
 
+    it('keeps the chosen message ahead of a message-less send made after Send now returns', async () => {
+      const {
+        getRenderState,
+        sentTexts,
+        queuedTexts,
+        sendMessages,
+        startFirstReply,
+        finishReply,
+      } = setup();
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      getRenderState().sendMessage({ text: 'third' });
+      const [second] = getRenderState().queuedMessages;
+
+      getRenderState().sendQueuedMessageNow(second.id);
+      getRenderState().sendMessage();
+
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
+      expect(sendMessages).toHaveBeenCalledTimes(2);
+      expect(queuedTexts()).toEqual(['third']);
+
+      await finishReply(1);
+      await waitFor(() =>
+        expect(sentTexts()).toEqual(['first', 'second', 'third'])
+      );
+      expect(sendMessages).toHaveBeenCalledTimes(3);
+      expect(queuedTexts()).toEqual([]);
+
+      await finishReply(2);
+      await waitFor(() => expect(sendMessages).toHaveBeenCalledTimes(4));
+    });
+
     it('does not send a substitute when render code removes the chosen message during selection', async () => {
       const {
         getRenderState,
@@ -1616,6 +1648,65 @@ describe('connectChat queue for sends made while a reply runs', () => {
       expect(getRenderState().messages.map((message) => message.id)).toEqual([
         'adopted-message',
       ]);
+    });
+
+    it('replays a Clear render send before a later adoption in call order', async () => {
+      const {
+        getRenderState,
+        renderFn,
+        sentTexts,
+        sendMessages,
+        startFirstReply,
+        finishReply,
+      } = setup();
+      await startFirstReply('first');
+      let isClearing = false;
+      let didBoth = false;
+      renderFn.mockImplementation(
+        (renderState: {
+          sendMessage: (message: { text: string }) => void;
+          adoptConversation: (conversation: {
+            id: string;
+            source: string;
+            messages: UIMessage[];
+          }) => void;
+        }) => {
+          if (isClearing && !didBoth) {
+            didBoth = true;
+            renderState.sendMessage({ text: 'fresh' });
+            renderState.adoptConversation({
+              id: 'adopted-conversation',
+              source: 'test',
+              messages: [
+                {
+                  id: 'adopted-message',
+                  role: 'user',
+                  parts: [{ type: 'text', text: 'adopted' }],
+                },
+              ],
+            });
+          }
+        }
+      );
+
+      isClearing = true;
+      getRenderState().clearMessages();
+      isClearing = false;
+
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'fresh']));
+      const freshRequest = sendMessages.mock.calls[1][0] as unknown as {
+        chatId: string;
+      };
+      expect(freshRequest.chatId).not.toBe('adopted-conversation');
+
+      await finishReply(1);
+      await waitFor(() =>
+        expect(
+          getRenderState().messages.some(
+            (message) => message.id === 'adopted-message'
+          )
+        ).toBe(true)
+      );
     });
 
     it('continues an adopted pending client tool call after an idle Clear render', async () => {

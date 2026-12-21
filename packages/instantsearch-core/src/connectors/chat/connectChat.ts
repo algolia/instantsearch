@@ -639,17 +639,17 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     // Settles a pending asynchronous continuation decision as `false`, so an
     // interrupted reply does not start another request.
     const pendingContinuationCancels = new Set<() => void>();
-    // Render-time adoptions wait until after Clear's stop bumps the stop
-    // generation.
-    let deferredAdoptions: Array<{
-      id: string;
-      messages: TUiMessage[];
-      source: string;
-    }> | null = null;
-    // Sends made by render code during Clear wait until its reset has stopped
-    // the previous turn, so the stop does not cancel the new conversation's
-    // first message.
-    let deferredSends: Array<() => void> | null = null;
+    // Render-time sends and adoptions wait until Clear's reset has stopped the
+    // previous turn and replay in their original call order.
+    type DeferredClearOperation =
+      | { kind: 'send'; run: () => void }
+      | {
+          kind: 'adopt';
+          id: string;
+          messages: TUiMessage[];
+          source: string;
+        };
+    let deferredClearOperations: DeferredClearOperation[] | null = null;
     const cancelPendingContinuations = () => {
       pendingContinuationCancels.forEach((cancel) => cancel());
       pendingContinuationCancels.clear();
@@ -794,21 +794,24 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     };
 
     const sendMessage: Chat<TUiMessage>['sendMessage'] = (...args) => {
-      if (deferredSends) {
-        const sends = deferredSends;
+      if (deferredClearOperations) {
+        const operations = deferredClearOperations;
         return new Promise<void>((resolve, reject) => {
-          sends.push(() => {
-            try {
-              sendMessage(...args).then(resolve, reject);
-            } catch (error) {
-              reject(error);
-            }
+          operations.push({
+            kind: 'send',
+            run: () => {
+              try {
+                sendMessage(...args).then(resolve, reject);
+              } catch (error) {
+                reject(error);
+              }
+            },
           });
         });
       }
       const [message] = args;
       if (!message) {
-        if (sendQueuedNowStopDepth > 0) {
+        if (sendQueuedNowStopDepth > 0 || queuedNext) {
           return new Promise<void>((resolve, reject) => {
             queue.push({
               id: `queued-${nextQueuedId++}`,
@@ -983,16 +986,9 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       trackTurn(() => _chatInstance.resumeStream(...args));
 
     const clearMessages = () => {
-      const previousDeferredAdoptions = deferredAdoptions;
-      const previousDeferredSends = deferredSends;
-      const collectedAdoptions: Array<{
-        id: string;
-        messages: TUiMessage[];
-        source: string;
-      }> = [];
-      const collectedSends: Array<() => void> = [];
-      deferredAdoptions = collectedAdoptions;
-      deferredSends = collectedSends;
+      const previousDeferredClearOperations = deferredClearOperations;
+      const collectedOperations: DeferredClearOperation[] = [];
+      deferredClearOperations = collectedOperations;
       try {
         // The drain that the `ready` status of `stop` schedules runs later and
         // finds the queue empty.
@@ -1015,21 +1011,30 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         _chatInstance.stop();
         _chatInstance.clearError();
       } finally {
-        deferredAdoptions = previousDeferredAdoptions;
-        deferredSends = previousDeferredSends;
+        deferredClearOperations = previousDeferredClearOperations;
       }
-      collectedAdoptions.forEach((conversation) => {
-        adoptConversation(conversation);
-      });
-      collectedSends.forEach((send) => {
-        send();
+      collectedOperations.forEach((operation) => {
+        if (operation.kind === 'send') {
+          operation.run();
+        } else {
+          adoptConversation({
+            id: operation.id,
+            messages: operation.messages,
+            source: operation.source,
+          });
+        }
       });
     };
 
     const adoptConversation: ChatRenderState<TUiMessage>['adoptConversation'] =
       ({ id, messages, source }) => {
-        if (deferredAdoptions) {
-          deferredAdoptions.push({ id, messages, source });
+        if (deferredClearOperations) {
+          deferredClearOperations.push({
+            kind: 'adopt',
+            id,
+            messages,
+            source,
+          });
           return;
         }
 

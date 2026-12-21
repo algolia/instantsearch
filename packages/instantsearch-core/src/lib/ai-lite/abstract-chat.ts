@@ -194,9 +194,9 @@ function abortableStream<T>(
 ): ReadableStream<T> {
   const reader = stream.getReader();
   let removeAbortListener = () => undefined;
+  let settled = false;
   return new ReadableStream<T>({
     start(controller) {
-      let settled = false;
       const onAbort = () => {
         if (settled) return;
         settled = true;
@@ -237,6 +237,8 @@ function abortableStream<T>(
       pump();
     },
     cancel(reason) {
+      if (settled) return;
+      settled = true;
       removeAbortListener();
       return reader.cancel(reason);
     },
@@ -1154,11 +1156,10 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
         if (stopGeneration !== this.stopGeneration) {
           return Promise.resolve();
         }
-        const previousMessages = [...this.messages];
         if (userMessage) {
           this.state.pushMessage(userMessage);
           if (stopGeneration !== this.stopGeneration) {
-            this.removeOwnedAppendedMessage(previousMessages, userMessage);
+            this.removeOwnedAppendedMessage(userMessage);
             return Promise.resolve();
           }
         }
@@ -1172,7 +1173,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
           stopGeneration,
           () => {
             if (userMessage) {
-              this.removeOwnedAppendedMessage(previousMessages, userMessage);
+              this.removeOwnedAppendedMessage(userMessage);
             }
           }
         );
@@ -1180,18 +1181,13 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     });
   };
 
-  private removeOwnedAppendedMessage(
-    previousMessages: TUIMessage[],
-    appendedMessage: TUIMessage
-  ): void {
+  private removeOwnedAppendedMessage(appendedMessage: TUIMessage): void {
     const current = this.state.messages;
-    if (
-      current.length === previousMessages.length + 1 &&
-      current[current.length - 1] === appendedMessage &&
-      previousMessages.every((message, index) => current[index] === message)
-    ) {
-      this.state.popMessage();
-    }
+    const index = current.indexOf(appendedMessage);
+    if (index === -1) return;
+    this.state.messages = current.filter(
+      (_, messageIndex) => messageIndex !== index
+    );
   }
 
   /**
