@@ -591,6 +591,8 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       id: string;
       /** `false` for a handoff, which is not a message the log lists. */
       isMessage: boolean;
+      /** Internal entry deferred behind a Send now choice, not listed or chosen. */
+      hidden?: boolean;
       text?: string;
       /** Runs when the queue reaches this item. */
       run: () => Promise<void>;
@@ -644,6 +646,10 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       messages: TUiMessage[];
       source: string;
     }> | null = null;
+    // Sends made by render code during Clear wait until its reset has stopped
+    // the previous turn, so the stop does not cancel the new conversation's
+    // first message.
+    let deferredSends: Array<() => void> | null = null;
     const cancelPendingContinuations = () => {
       pendingContinuationCancels.forEach((cancel) => cancel());
       pendingContinuationCancels.clear();
@@ -788,8 +794,33 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     };
 
     const sendMessage: Chat<TUiMessage>['sendMessage'] = (...args) => {
+      if (deferredSends) {
+        const sends = deferredSends;
+        return new Promise<void>((resolve, reject) => {
+          sends.push(() => {
+            try {
+              sendMessage(...args).then(resolve, reject);
+            } catch (error) {
+              reject(error);
+            }
+          });
+        });
+      }
       const [message] = args;
       if (!message) {
+        if (sendQueuedNowStopDepth > 0) {
+          return new Promise<void>((resolve, reject) => {
+            queue.push({
+              id: `queued-${nextQueuedId++}`,
+              isMessage: true,
+              hidden: true,
+              run: () => dispatchSend(...args),
+              resolve,
+              reject,
+            });
+            renderQueue();
+          });
+        }
         return dispatchSend(...args);
       }
       // Also when the stopped reply has not settled yet: the queue then
@@ -853,50 +884,51 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
 
     const sendQueuedMessageNow = (id: string) => {
       const chosen = queue.find(
-        (queued) => queued.isMessage && queued.id === id
+        (queued) => queued.isMessage && !queued.hidden && queued.id === id
       );
       if (!chosen) {
         return;
       }
       const selection = ++queueSelection;
 
-      // Stop the reply in progress, and cancel a continuation decision left
-      // pending by an earlier Stop that the chat can hold without reading as
-      // running (a provided chat's late tool result). Either would start a
-      // request in front of the chosen message.
       sendQueuedNowStopDepth++;
       try {
+        // Stop the reply in progress, and cancel a continuation decision left
+        // pending by an earlier Stop that the chat can hold without reading as
+        // running (a provided chat's late tool result). Either would start a
+        // request in front of the chosen message.
         stopReply();
+
+        // Render code run by the stop can change the queue or select another
+        // message, which then takes over.
+        if (queueSelection !== selection) {
+          return;
+        }
+        const index = queue.indexOf(chosen);
+        if (index === -1) {
+          return;
+        }
+        queue.splice(index, 1);
+        queuedNext = chosen;
+
+        renderQueue();
+        if (queueSelection !== selection || queuedNext !== chosen) {
+          return;
+        }
+
+        // The chosen message is sent, so the queue resumes for it the way a send
+        // after Stop does. It drains as a user send: the paused tool calls no
+        // longer hold it, as the user has moved on to a new message.
+        isQueuePaused = false;
+        if (isPausedTurnSettling) {
+          releasedToolCallIds = pausedToolCallIds;
+        }
+
+        drainQueue(true);
+        renderQueue();
       } finally {
         sendQueuedNowStopDepth--;
       }
-
-      // Render code run by the stop can change the queue or select another
-      // message, which then takes over.
-      if (queueSelection !== selection) {
-        return;
-      }
-      const index = queue.indexOf(chosen);
-      if (index === -1) {
-        return;
-      }
-      queue.splice(index, 1);
-      queuedNext = chosen;
-
-      // The chosen message is sent, so the queue resumes for it the way a send
-      // after Stop does. It drains as a user send: the paused tool calls no
-      // longer hold it, as the user has moved on to a new message.
-      isQueuePaused = false;
-      if (isPausedTurnSettling) {
-        releasedToolCallIds = pausedToolCallIds;
-      }
-
-      renderQueue();
-      if (queueSelection !== selection) {
-        return;
-      }
-      drainQueue(true);
-      renderQueue();
     };
 
     const dropQueue = () => {
@@ -951,28 +983,31 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       trackTurn(() => _chatInstance.resumeStream(...args));
 
     const clearMessages = () => {
-      // The drain that the `ready` status of `stop` schedules runs later and
-      // finds the queue empty.
-      dropQueue();
-      cancelPendingContinuations();
-      // The next send goes straight to the chat, which runs it once the
-      // stopped reply has settled.
-      forgetPendingTurns();
-      // Update the non-reactive state and commit the cleared transcript and
-      // rotated conversation id before stopping: stopping after the reset makes
-      // the synchronous `ready` notification see only the cleared transcript and
-      // rotated conversation id, and does not encode the discarded transcript.
-      feedbackState = {};
-      records.clear();
-      _chatInstance.resetConversationId();
       const previousDeferredAdoptions = deferredAdoptions;
+      const previousDeferredSends = deferredSends;
       const collectedAdoptions: Array<{
         id: string;
         messages: TUiMessage[];
         source: string;
       }> = [];
+      const collectedSends: Array<() => void> = [];
       deferredAdoptions = collectedAdoptions;
+      deferredSends = collectedSends;
       try {
+        // The drain that the `ready` status of `stop` schedules runs later and
+        // finds the queue empty.
+        dropQueue();
+        cancelPendingContinuations();
+        // The next send goes straight to the chat, which runs it once the
+        // stopped reply has settled.
+        forgetPendingTurns();
+        // Update the non-reactive state and commit the cleared transcript and
+        // rotated conversation id before stopping: stopping after the reset makes
+        // the synchronous `ready` notification see only the cleared transcript and
+        // rotated conversation id, and does not encode the discarded transcript.
+        feedbackState = {};
+        records.clear();
+        _chatInstance.resetConversationId();
         setMessages([]);
         // Still stop when idle: a provided chat can hold a pending continuation
         // decision without reading as running, which would start a request on
@@ -981,14 +1016,23 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         _chatInstance.clearError();
       } finally {
         deferredAdoptions = previousDeferredAdoptions;
+        deferredSends = previousDeferredSends;
       }
       collectedAdoptions.forEach((conversation) => {
         adoptConversation(conversation);
+      });
+      collectedSends.forEach((send) => {
+        send();
       });
     };
 
     const adoptConversation: ChatRenderState<TUiMessage>['adoptConversation'] =
       ({ id, messages, source }) => {
+        if (deferredAdoptions) {
+          deferredAdoptions.push({ id, messages, source });
+          return;
+        }
+
         // The drain only runs once no reply is running, so the queued call
         // below takes the immediate path. `isReplyRunning` rather than the
         // status alone: a turn still deciding whether to continue reads as
@@ -1013,11 +1057,6 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
             },
           });
           renderQueue();
-          return;
-        }
-
-        if (deferredAdoptions) {
-          deferredAdoptions.push({ id, messages, source });
           return;
         }
 
@@ -1920,7 +1959,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           sendChatMessageFeedback: _sendChatMessageFeedback,
           feedbackState,
           queuedMessages: queue
-            .filter((queued) => queued.isMessage)
+            .filter((queued) => queued.isMessage && !queued.hidden)
             .map(({ id, text }) => ({ id, text })),
           removeQueuedMessage,
           sendQueuedMessageNow,

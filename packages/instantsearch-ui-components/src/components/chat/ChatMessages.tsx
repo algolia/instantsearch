@@ -1124,6 +1124,31 @@ export function createChatMessagesComponent({
       );
       return () => clearTimeout(timer);
     }, [queuedMessageAnnouncement]);
+    const focusedQueuedAction =
+      typeof document !== 'undefined' &&
+      document.activeElement?.matches(
+        '.ais-ChatMessage-sendQueuedNow, .ais-ChatMessage-removeQueued'
+      )
+        ? (document.activeElement as HTMLElement)
+        : null;
+    const composer =
+      typeof document !== 'undefined'
+        ? (
+            focusedQueuedAction?.closest('.ais-Chat') || document
+          ).querySelector<HTMLElement>('.ais-ChatPrompt-textarea')
+        : null;
+    // Draining or clearing the queue can remove the control Send now focused;
+    // restore it to the composer unless the user moved focus meanwhile.
+    useEffect(() => {
+      if (
+        focusedQueuedAction &&
+        !focusedQueuedAction.isConnected &&
+        composer?.isConnected &&
+        document.activeElement === document.body
+      ) {
+        composer.focus();
+      }
+    });
     // The live region only announces a text change, so clear it first: a
     // second send inside the notice window must still be heard.
     const announceQueuedMessageSent = () => {

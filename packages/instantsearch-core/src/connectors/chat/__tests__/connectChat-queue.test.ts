@@ -32,7 +32,12 @@ describe('connectChat queue for sends made while a reply runs', () => {
     {
       builtChat = false,
       transport: builtTransport,
-    }: { builtChat?: boolean; transport?: Record<string, unknown> } = {}
+      pendingReconnect = false,
+    }: {
+      builtChat?: boolean;
+      transport?: Record<string, unknown>;
+      pendingReconnect?: boolean;
+    } = {}
   ) {
     const replies: Reply[] = [];
     const openReply = <TChunk>(
@@ -63,9 +68,15 @@ describe('connectChat queue for sends made while a reply runs', () => {
       ({ abortSignal }: { abortSignal?: AbortSignal }) =>
         Promise.resolve(openReply((chunk) => chunk, abortSignal))
     );
-    const reconnectToStream = jest.fn(() =>
-      Promise.resolve(openReply((chunk) => chunk))
-    );
+    let resolveReconnect: (() => void) | undefined;
+    const reconnectToStream = jest.fn(() => {
+      if (!pendingReconnect) {
+        return Promise.resolve(openReply((chunk) => chunk));
+      }
+      return new Promise<ReadableStream<UIMessageChunk>>((resolve) => {
+        resolveReconnect = () => resolve(openReply((chunk) => chunk));
+      });
+    });
     const encoder = new TextEncoder();
     const fetchMock = jest.fn(
       (_url: string, init: { signal?: AbortSignal | null; body: string }) =>
@@ -167,6 +178,7 @@ describe('connectChat queue for sends made while a reply runs', () => {
       sentTexts,
       queuedTexts,
       getRenderState,
+      resolveReconnect: () => resolveReconnect?.(),
       endReply,
       finishReply,
       startFirstReply,
@@ -449,6 +461,135 @@ describe('connectChat queue for sends made while a reply runs', () => {
 
       expect(sendMessages).toHaveBeenCalledTimes(2);
       expect(queuedTexts()).toEqual(['second']);
+    });
+
+    it('sends the chosen message now while a resumed reply is open', async () => {
+      const { getRenderState, sentTexts, queuedTexts, replies } = setup({
+        resume: true,
+      });
+      await waitFor(() => expect(replies).toHaveLength(1));
+      await waitFor(() => expect(getRenderState().status).toBe('streaming'));
+      getRenderState().sendMessage({ text: 'second' });
+      const [second] = getRenderState().queuedMessages;
+
+      getRenderState().sendQueuedMessageNow(second.id);
+
+      await waitFor(() => expect(sentTexts()).toEqual(['second']));
+      expect(queuedTexts()).toEqual([]);
+    });
+
+    it('sends the chosen message now while a resumed request is pending', async () => {
+      const { getRenderState, sentTexts, queuedTexts, resolveReconnect } =
+        setup({ resume: true }, {}, { pendingReconnect: true });
+      await waitFor(() => expect(getRenderState().status).toBe('submitted'));
+      getRenderState().sendMessage({ text: 'second' });
+      const [second] = getRenderState().queuedMessages;
+
+      getRenderState().sendQueuedMessageNow(second.id);
+
+      await waitFor(() => expect(sentTexts()).toEqual(['second']));
+      expect(queuedTexts()).toEqual([]);
+      resolveReconnect();
+    });
+
+    it('sends the chosen message now while request preparation is pending', async () => {
+      let prepareCalls = 0;
+      let releaseFirstPrepare: (() => void) | undefined;
+      const created = setup(
+        {},
+        {},
+        {
+          builtChat: true,
+          transport: {
+            prepareSendMessagesRequest: (params: {
+              id: string;
+              messageId?: string;
+              trigger: string;
+              messages: UIMessage[];
+              body?: Record<string, unknown>;
+            }) => {
+              prepareCalls += 1;
+              const prepared = {
+                body: {
+                  id: params.id,
+                  messageId: params.messageId,
+                  trigger: params.trigger,
+                  messages: params.messages,
+                  ...params.body,
+                },
+              };
+              if (prepareCalls === 1) {
+                return new Promise((resolve) => {
+                  releaseFirstPrepare = () => resolve(prepared);
+                });
+              }
+              return prepared;
+            },
+          },
+        }
+      );
+      created.getRenderState().sendMessage({ text: 'first' });
+      await waitFor(() => expect(prepareCalls).toBe(1));
+      expect(created.chat.status).toBe('submitted');
+      created.getRenderState().sendMessage({ text: 'second' });
+      const [second] = created.getRenderState().queuedMessages;
+
+      created.getRenderState().sendQueuedMessageNow(second.id);
+
+      await waitFor(() => expect(created.sentTexts()).toEqual(['second']));
+      expect(created.queuedTexts()).toEqual([]);
+      expect(created.sendMessages).toHaveBeenCalledTimes(1);
+
+      releaseFirstPrepare!();
+      await tick();
+      expect(created.sendMessages).toHaveBeenCalledTimes(1);
+      expect(created.chat.status).toBe('streaming');
+    });
+
+    it('does not fetch when request preparation resolves after Stop', async () => {
+      let releasePrepare: (() => void) | undefined;
+      const created = setup(
+        {},
+        {},
+        {
+          builtChat: true,
+          transport: {
+            prepareSendMessagesRequest: (params: {
+              id: string;
+              messageId?: string;
+              trigger: string;
+              messages: UIMessage[];
+              body?: Record<string, unknown>;
+            }) => {
+              const prepared = {
+                body: {
+                  id: params.id,
+                  messageId: params.messageId,
+                  trigger: params.trigger,
+                  messages: params.messages,
+                  ...params.body,
+                },
+              };
+              return new Promise((resolve) => {
+                releasePrepare = () => resolve(prepared);
+              });
+            },
+          },
+        }
+      );
+      created.getRenderState().sendMessage({ text: 'first' });
+      await waitFor(() => expect(releasePrepare).toBeDefined());
+
+      await created.getRenderState().stop();
+      await tick();
+      expect(created.chat.status).toBe('ready');
+
+      releasePrepare!();
+      await tick();
+      await tick();
+
+      expect(created.sendMessages).not.toHaveBeenCalled();
+      expect(created.chat.status).toBe('ready');
     });
 
     it('sends the rest of the queue in order behind the chosen message', async () => {
@@ -1022,6 +1163,158 @@ describe('connectChat queue for sends made while a reply runs', () => {
       expect(queuedTexts()).toEqual(['second', 'third']);
     });
 
+    it('keeps the chosen message ahead of a message-less send made by render code during the stop', async () => {
+      const {
+        getRenderState,
+        sentTexts,
+        queuedTexts,
+        startFirstReply,
+        renderFn,
+        lastRenderedQueue,
+        replies,
+      } = setup();
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      getRenderState().sendMessage({ text: 'third' });
+      await getRenderState().stop();
+      await tick();
+      expect(queuedTexts()).toEqual(['second', 'third']);
+
+      let sendDuringReady = false;
+      renderFn.mockImplementation(
+        (renderState: { status: string; sendMessage: () => void }) => {
+          if (sendDuringReady && renderState.status === 'ready') {
+            sendDuringReady = false;
+            renderState.sendMessage();
+          }
+        }
+      );
+      sendDuringReady = true;
+      const [second] = getRenderState().queuedMessages;
+
+      getRenderState().sendQueuedMessageNow(second.id);
+
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
+      expect(queuedTexts()).toEqual(['third']);
+      expect(lastRenderedQueue()).toEqual(['third']);
+      expect(replies).toHaveLength(2);
+    });
+
+    it('holds a deferred message-less send while a later Stop pauses the queue and resumes it on the next send', async () => {
+      const {
+        getRenderState,
+        sentTexts,
+        queuedTexts,
+        sendMessages,
+        startFirstReply,
+        renderFn,
+        replies,
+        finishReply,
+      } = setup();
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      await getRenderState().stop();
+      await tick();
+      expect(queuedTexts()).toEqual(['second']);
+
+      let sendDuringReady = false;
+      renderFn.mockImplementation(
+        (renderState: { status: string; sendMessage: () => void }) => {
+          if (sendDuringReady && renderState.status === 'ready') {
+            sendDuringReady = false;
+            renderState.sendMessage();
+          }
+        }
+      );
+      sendDuringReady = true;
+      const [second] = getRenderState().queuedMessages;
+
+      getRenderState().sendQueuedMessageNow(second.id);
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
+      expect(sendMessages).toHaveBeenCalledTimes(2);
+      expect(queuedTexts()).toEqual([]);
+
+      await getRenderState().stop();
+      await tick();
+      await tick();
+      expect(sendMessages).toHaveBeenCalledTimes(2);
+
+      getRenderState().sendMessage({ text: 'third' });
+      await waitFor(() => expect(sendMessages).toHaveBeenCalledTimes(3));
+      expect(queuedTexts()).toEqual(['third']);
+      expect(sentTexts()).toEqual(['first', 'second', 'second']);
+
+      await finishReply(2);
+      await waitFor(() =>
+        expect(sentTexts()).toEqual(['first', 'second', 'second', 'third'])
+      );
+      expect(queuedTexts()).toEqual([]);
+      expect(replies).toHaveLength(4);
+    });
+
+    it('does not send a substitute when render code removes the chosen message during selection', async () => {
+      const {
+        getRenderState,
+        sentTexts,
+        queuedTexts,
+        startFirstReply,
+        renderFn,
+      } = setup();
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      getRenderState().sendMessage({ text: 'third' });
+      await getRenderState().stop();
+      await tick();
+      expect(queuedTexts()).toEqual(['second', 'third']);
+      const [, third] = getRenderState().queuedMessages;
+      let renders = 0;
+      renderFn.mockImplementation(
+        (renderState: { removeQueuedMessage: (id: string) => void }) => {
+          renders += 1;
+          if (renders === 2) {
+            renderState.removeQueuedMessage(third.id);
+          }
+        }
+      );
+
+      getRenderState().sendQueuedMessageNow(third.id);
+      await tick();
+      await tick();
+
+      expect(sentTexts()).toEqual(['first']);
+      expect(queuedTexts()).toEqual(['second']);
+    });
+
+    it('still sends the chosen message when render code removes another message during selection', async () => {
+      const {
+        getRenderState,
+        sentTexts,
+        queuedTexts,
+        startFirstReply,
+        renderFn,
+      } = setup();
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      getRenderState().sendMessage({ text: 'third' });
+      await getRenderState().stop();
+      await tick();
+      const [second, third] = getRenderState().queuedMessages;
+      let renders = 0;
+      renderFn.mockImplementation(
+        (renderState: { removeQueuedMessage: (id: string) => void }) => {
+          renders += 1;
+          if (renders === 2) {
+            renderState.removeQueuedMessage(second.id);
+          }
+        }
+      );
+
+      getRenderState().sendQueuedMessageNow(third.id);
+
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'third']));
+      expect(queuedTexts()).toEqual([]);
+    });
+
     it('sends the chosen message next when a stopped tool callback never settles', async () => {
       const {
         getRenderState,
@@ -1181,6 +1474,143 @@ describe('connectChat queue for sends made while a reply runs', () => {
       shouldAdopt = true;
       getRenderState().clearMessages();
       shouldAdopt = false;
+
+      expect(adopted).toBe(true);
+      expect(getRenderState().messages.map((message) => message.id)).toEqual([
+        'adopted-message',
+      ]);
+    });
+
+    it('keeps a send made during the idle Clear render', async () => {
+      const { getRenderState, renderFn, sentTexts } = setup();
+      getRenderState().setMessages([
+        {
+          id: 'old-message',
+          role: 'user',
+          parts: [{ type: 'text', text: 'old' }],
+        },
+      ]);
+      let isClearing = false;
+      let sent = false;
+      renderFn.mockImplementation(
+        (renderState: { sendMessage: (message: { text: string }) => void }) => {
+          if (isClearing && !sent) {
+            sent = true;
+            renderState.sendMessage({ text: 'fresh' });
+          }
+        }
+      );
+
+      isClearing = true;
+      getRenderState().clearMessages();
+      isClearing = false;
+
+      expect(sent).toBe(true);
+      await waitFor(() => expect(sentTexts()).toEqual(['fresh']));
+      expect(getRenderState().queuedMessages).toEqual([]);
+      expect(
+        getRenderState().messages.some(
+          (message) =>
+            message.role === 'user' &&
+            message.parts.some(
+              (part) => part.type === 'text' && part.text === 'fresh'
+            )
+        )
+      ).toBe(true);
+    });
+
+    it('sends a message sent after an idle Clear returns', async () => {
+      const { getRenderState, sentTexts } = setup();
+      getRenderState().setMessages([
+        {
+          id: 'old-message',
+          role: 'user',
+          parts: [{ type: 'text', text: 'old' }],
+        },
+      ]);
+
+      getRenderState().clearMessages();
+      getRenderState().sendMessage({ text: 'fresh' });
+
+      expect(getRenderState().queuedMessages).toEqual([]);
+      await waitFor(() => expect(sentTexts()).toEqual(['fresh']));
+    });
+
+    it('keeps a send made during the Clear render that drops a queued message', async () => {
+      const { getRenderState, renderFn, sentTexts, startFirstReply } = setup();
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      await getRenderState().stop();
+      await tick();
+      expect(getRenderState().queuedMessages).toHaveLength(1);
+
+      let isClearing = false;
+      let sent = false;
+      renderFn.mockImplementation(
+        (renderState: { sendMessage: (message: { text: string }) => void }) => {
+          if (isClearing && !sent) {
+            sent = true;
+            renderState.sendMessage({ text: 'fresh' });
+          }
+        }
+      );
+
+      isClearing = true;
+      getRenderState().clearMessages();
+      isClearing = false;
+
+      expect(sent).toBe(true);
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'fresh']));
+      expect(getRenderState().queuedMessages).toEqual([]);
+      expect(
+        getRenderState().messages.some(
+          (message) =>
+            message.role === 'user' &&
+            message.parts.some(
+              (part) => part.type === 'text' && part.text === 'fresh'
+            )
+        )
+      ).toBe(true);
+    });
+
+    it('keeps a conversation adopted during the Clear render that drops a queued message', async () => {
+      const { getRenderState, renderFn, startFirstReply } = setup();
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      await getRenderState().stop();
+      await tick();
+      expect(getRenderState().queuedMessages).toHaveLength(1);
+
+      let isClearing = false;
+      let adopted = false;
+      renderFn.mockImplementation(
+        (renderState: {
+          adoptConversation: (conversation: {
+            id: string;
+            source: string;
+            messages: UIMessage[];
+          }) => void;
+        }) => {
+          if (isClearing && !adopted) {
+            adopted = true;
+            renderState.adoptConversation({
+              id: 'adopted-conversation',
+              source: 'test',
+              messages: [
+                {
+                  id: 'adopted-message',
+                  role: 'user',
+                  parts: [{ type: 'text', text: 'adopted' }],
+                },
+              ],
+            });
+          }
+        }
+      );
+
+      isClearing = true;
+      getRenderState().clearMessages();
+      isClearing = false;
 
       expect(adopted).toBe(true);
       expect(getRenderState().messages.map((message) => message.id)).toEqual([
@@ -1366,6 +1796,46 @@ describe('connectChat queue for sends made while a reply runs', () => {
       expect(getRenderState().error).toBeUndefined();
       expect(chat.messages).toEqual([]);
     });
+  });
+
+  it('keeps a conversation adopted during the active Clear render', async () => {
+    const { getRenderState, renderFn, startFirstReply } = setup();
+    await startFirstReply('first');
+    let shouldAdopt = false;
+    let adopted = false;
+    renderFn.mockImplementation(
+      (renderState: {
+        adoptConversation: (conversation: {
+          id: string;
+          source: string;
+          messages: UIMessage[];
+        }) => void;
+      }) => {
+        if (shouldAdopt && !adopted) {
+          adopted = true;
+          renderState.adoptConversation({
+            id: 'adopted-conversation',
+            source: 'test',
+            messages: [
+              {
+                id: 'adopted-message',
+                role: 'user',
+                parts: [{ type: 'text', text: 'adopted' }],
+              },
+            ],
+          });
+        }
+      }
+    );
+
+    shouldAdopt = true;
+    getRenderState().clearMessages();
+    shouldAdopt = false;
+
+    expect(adopted).toBe(true);
+    expect(getRenderState().messages.map((message) => message.id)).toEqual([
+      'adopted-message',
+    ]);
   });
 
   it('drops the queue on clear', async () => {
@@ -4805,6 +5275,7 @@ describe('connectChat queue for sends made while a reply runs', () => {
       class ControlledFileReader {
         onload: (() => void) | null = null;
         onerror: ((error: unknown) => void) | null = null;
+        onabort: (() => void) | null = null;
         result: string | null = null;
 
         readAsDataURL() {
@@ -4814,6 +5285,10 @@ describe('connectChat queue for sends made while a reply runs', () => {
               this.onload?.();
             },
           });
+        }
+
+        abort() {
+          this.onabort?.();
         }
       }
       fileReaderGlobal.FileReader =
@@ -4866,13 +5341,12 @@ describe('connectChat queue for sends made while a reply runs', () => {
 
       const [third] = getRenderState().queuedMessages;
       getRenderState().sendQueuedMessageNow(third.id);
-      await tick();
-      expect(sentTexts()).toEqual(['first']);
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'third']));
       expect(queuedTexts()).toEqual([]);
+      await expect(second).resolves.toBe('resolved');
 
       finishFileRead();
-      await waitFor(() => expect(sentTexts()).toEqual(['first', 'third']));
-      await expect(second).resolves.toBe('resolved');
+      await tick();
       expect(userTexts(chat)).toEqual(['first', 'third']);
     });
 

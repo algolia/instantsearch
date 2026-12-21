@@ -182,6 +182,67 @@ type PreviousPendingToolCall = {
   used: boolean;
 };
 
+function createAbortError(): Error {
+  const error = new Error('The operation was aborted.');
+  error.name = 'AbortError';
+  return error;
+}
+
+function abortableStream<T>(
+  stream: ReadableStream<T>,
+  signal: AbortSignal
+): ReadableStream<T> {
+  const reader = stream.getReader();
+  let removeAbortListener = () => undefined;
+  return new ReadableStream<T>({
+    start(controller) {
+      let settled = false;
+      const onAbort = () => {
+        if (settled) return;
+        settled = true;
+        removeAbortListener();
+        reader.cancel().catch(() => undefined);
+        controller.error(createAbortError());
+      };
+      removeAbortListener = () => {
+        signal.removeEventListener('abort', onAbort);
+        removeAbortListener = () => undefined;
+      };
+      if (signal.aborted) {
+        onAbort();
+        return;
+      }
+      signal.addEventListener('abort', onAbort, { once: true });
+      const pump = (): void => {
+        reader.read().then(
+          ({ done, value }) => {
+            if (settled) return;
+            if (done) {
+              settled = true;
+              removeAbortListener();
+              controller.close();
+              return;
+            }
+            controller.enqueue(value);
+            pump();
+          },
+          (error) => {
+            if (settled) return;
+            settled = true;
+            removeAbortListener();
+            controller.error(error);
+          }
+        );
+      };
+      pump();
+    },
+    cancel(reason) {
+      removeAbortListener();
+      return reader.cancel(reason);
+    },
+  });
+}
+
 function serializeJsonValue(
   value: unknown,
   key: string,
@@ -355,12 +416,9 @@ function serializeConvertedValue(
     if (isArray) {
       let length = 0;
       try {
-        const candidateLength = record.length;
-        if (
-          typeof candidateLength === 'number' &&
-          Number.isFinite(candidateLength)
-        ) {
-          length = candidateLength;
+        const candidateLength = Number(record.length);
+        if (Number.isFinite(candidateLength) && candidateLength > 0) {
+          length = Math.floor(candidateLength);
         }
       } catch {
         length = 0;
@@ -505,6 +563,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
   // which response generation submitted it. Scoped submissions remain safe.
   private acceptsIdentifierOnlyToolResults = true;
   private jobExecutor = new SerialJobExecutor();
+  private activeFileReaders = new Set<FileReader>();
 
   constructor({
     generateId = defaultGenerateId,
@@ -1004,9 +1063,6 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
         },
     options?: ChatRequestOptions
   ): Promise<void> => {
-    // Captured before the job queue so Stop also cancels a file send waiting
-    // behind another job.
-    const queuedStopGeneration = this.stopGeneration;
     return this.jobExecutor.run(() => {
       // A send stopped after its job starts does not submit; a message waiting
       // behind a stopped reply starts after Stop and still submits.
@@ -1032,25 +1088,29 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
 
           // Add file parts if provided
           if (message.files) {
-            stopGeneration = queuedStopGeneration;
-            if (stopGeneration !== this.stopGeneration) {
-              userMessagePromise = Promise.resolve(undefined);
-            } else {
-              userMessagePromise = this.convertFilesToParts(message.files).then(
-                (fileParts) => {
-                  if (stopGeneration !== this.stopGeneration) {
-                    return undefined;
-                  }
-                  parts.push(...fileParts);
-                  return {
-                    id: messageId,
-                    role: 'user',
-                    parts,
-                    metadata: message.metadata,
-                  } as TUIMessage;
+            userMessagePromise = this.convertFilesToParts(message.files).then(
+              (fileParts) => {
+                if (stopGeneration !== this.stopGeneration) {
+                  return undefined;
                 }
-              );
-            }
+                parts.push(...fileParts);
+                return {
+                  id: messageId,
+                  role: 'user',
+                  parts,
+                  metadata: message.metadata,
+                } as TUIMessage;
+              },
+              (error) => {
+                if (
+                  stopGeneration !== this.stopGeneration &&
+                  (error as Error)?.name === 'AbortError'
+                ) {
+                  return undefined;
+                }
+                throw error;
+              }
+            );
           } else {
             userMessagePromise = Promise.resolve({
               id: messageId,
@@ -1061,24 +1121,28 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
           }
         } else if ('files' in message && message.files) {
           // Files only
-          stopGeneration = queuedStopGeneration;
-          if (stopGeneration !== this.stopGeneration) {
-            userMessagePromise = Promise.resolve(undefined);
-          } else {
-            userMessagePromise = this.convertFilesToParts(message.files).then(
-              (fileParts) => {
-                if (stopGeneration !== this.stopGeneration) {
-                  return undefined;
-                }
-                return {
-                  id: messageId,
-                  role: 'user',
-                  parts: fileParts,
-                  metadata: message.metadata,
-                } as TUIMessage;
+          userMessagePromise = this.convertFilesToParts(message.files).then(
+            (fileParts) => {
+              if (stopGeneration !== this.stopGeneration) {
+                return undefined;
               }
-            );
-          }
+              return {
+                id: messageId,
+                role: 'user',
+                parts: fileParts,
+                metadata: message.metadata,
+              } as TUIMessage;
+            },
+            (error) => {
+              if (
+                stopGeneration !== this.stopGeneration &&
+                (error as Error)?.name === 'AbortError'
+              ) {
+                return undefined;
+              }
+              throw error;
+            }
+          );
         } else {
           userMessagePromise = Promise.resolve(undefined);
         }
@@ -1090,8 +1154,13 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
         if (stopGeneration !== this.stopGeneration) {
           return Promise.resolve();
         }
+        const previousMessages = [...this.messages];
         if (userMessage) {
           this.state.pushMessage(userMessage);
+          if (stopGeneration !== this.stopGeneration) {
+            this.removeOwnedAppendedMessage(previousMessages, userMessage);
+            return Promise.resolve();
+          }
         }
 
         return this.makeRequest(
@@ -1100,11 +1169,30 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
             messageId: userMessage?.id,
             ...options,
           },
-          stopGeneration
+          stopGeneration,
+          () => {
+            if (userMessage) {
+              this.removeOwnedAppendedMessage(previousMessages, userMessage);
+            }
+          }
         );
       });
     });
   };
+
+  private removeOwnedAppendedMessage(
+    previousMessages: TUIMessage[],
+    appendedMessage: TUIMessage
+  ): void {
+    const current = this.state.messages;
+    if (
+      current.length === previousMessages.length + 1 &&
+      current[current.length - 1] === appendedMessage &&
+      previousMessages.every((message, index) => current[index] === message)
+    ) {
+      this.state.popMessage();
+    }
+  }
 
   /**
    * Regenerate the assistant message with the provided message id.
@@ -1173,7 +1261,9 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     if (this.state.error !== undefined) {
       this.state.error = undefined;
     }
-    if (isErrorStatus) {
+    // An error observer can start a request synchronously while clearing the
+    // error, so only reset a status that is still the error it was.
+    if (isErrorStatus && this.state.status === 'error') {
       this.setStatus({ status: 'ready' });
     }
   };
@@ -1208,7 +1298,11 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     if (transferredKeys.size > 0 && canonicalMessage.id === messageId) {
       canonicalMessage.parts.forEach((part, partIndex) => {
         const key = transferredKeys.get(partIndex);
-        if (key !== undefined && isToolCallAwaitingResult(part)) {
+        if (
+          key !== undefined &&
+          isToolCallAwaitingResult(part) &&
+          this.getCachedToolCallOccurrenceKey(messageId, part) === undefined
+        ) {
           this.setCachedToolCallOccurrenceKey(messageId, part, key);
         }
       });
@@ -1688,6 +1782,8 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     }
     this.pendingContinuationCancels.forEach((cancel) => cancel());
     this.pendingContinuationCancels.clear();
+    this.activeFileReaders.forEach((reader) => reader.abort());
+    this.activeFileReaders.clear();
     this.setStatus({ status: 'ready' });
     return Promise.resolve();
   };
@@ -1697,7 +1793,8 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       trigger: 'submit-message' | 'regenerate-message';
       messageId?: string;
     } & ChatRequestOptions,
-    stopGeneration?: number
+    stopGeneration?: number,
+    onCancelledBeforeDispatch?: () => void
   ): Promise<void> {
     if (!this.transport) {
       return Promise.reject(
@@ -1715,6 +1812,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       stopGeneration !== undefined &&
       stopGeneration !== this.stopGeneration
     ) {
+      onCancelledBeforeDispatch?.();
       return Promise.resolve();
     }
 
@@ -1757,13 +1855,52 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     this.latestResponse = response;
     this.setStatus({ status: 'submitted' });
 
-    return createStream(response.abortController.signal).then(
+    const signal = response.abortController.signal;
+    const streamPromise = createStream(signal);
+    const streamOrAbort = new Promise<ReadableStream<
+      InferUIMessageChunk<TUIMessage>
+    > | null>((resolve, reject) => {
+      let settled = false;
+      const onAbort = () => {
+        if (settled) return;
+        settled = true;
+        resolve(null);
+      };
+      if (signal.aborted) {
+        onAbort();
+      } else {
+        signal.addEventListener('abort', onAbort, { once: true });
+      }
+      streamPromise.then(
+        (stream) => {
+          signal.removeEventListener('abort', onAbort);
+          if (settled) {
+            stream?.cancel().catch(() => undefined);
+            return;
+          }
+          settled = true;
+          resolve(stream);
+        },
+        (error) => {
+          signal.removeEventListener('abort', onAbort);
+          if (settled) return;
+          settled = true;
+          reject(error);
+        }
+      );
+    });
+
+    return streamOrAbort.then(
       (stream) => {
         if (this.activeResponse === response) {
           if (stream) return this.processStream(stream, response);
-          response.outcome = 'succeeded';
-          this.activeResponse = null;
-          this.setStatus({ status: 'ready' });
+          if (response.outcome === 'active') {
+            response.outcome = 'succeeded';
+            this.activeResponse = null;
+            this.setStatus({ status: 'ready' });
+          }
+        } else {
+          stream?.cancel().catch(() => undefined);
         }
         return undefined;
       },
@@ -1967,7 +2104,10 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       };
 
       processStream<UIMessageChunk>(
-        stream as ReadableStream<UIMessageChunk>,
+        abortableStream(
+          stream as ReadableStream<UIMessageChunk>,
+          response.abortController.signal
+        ),
         // eslint-disable-next-line complexity
         (chunk) => {
           if (this.activeResponse !== response || response.isRetired) return;
@@ -2666,9 +2806,28 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
   private fileToDataUrl(file: File): Promise<string> {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
+      const cleanup = () => {
+        this.activeFileReaders.delete(reader);
+      };
+      reader.onload = () => {
+        cleanup();
+        resolve(reader.result as string);
+      };
+      reader.onerror = () => {
+        cleanup();
+        reject(reader.error);
+      };
+      reader.onabort = () => {
+        cleanup();
+        reject(createAbortError());
+      };
+      this.activeFileReaders.add(reader);
+      try {
+        reader.readAsDataURL(file);
+      } catch (error) {
+        cleanup();
+        reject(error);
+      }
     });
   }
 }

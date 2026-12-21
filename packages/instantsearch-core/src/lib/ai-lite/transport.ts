@@ -74,6 +74,13 @@ export abstract class HttpChatTransport<
     ReadableStream<InferUIMessageChunk<TUIMessage>>
   > {
     const fetchFn = this.fetch ?? fetch;
+    const throwIfAborted = () => {
+      if (abortSignal?.aborted) {
+        const error = new Error('The operation was aborted.');
+        error.name = 'AbortError';
+        throw error;
+      }
+    };
 
     // Resolve configurable values
     return Promise.all([
@@ -81,6 +88,7 @@ export abstract class HttpChatTransport<
       resolveValue(this.headers),
       resolveValue(this.body),
     ]).then(([resolvedCredentials, resolvedHeaders, resolvedBody]) => {
+      throwIfAborted();
       // Build default request options
       let api = this.api;
       let body: object = {
@@ -122,6 +130,7 @@ export abstract class HttpChatTransport<
         : Promise.resolve(null);
 
       return preparePromise.then((prepared) => {
+        throwIfAborted();
         if (prepared) {
           body = prepared.body;
           if (prepared.api) api = prepared.api;
