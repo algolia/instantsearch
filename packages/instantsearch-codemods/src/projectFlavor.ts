@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-type Dependencies = Record<string, string>;
+type Dependencies = Record<string, string | undefined>;
 
 const hasOwn = (object: Record<string, unknown>, key: string) =>
   Object.prototype.hasOwnProperty.call(object, key);
@@ -61,18 +61,28 @@ function readDependencies(dir: string): Dependencies | null {
 /**
  * The dependencies of the closest `package.json` above the file that lists an
  * InstantSearch flavor. A workspace package without one is skipped, since its
- * dependencies can be declared at the root of the monorepo.
+ * dependencies can be declared at the root of the monorepo, but its `vue` and
+ * `nuxt` versions still win when it declares either.
  */
 function findProjectDependencies(dir: string): Dependencies | undefined {
-  const dependencies = readDependencies(dir);
-  if (
-    dependencies &&
-    FLAVOR_PACKAGES.some(([name]) => hasOwn(dependencies, name))
-  ) {
-    return dependencies;
-  }
-  const parent = path.dirname(dir);
-  return parent === dir ? undefined : findProjectDependencies(parent);
+  let versions: Pick<Dependencies, 'vue' | 'nuxt'> | undefined;
+  const find = (current: string): Dependencies | undefined => {
+    const dependencies = readDependencies(current);
+    if (dependencies) {
+      if (
+        !versions &&
+        (dependencies.vue !== undefined || dependencies.nuxt !== undefined)
+      ) {
+        versions = { vue: dependencies.vue, nuxt: dependencies.nuxt };
+      }
+      if (FLAVOR_PACKAGES.some(([name]) => hasOwn(dependencies, name))) {
+        return versions ? { ...dependencies, ...versions } : dependencies;
+      }
+    }
+    const parent = path.dirname(current);
+    return parent === current ? undefined : find(parent);
+  };
+  return find(dir);
 }
 
 const majorVersion = (range: string | undefined) => {

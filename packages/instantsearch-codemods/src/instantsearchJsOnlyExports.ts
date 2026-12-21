@@ -36,6 +36,7 @@ export const INSTANTSEARCH_JS_ONLY_EXPORTS = new Set([
   'hierarchicalMenu',
   'hits',
   'hitsPerPage',
+  'index',
   'infiniteHits',
   'instantsearch',
   'lookingSimilar',

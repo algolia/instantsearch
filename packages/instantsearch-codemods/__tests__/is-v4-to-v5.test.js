@@ -102,11 +102,39 @@ define(
   null,
   'is-v4-to-v5/project-react/namespace-root'
 );
+define(__dirname, 'src/is-v4-to-v5', null, 'is-v4-to-v5/project-react/index');
+define(
+  __dirname,
+  'src/is-v4-to-v5',
+  null,
+  'is-v4-to-v5/project-react/lib-main'
+);
+define(
+  __dirname,
+  'src/is-v4-to-v5',
+  null,
+  'is-v4-to-v5/project-react/types-namespace',
+  { parser: 'tsx' }
+);
+define(
+  __dirname,
+  'src/is-v4-to-v5',
+  null,
+  'is-v4-to-v5/project-react/types-collision',
+  { parser: 'tsx' }
+);
 define(
   __dirname,
   'src/is-v4-to-v5',
   null,
   'is-v4-to-v5/project-react-core/routing'
+);
+define(
+  __dirname,
+  'src/is-v4-to-v5',
+  null,
+  'is-v4-to-v5/project-react-core/types-collision',
+  { parser: 'tsx' }
 );
 define(__dirname, 'src/is-v4-to-v5', null, 'is-v4-to-v5/project-vue2/routing');
 define(__dirname, 'src/is-v4-to-v5', null, 'is-v4-to-v5/project-nuxt3/routing');
@@ -119,6 +147,12 @@ define(
 define(
   __dirname,
   'src/is-v4-to-v5',
+  null,
+  'is-v4-to-v5/project-monorepo-vue/packages/app/routing'
+);
+define(
+  __dirname,
+  'src/is-v4-to-v5',
   { flavor: 'vue' },
   'is-v4-to-v5/flavor-option'
 );
@@ -127,6 +161,18 @@ define(
   'src/is-v4-to-v5',
   { flavor: 'react' },
   'is-v4-to-v5/flavor-option-mixed'
+);
+define(
+  __dirname,
+  'src/is-v4-to-v5',
+  { flavor: 'react' },
+  'is-v4-to-v5/flavor-default-mixed'
+);
+define(
+  __dirname,
+  'src/is-v4-to-v5',
+  { flavor: 'react' },
+  'is-v4-to-v5/flavor-namespace'
 );
 
 describe('flavor option', () => {

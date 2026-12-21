@@ -93,6 +93,15 @@ function entryModuleExport(deepPath: string) {
 const JS_ONLY_PATHS = /^(widgets|templates|helpers\/components)(\/|$)/;
 
 /**
+ * Names the flavor package exports as values that shadow the core type of the
+ * same name, so imports of them must stay on `instantsearch.js`.
+ */
+const FLAVOR_SHADOWED_TYPES: Record<string, Set<string>> = {
+  'react-instantsearch': new Set(['InstantSearch', 'SortBy']),
+  'react-instantsearch-core': new Set(['InstantSearch']),
+};
+
+/**
  * The path of an `instantsearch.js` import below its root: `''` for the root,
  * `connectors` for `instantsearch.js/es/connectors/index.js`.
  */
@@ -753,14 +762,17 @@ export default function transform(
   // a project that has several flavors).
   const usesInstantSearchJs = instantSearchJsImports.paths().some((path) => {
     const deepPath = deepImportPath(String(path.node.source.value));
+    const defaultExport = hasOwn(DEEP_DEFAULT_EXPORTS, deepPath)
+      ? DEEP_DEFAULT_EXPORTS[deepPath]
+      : undefined;
     return (
       JS_ONLY_PATHS.test(deepPath) ||
       (path.node.specifiers || []).some((s: any) =>
         s.type === 'ImportSpecifier'
           ? INSTANTSEARCH_JS_ONLY_EXPORTS.has(s.imported.name)
-          : deepPath === '' &&
-            (s.type === 'ImportDefaultSpecifier' ||
-              s.type === 'ImportNamespaceSpecifier')
+          : s.type === 'ImportDefaultSpecifier'
+            ? defaultExport === 'instantsearch'
+            : deepPath === '' && s.type === 'ImportNamespaceSpecifier'
       )
     );
   });
@@ -794,8 +806,8 @@ export default function transform(
       const specifiers: any[] = path.node.specifiers || [];
       const source =
         JS_ONLY_PATHS.test(deepPath) ||
-        (defaultName === 'instantsearch' &&
-          specifiers.some((s) => s.type === 'ImportDefaultSpecifier'))
+        (specifiers.some((s) => s.type === 'ImportNamespaceSpecifier') &&
+          (deepPath === '' || /^types(\/|$)/.test(deepPath)))
           ? 'instantsearch.js'
           : flavorSource;
 
@@ -869,12 +881,15 @@ export default function transform(
 
       // Widgets, templates and their types are only in `instantsearch.js`.
       // Removed exports stay where they were imported from, since no flavor
-      // package exports them either.
+      // package exports them either, and so do names whose type the flavor
+      // package shadows with a value.
       if (source !== 'instantsearch.js') {
+        const shadowedTypes = FLAVOR_SHADOWED_TYPES[source];
         const isJsOnly = (s: any) =>
           s.type === 'ImportSpecifier' &&
           (INSTANTSEARCH_JS_ONLY_EXPORTS.has(s.imported.name) ||
-            REMOVED_EXPORTS.test(s.imported.name));
+            REMOVED_EXPORTS.test(s.imported.name) ||
+            Boolean(shadowedTypes?.has(s.imported.name)));
         const jsOnlySpecifiers = path.node.specifiers.filter(isJsOnly);
         if (
           jsOnlySpecifiers.length > 0 &&
