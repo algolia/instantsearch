@@ -1,5 +1,10 @@
 /* eslint-disable import/no-commonjs */
-const define = require('jscodeshift/dist/testUtils').defineTest;
+const path = require('path');
+
+const {
+  defineTest: define,
+  applyTransform,
+} = require('jscodeshift/dist/testUtils');
 
 define(__dirname, 'src/is-v4-to-v5', null, 'is-v4-to-v5/renames');
 define(__dirname, 'src/is-v4-to-v5', null, 'is-v4-to-v5/prototype-keys', {
@@ -63,4 +68,120 @@ define(
 );
 define(__dirname, 'src/is-v4-to-v5', null, 'is-v4-to-v5/hits-alias-component', {
   parser: 'tsx',
+});
+
+// Files that don't import a flavor take the one of the closest `package.json`
+// listing one (`__testfixtures__/is-v4-to-v5/package.json` is InstantSearch.js).
+define(
+  __dirname,
+  'src/is-v4-to-v5',
+  null,
+  'is-v4-to-v5/imports-react-js-only',
+  { parser: 'tsx' }
+);
+define(__dirname, 'src/is-v4-to-v5', null, 'is-v4-to-v5/project-react/routing');
+define(__dirname, 'src/is-v4-to-v5', null, 'is-v4-to-v5/project-react/types', {
+  parser: 'tsx',
+});
+define(__dirname, 'src/is-v4-to-v5', null, 'is-v4-to-v5/project-react/widgets');
+define(
+  __dirname,
+  'src/is-v4-to-v5',
+  null,
+  'is-v4-to-v5/project-react/side-effect'
+);
+define(
+  __dirname,
+  'src/is-v4-to-v5',
+  null,
+  'is-v4-to-v5/project-react/removed-js-only'
+);
+define(
+  __dirname,
+  'src/is-v4-to-v5',
+  null,
+  'is-v4-to-v5/project-react/namespace-root'
+);
+define(
+  __dirname,
+  'src/is-v4-to-v5',
+  null,
+  'is-v4-to-v5/project-react-core/routing'
+);
+define(__dirname, 'src/is-v4-to-v5', null, 'is-v4-to-v5/project-vue2/routing');
+define(__dirname, 'src/is-v4-to-v5', null, 'is-v4-to-v5/project-nuxt3/routing');
+define(
+  __dirname,
+  'src/is-v4-to-v5',
+  null,
+  'is-v4-to-v5/project-monorepo/packages/app/routing'
+);
+define(
+  __dirname,
+  'src/is-v4-to-v5',
+  { flavor: 'vue' },
+  'is-v4-to-v5/flavor-option'
+);
+define(
+  __dirname,
+  'src/is-v4-to-v5',
+  { flavor: 'react' },
+  'is-v4-to-v5/flavor-option-mixed'
+);
+
+describe('flavor option', () => {
+  const transform = require('../src/is-v4-to-v5');
+  const run = (options, source = null, file = 'x.js') =>
+    applyTransform(transform, options, {
+      path: path.join(__dirname, '../__testfixtures__/is-v4-to-v5/', file),
+      source:
+        source ??
+        "import { connectHits } from 'instantsearch.js/es/connectors';",
+    });
+  const reactFile = 'project-react/x.js';
+
+  afterEach(() => {
+    delete process.env.INSTANTSEARCH_FLAVOR;
+  });
+
+  it('rejects an unknown flavor', () => {
+    expect(() => run({ flavor: 'angular' })).toThrow(
+      'Unknown flavor "angular", use one of: js, react, vue.'
+    );
+  });
+
+  it('rejects an unknown flavor even in files that import a flavor package', () => {
+    expect(() =>
+      run(
+        { flavor: 'angular' },
+        "import { useConnector } from 'react-instantsearch';",
+        reactFile
+      )
+    ).toThrow('Unknown flavor "angular", use one of: js, react, vue.');
+  });
+
+  it('rejects an unknown INSTANTSEARCH_FLAVOR', () => {
+    process.env.INSTANTSEARCH_FLAVOR = 'angular';
+    expect(() => run({})).toThrow(
+      'Unknown flavor "angular", use one of: js, react, vue.'
+    );
+  });
+
+  it('reads the flavor from INSTANTSEARCH_FLAVOR', () => {
+    process.env.INSTANTSEARCH_FLAVOR = 'react';
+    expect(run({})).toBe("import { connectHits } from 'react-instantsearch';");
+  });
+
+  it('prefers the flavor option over INSTANTSEARCH_FLAVOR', () => {
+    process.env.INSTANTSEARCH_FLAVOR = 'react';
+    expect(run({ flavor: 'js' })).toBe(
+      "import { connectHits } from 'instantsearch.js';"
+    );
+  });
+
+  it('keeps a side-effect deep import on the flavor package', () => {
+    expect(run({}, "import 'instantsearch.js/es/connectors';", reactFile)).toBe(
+      "import 'react-instantsearch';"
+    );
+  });
 });
