@@ -707,9 +707,52 @@ describe('connectChat queue for sends made while a reply runs', () => {
       expect(chat.status).toBe('streaming');
     });
 
-    it('runs a handoff behind the message it sends next', async () => {
+    it('runs a handoff behind a message chosen ahead of it', async () => {
       const { getRenderState, sentTexts, finishReply, startFirstReply } =
         setup();
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'follow-up' });
+      getRenderState().adoptConversation({
+        id: 'card-conversation',
+        source: 'resultCard',
+        messages: [
+          {
+            id: 'card-question',
+            role: 'user',
+            parts: [{ type: 'text', text: 'card question' }],
+          },
+          {
+            id: 'card-answer',
+            role: 'assistant',
+            parts: [{ type: 'text', text: 'card answer' }],
+          },
+        ],
+      });
+      const [followUp] = getRenderState().queuedMessages;
+
+      getRenderState().sendQueuedMessageNow(followUp.id);
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'follow-up']));
+      // The reply the message started holds the handoff back.
+      expect(
+        getRenderState().messages.map((message) => message.id)
+      ).not.toContain('card-answer');
+
+      await finishReply(1);
+      await waitFor(() =>
+        expect(
+          getRenderState().messages.map((message) => message.id)
+        ).toContain('card-answer')
+      );
+    });
+
+    it('runs a handoff ahead of the follow-up queued behind it when that follow-up is sent now', async () => {
+      const {
+        getRenderState,
+        sentTexts,
+        sendMessages,
+        finishReply,
+        startFirstReply,
+      } = setup();
       await startFirstReply('first');
       getRenderState().adoptConversation({
         id: 'card-conversation',
@@ -731,8 +774,91 @@ describe('connectChat queue for sends made while a reply runs', () => {
       const [followUp] = getRenderState().queuedMessages;
 
       getRenderState().sendQueuedMessageNow(followUp.id);
+
       await waitFor(() => expect(sentTexts()).toEqual(['first', 'follow-up']));
-      // The reply the message started holds the handoff back.
+      const followUpRequest = sendMessages.mock.calls[1][0] as unknown as {
+        messages: UIMessage[];
+      };
+      expect(followUpRequest.messages.map((message) => message.id)).toEqual(
+        expect.arrayContaining(['card-question', 'card-answer'])
+      );
+      expect(getRenderState().queuedMessages).toEqual([]);
+      await finishReply(1);
+    });
+
+    it('adopts the Result Card conversation before sending the follow-up now to an empty receiving chat', async () => {
+      const { getRenderState, sentTexts, sendMessages, resolveReconnect } =
+        setup({ resume: true }, {}, { pendingReconnect: true });
+      await waitFor(() => expect(getRenderState().status).toBe('submitted'));
+      expect(getRenderState().messages).toEqual([]);
+
+      getRenderState().adoptConversation({
+        id: 'card-conversation',
+        source: 'resultCard',
+        messages: [
+          {
+            id: 'card-question',
+            role: 'user',
+            parts: [{ type: 'text', text: 'card question' }],
+          },
+          {
+            id: 'card-answer',
+            role: 'assistant',
+            parts: [{ type: 'text', text: 'card answer' }],
+          },
+        ],
+      });
+      getRenderState().sendMessage({ text: 'follow-up' });
+      const [followUp] = getRenderState().queuedMessages;
+
+      getRenderState().sendQueuedMessageNow(followUp.id);
+
+      await waitFor(() => expect(sentTexts()).toEqual(['follow-up']));
+      const followUpRequest = sendMessages.mock.calls[0][0] as unknown as {
+        chatId: string;
+        messages: UIMessage[];
+      };
+      expect(followUpRequest.chatId).toBe('card-conversation');
+      expect(followUpRequest.messages.map((message) => message.id)).toEqual(
+        expect.arrayContaining(['card-question', 'card-answer'])
+      );
+      expect(getRenderState().id).toBe('card-conversation');
+      resolveReconnect();
+    });
+
+    it('sends an unrelated message chosen ahead of a handoff before the handoff', async () => {
+      const {
+        getRenderState,
+        sentTexts,
+        queuedTexts,
+        finishReply,
+        startFirstReply,
+      } = setup();
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      getRenderState().adoptConversation({
+        id: 'card-conversation',
+        source: 'resultCard',
+        messages: [
+          {
+            id: 'card-question',
+            role: 'user',
+            parts: [{ type: 'text', text: 'card question' }],
+          },
+          {
+            id: 'card-answer',
+            role: 'assistant',
+            parts: [{ type: 'text', text: 'card answer' }],
+          },
+        ],
+      });
+      getRenderState().sendMessage({ text: 'follow-up' });
+      const [second] = getRenderState().queuedMessages;
+
+      getRenderState().sendQueuedMessageNow(second.id);
+
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
+      expect(queuedTexts()).toEqual(['follow-up']);
       expect(
         getRenderState().messages.map((message) => message.id)
       ).not.toContain('card-answer');
@@ -743,6 +869,63 @@ describe('connectChat queue for sends made while a reply runs', () => {
           getRenderState().messages.map((message) => message.id)
         ).toContain('card-answer')
       );
+      await waitFor(() =>
+        expect(sentTexts()).toEqual(['first', 'second', 'follow-up'])
+      );
+    });
+
+    it('runs every handoff ahead of the chosen message before it and keeps another message behind it', async () => {
+      const {
+        getRenderState,
+        sentTexts,
+        queuedTexts,
+        sendMessages,
+        finishReply,
+        startFirstReply,
+      } = setup();
+      await startFirstReply('first');
+      getRenderState().adoptConversation({
+        id: 'one-conversation',
+        source: 'resultCard',
+        messages: [
+          {
+            id: 'one-question',
+            role: 'user',
+            parts: [{ type: 'text', text: 'one question' }],
+          },
+        ],
+      });
+      getRenderState().sendMessage({ text: 'side' });
+      getRenderState().adoptConversation({
+        id: 'two-conversation',
+        source: 'resultCard',
+        messages: [
+          {
+            id: 'two-question',
+            role: 'user',
+            parts: [{ type: 'text', text: 'two question' }],
+          },
+        ],
+      });
+      getRenderState().sendMessage({ text: 'follow-up' });
+      const [, followUp] = getRenderState().queuedMessages;
+
+      getRenderState().sendQueuedMessageNow(followUp.id);
+
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'follow-up']));
+      const followUpRequest = sendMessages.mock.calls[1][0] as unknown as {
+        messages: UIMessage[];
+      };
+      expect(followUpRequest.messages.map((message) => message.id)).toEqual(
+        expect.arrayContaining(['one-question', 'two-question'])
+      );
+      expect(queuedTexts()).toEqual(['side']);
+
+      await finishReply(1);
+      await waitFor(() =>
+        expect(sentTexts()).toEqual(['first', 'follow-up', 'side'])
+      );
+      await finishReply(2);
     });
 
     it('sends a queued prompt shortcut with its original arguments', async () => {
@@ -1707,6 +1890,215 @@ describe('connectChat queue for sends made while a reply runs', () => {
           )
         ).toBe(true)
       );
+    });
+
+    it('keeps an adoption requested during replay behind the send recorded before it', async () => {
+      const { getRenderState, renderFn, sentTexts, sendMessages } = setup();
+      getRenderState().setMessages([
+        {
+          id: 'old-message',
+          role: 'user',
+          parts: [{ type: 'text', text: 'old' }],
+        },
+      ]);
+      let isClearing = false;
+      let recorded = false;
+      let requestedSecondAdoption = false;
+      renderFn.mockImplementation(
+        (renderState: {
+          adoptConversation: (conversation: {
+            id: string;
+            source: string;
+            messages: UIMessage[];
+          }) => void;
+          sendMessage: (message: { text: string }) => Promise<void>;
+          messages: UIMessage[];
+        }) => {
+          if (isClearing && !recorded) {
+            recorded = true;
+            renderState.adoptConversation({
+              id: 'conversation-a',
+              source: 'test',
+              messages: [
+                {
+                  id: 'adopted-a',
+                  role: 'user',
+                  parts: [{ type: 'text', text: 'adopted a' }],
+                },
+              ],
+            });
+            renderState.sendMessage({ text: 'follow-up' });
+            return;
+          }
+          if (
+            recorded &&
+            !requestedSecondAdoption &&
+            renderState.messages.some((message) => message.id === 'adopted-a')
+          ) {
+            requestedSecondAdoption = true;
+            renderState.adoptConversation({
+              id: 'conversation-b',
+              source: 'test',
+              messages: [
+                {
+                  id: 'adopted-b',
+                  role: 'user',
+                  parts: [{ type: 'text', text: 'adopted b' }],
+                },
+              ],
+            });
+          }
+        }
+      );
+
+      isClearing = true;
+      getRenderState().clearMessages();
+      isClearing = false;
+
+      expect(requestedSecondAdoption).toBe(true);
+      await waitFor(() => expect(sentTexts()).toEqual(['follow-up']));
+      const request = sendMessages.mock.calls[0][0] as unknown as {
+        chatId: string;
+        messages: UIMessage[];
+      };
+      expect(request.chatId).toBe('conversation-a');
+      expect(request.messages.map((message) => message.id)).toContain(
+        'adopted-a'
+      );
+      expect(request.messages.map((message) => message.id)).not.toContain(
+        'adopted-b'
+      );
+    });
+
+    it('rejects a deferred send and rethrows when a Clear replay render throws', async () => {
+      const { getRenderState, renderFn, sentTexts } = setup();
+      getRenderState().setMessages([
+        {
+          id: 'old-message',
+          role: 'user',
+          parts: [{ type: 'text', text: 'old' }],
+        },
+      ]);
+      const failure = new Error('render failed');
+      let isClearing = false;
+      let recorded = false;
+      let threw = false;
+      let sendPromise: Promise<void> | undefined;
+      renderFn.mockImplementation(
+        (renderState: {
+          adoptConversation: (conversation: {
+            id: string;
+            source: string;
+            messages: UIMessage[];
+          }) => void;
+          sendMessage: (message: { text: string }) => Promise<void>;
+          messages: UIMessage[];
+        }) => {
+          if (isClearing && !recorded) {
+            recorded = true;
+            renderState.adoptConversation({
+              id: 'adopted-conversation',
+              source: 'test',
+              messages: [
+                {
+                  id: 'adopted-message',
+                  role: 'user',
+                  parts: [{ type: 'text', text: 'adopted' }],
+                },
+              ],
+            });
+            sendPromise = renderState.sendMessage({ text: 'fresh' });
+            return;
+          }
+          if (
+            recorded &&
+            !threw &&
+            renderState.messages.some(
+              (message) => message.id === 'adopted-message'
+            )
+          ) {
+            threw = true;
+            throw failure;
+          }
+        }
+      );
+
+      isClearing = true;
+      let thrown: unknown;
+      try {
+        getRenderState().clearMessages();
+      } catch (error) {
+        thrown = error;
+      }
+      isClearing = false;
+
+      expect(thrown).toBe(failure);
+      await expect(sendPromise).rejects.toBe(failure);
+      await tick();
+      expect(sentTexts()).toEqual([]);
+
+      getRenderState().sendMessage({ text: 'after' });
+      await waitFor(() => expect(sentTexts()).toEqual(['after']));
+    });
+
+    it('rejects a deferred send and rethrows when the Clear reset render throws', async () => {
+      const { getRenderState, renderFn, sentTexts } = setup();
+      const failure = new Error('render failed');
+      let isClearing = false;
+      let recorded = false;
+      let sendPromise: Promise<void> | undefined;
+      renderFn.mockImplementation(
+        (renderState: {
+          sendMessage: (message: { text: string }) => Promise<void>;
+        }) => {
+          if (isClearing && !recorded) {
+            recorded = true;
+            sendPromise = renderState.sendMessage({ text: 'fresh' });
+            throw failure;
+          }
+        }
+      );
+
+      isClearing = true;
+      let thrown: unknown;
+      try {
+        getRenderState().clearMessages();
+      } catch (error) {
+        thrown = error;
+      }
+      isClearing = false;
+
+      expect(thrown).toBe(failure);
+      await expect(sendPromise).rejects.toBe(failure);
+      await tick();
+      expect(sentTexts()).toEqual([]);
+
+      getRenderState().sendMessage({ text: 'after' });
+      await waitFor(() => expect(sentTexts()).toEqual(['after']));
+    });
+
+    it('still replays a deferred send after a Clear render that does not throw', async () => {
+      const { getRenderState, renderFn, sentTexts } = setup();
+      let isClearing = false;
+      let recorded = false;
+      renderFn.mockImplementation(
+        (renderState: {
+          sendMessage: (message: { text: string }) => Promise<void>;
+        }) => {
+          if (isClearing && !recorded) {
+            recorded = true;
+            renderState.sendMessage({ text: 'fresh' });
+          }
+        }
+      );
+
+      isClearing = true;
+      expect(() => getRenderState().clearMessages()).not.toThrow();
+      isClearing = false;
+
+      expect(recorded).toBe(true);
+      await waitFor(() => expect(sentTexts()).toEqual(['fresh']));
+      expect(getRenderState().queuedMessages).toEqual([]);
     });
 
     it('continues an adopted pending client tool call after an idle Clear render', async () => {

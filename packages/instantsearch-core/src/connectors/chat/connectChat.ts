@@ -642,7 +642,11 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     // Render-time sends and adoptions wait until Clear's reset has stopped the
     // previous turn and replay in their original call order.
     type DeferredClearOperation =
-      | { kind: 'send'; run: () => void }
+      | {
+          kind: 'send';
+          run: () => void;
+          reject: (error: unknown) => void;
+        }
       | {
           kind: 'adopt';
           id: string;
@@ -793,22 +797,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       return trackTurn(() => sendMessageWithContext(...args));
     };
 
-    const sendMessage: Chat<TUiMessage>['sendMessage'] = (...args) => {
-      if (deferredClearOperations) {
-        const operations = deferredClearOperations;
-        return new Promise<void>((resolve, reject) => {
-          operations.push({
-            kind: 'send',
-            run: () => {
-              try {
-                sendMessage(...args).then(resolve, reject);
-              } catch (error) {
-                reject(error);
-              }
-            },
-          });
-        });
-      }
+    const sendMessageNow: Chat<TUiMessage>['sendMessage'] = (...args) => {
       const [message] = args;
       if (!message) {
         if (sendQueuedNowStopDepth > 0 || queuedNext) {
@@ -865,6 +854,26 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       });
     };
 
+    const sendMessage: Chat<TUiMessage>['sendMessage'] = (...args) => {
+      if (deferredClearOperations) {
+        const operations = deferredClearOperations;
+        return new Promise<void>((resolve, reject) => {
+          operations.push({
+            kind: 'send',
+            run: () => {
+              try {
+                sendMessageNow(...args).then(resolve, reject);
+              } catch (error) {
+                reject(error);
+              }
+            },
+            reject,
+          });
+        });
+      }
+      return sendMessageNow(...args);
+    };
+
     const removeQueuedMessage = (id: string) => {
       const index = queue.findIndex((queued) => queued.id === id);
       const removed =
@@ -911,11 +920,32 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         if (index === -1) {
           return;
         }
-        queue.splice(index, 1);
-        queuedNext = chosen;
+        const handoffIndex = queue.findIndex(
+          (queued, queuedIndex) => queuedIndex < index && !queued.isMessage
+        );
+        if (handoffIndex === -1) {
+          queue.splice(index, 1);
+          queuedNext = chosen;
+        } else {
+          // A message queued behind a handoff (e.g. the Result Card's
+          // follow-up) depends on the conversation that handoff adopts, so the
+          // handoffs ahead of it run first and the chosen message follows
+          // them; the other messages ahead of it stay behind it in order.
+          const [handoff] = queue.splice(handoffIndex, 1);
+          const chosenIndex = queue.indexOf(chosen);
+          const before = queue.splice(0, chosenIndex);
+          queue.shift();
+          queue.unshift(
+            ...before.filter((queued) => !queued.isMessage),
+            chosen,
+            ...before.filter((queued) => queued.isMessage)
+          );
+          queuedNext = handoff;
+        }
+        const selectedNext = queuedNext;
 
         renderQueue();
-        if (queueSelection !== selection || queuedNext !== chosen) {
+        if (queueSelection !== selection || queuedNext !== selectedNext) {
           return;
         }
 
@@ -989,6 +1019,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       const previousDeferredClearOperations = deferredClearOperations;
       const collectedOperations: DeferredClearOperation[] = [];
       deferredClearOperations = collectedOperations;
+      let operationIndex = 0;
       try {
         // The drain that the `ready` status of `stop` schedules runs later and
         // finds the queue empty.
@@ -1010,34 +1041,41 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         // the cleared conversation.
         _chatInstance.stop();
         _chatInstance.clearError();
+        // Keep the deferral barrier installed through the replay: operations
+        // requested by renders triggered during replay join the list behind the
+        // ones already recorded.
+        while (operationIndex < collectedOperations.length) {
+          const operation = collectedOperations[operationIndex];
+          operationIndex++;
+          if (operation.kind === 'send') {
+            operation.run();
+          } else {
+            adoptConversationNow({
+              id: operation.id,
+              messages: operation.messages,
+              source: operation.source,
+            });
+          }
+        }
+      } catch (error) {
+        for (
+          let remainingIndex = operationIndex;
+          remainingIndex < collectedOperations.length;
+          remainingIndex++
+        ) {
+          const operation = collectedOperations[remainingIndex];
+          if (operation.kind === 'send') {
+            operation.reject(error);
+          }
+        }
+        throw error;
       } finally {
         deferredClearOperations = previousDeferredClearOperations;
       }
-      collectedOperations.forEach((operation) => {
-        if (operation.kind === 'send') {
-          operation.run();
-        } else {
-          adoptConversation({
-            id: operation.id,
-            messages: operation.messages,
-            source: operation.source,
-          });
-        }
-      });
     };
 
-    const adoptConversation: ChatRenderState<TUiMessage>['adoptConversation'] =
+    const adoptConversationNow: ChatRenderState<TUiMessage>['adoptConversation'] =
       ({ id, messages, source }) => {
-        if (deferredClearOperations) {
-          deferredClearOperations.push({
-            kind: 'adopt',
-            id,
-            messages,
-            source,
-          });
-          return;
-        }
-
         // The drain only runs once no reply is running, so the queued call
         // below takes the immediate path. `isReplyRunning` rather than the
         // status alone: a turn still deciding whether to continue reads as
@@ -1053,7 +1091,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
               // queue without losing its contents.
               const waiting = queue.splice(0);
               try {
-                adoptConversation({ id, messages, source });
+                adoptConversationNow({ id, messages, source });
               } finally {
                 queue.unshift(...waiting);
               }
@@ -1092,6 +1130,21 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         }
         _chatInstance.clearError();
       };
+
+    const adoptConversation: ChatRenderState<TUiMessage>['adoptConversation'] = (
+      params
+    ) => {
+      if (deferredClearOperations) {
+        deferredClearOperations.push({
+          kind: 'adopt',
+          id: params.id,
+          messages: params.messages,
+          source: params.source,
+        });
+        return;
+      }
+      adoptConversationNow(params);
+    };
 
     const validateEntryPoints = (instantSearchInstance: InstantSearch) => {
       if (disableTriggerValidation || hasValidatedEntryPoints) {
