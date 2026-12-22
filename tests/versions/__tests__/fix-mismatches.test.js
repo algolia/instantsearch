@@ -224,6 +224,36 @@ describe('fixMismatchesIn', () => {
     expect(example.dependencies['pkg-b']).toBe('1.2.0');
   });
 
+  it('leaves wildcard references untouched', () => {
+    writePackage(tmpDir, 'pkg-a', '1.2.0');
+    writePackage(tmpDir, 'pkg-b', '1.1.0');
+    writeExample(tmpDir, 'react/my-app', {
+      dependencies: { 'pkg-b': '*' },
+    });
+
+    runFix(tmpDir, { group: ['pkg-a', 'pkg-b'] });
+
+    const example = readJson(
+      path.join(tmpDir, 'examples/react/my-app/package.json')
+    );
+    expect(example.dependencies['pkg-b']).toBe('*');
+  });
+
+  it('leaves workspace protocol references untouched', () => {
+    writePackage(tmpDir, 'pkg-a', '1.2.0');
+    writePackage(tmpDir, 'pkg-b', '1.1.0');
+    writeExample(tmpDir, 'react/my-app', {
+      dependencies: { 'pkg-b': 'workspace:*' },
+    });
+
+    runFix(tmpDir, { group: ['pkg-a', 'pkg-b'] });
+
+    const example = readJson(
+      path.join(tmpDir, 'examples/react/my-app/package.json')
+    );
+    expect(example.dependencies['pkg-b']).toBe('workspace:*');
+  });
+
   it('keeps dependency fixes when a later package in the group is bumped', () => {
     // Regression: pkg-c is both bumped itself and a consumer of pkg-b. The
     // snapshot taken before pkg-b's dependency rewrite used to be written back

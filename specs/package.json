@@ -20,7 +20,7 @@
   "devDependencies": {
     "@types/node": "18.11.13",
     "astro": "4.0.4",
-    "instantsearch.css": "9.0.1",
+    "instantsearch.css": "workspace:*",
     "sass": "1.56.2"
   }
 }

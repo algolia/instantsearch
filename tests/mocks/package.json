@@ -3,7 +3,7 @@
   "version": "3.0.0",
   "private": true,
   "dependencies": {
-    "algoliasearch-helper": "4.0.1",
-    "instantsearch.js": "5.0.1"
+    "algoliasearch-helper": "workspace:*",
+    "instantsearch.js": "workspace:*"
   }
 }
