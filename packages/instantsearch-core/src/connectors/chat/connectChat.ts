@@ -1072,20 +1072,23 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           }
         }
       } catch (error) {
-        for (
-          let remainingIndex = operationIndex;
-          remainingIndex < collectedOperations.length;
-          remainingIndex++
-        ) {
-          const operation = collectedOperations[remainingIndex];
-          if (operation.kind === 'send') {
-            operation.reject(error);
-          }
-        }
         try {
           _chatInstance.stop();
         } catch {
           // Keep the original Clear failure when stopping also throws.
+        }
+        try {
+          dropQueue();
+        } catch {
+          // A cleanup render must not hide the original Clear failure.
+        }
+        // Stop and the queue drop can render synchronously and record more
+        // sends; sweep every send so those and replay-started ones reject.
+        for (let index = 0; index < collectedOperations.length; index++) {
+          const operation = collectedOperations[index];
+          if (operation.kind === 'send') {
+            operation.reject(error);
+          }
         }
         throw error;
       } finally {
