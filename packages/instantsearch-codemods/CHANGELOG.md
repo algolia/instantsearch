@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.0.1](https://github.com/algolia/instantsearch/compare/instantsearch-codemods@1.0.0...instantsearch-codemods@1.0.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **codemods:** harden is-v4-to-v5 and emit all transforms ([#7501](https://github.com/algolia/instantsearch/issues/7501)) ([ffd5572](https://github.com/algolia/instantsearch/commit/ffd5572626fc2caae9846e38d0a15907592469af))
+
+
+
+
+
 # [1.0.0](https://github.com/algolia/instantsearch/compare/instantsearch-codemods@0.2.2...instantsearch-codemods@1.0.0) (2026-12-14)
 
 

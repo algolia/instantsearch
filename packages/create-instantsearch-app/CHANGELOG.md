@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.0.1](https://github.com/algolia/instantsearch/compare/create-instantsearch-app@8.0.0...create-instantsearch-app@8.0.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **create-instantsearch-app:** update templates for v5 and instantsearch.css v9 ([#7506](https://github.com/algolia/instantsearch/issues/7506)) ([3fadb5c](https://github.com/algolia/instantsearch/commit/3fadb5c4ccca34d8e4f6f4b55a22c8f067484971))
+
+
+
+
+
 # [8.0.0](https://github.com/algolia/instantsearch/compare/create-instantsearch-app@7.7.2...create-instantsearch-app@8.0.0) (2026-12-14)
 
 
