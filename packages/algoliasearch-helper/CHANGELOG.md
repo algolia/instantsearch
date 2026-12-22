@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.0.1](https://github.com/algolia/instantsearch/compare/algoliasearch-helper@4.0.0...algoliasearch-helper@4.0.1) (2026-12-22)
+
+**Note:** Version bump only for package algoliasearch-helper
+
+
+
+
+
 # [4.0.0](https://github.com/algolia/instantsearch/compare/algoliasearch-helper@3.31.0...algoliasearch-helper@4.0.0) (2026-12-14)
 
 
