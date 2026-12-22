@@ -646,6 +646,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
   ): string | undefined {
     const candidate = part as {
       type?: unknown;
+      toolName?: unknown;
       toolCallId?: unknown;
       state?: unknown;
       input?: unknown;
@@ -669,6 +670,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     const key = serializeOccurrenceKey([
       ['messageId', messageId],
       ['type', candidate.type],
+      ['toolName', candidate.toolName],
       ['toolCallId', candidate.toolCallId],
       ['state', candidate.state],
       ['input', candidate.input],
@@ -687,12 +689,14 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
   ): string {
     const candidate = part as {
       type?: unknown;
+      toolName?: unknown;
       toolCallId?: unknown;
       providerExecuted?: unknown;
     };
     return serializeOccurrenceKey([
       ['messageId', messageId],
       ['type', candidate.type],
+      ['toolName', candidate.toolName],
       ['toolCallId', candidate.toolCallId],
       ['providerExecuted', candidate.providerExecuted === true],
     ]);
@@ -1551,7 +1555,12 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
             if (response.isRetired) return undefined;
           }
           return shouldSend && !isCancelled
-            ? this.makeRequest({ trigger: 'submit-message' }, stopGeneration)
+            ? this.makeRequest(
+                { trigger: 'submit-message' },
+                stopGeneration,
+                undefined,
+                true
+              )
             : undefined;
         },
         (error) => {
@@ -1790,7 +1799,8 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       messageId?: string;
     } & ChatRequestOptions,
     stopGeneration?: number,
-    onCancelledBeforeDispatch?: () => void
+    onCancelledBeforeDispatch?: () => void,
+    isContinuation = false
   ): Promise<void> {
     if (!this.transport) {
       return Promise.reject(
@@ -1812,8 +1822,8 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       return Promise.resolve();
     }
 
-    return this.consume((abortSignal) =>
-      this.transport!.sendMessages({
+    return this.consume((abortSignal) => {
+      const request = {
         chatId: this.id,
         messages,
         abortSignal,
@@ -1822,8 +1832,12 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
         headers: options.headers,
         body: options.body,
         requestMetadata: options.metadata,
-      })
-    );
+      };
+      if (isContinuation) {
+        Object.defineProperty(request, '~continuation', { value: true });
+      }
+      return this.transport!.sendMessages(request);
+    });
   }
 
   private consume(

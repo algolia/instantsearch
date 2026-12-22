@@ -916,9 +916,11 @@ describe('connectChat queue for sends made while a reply runs', () => {
       const followUpRequest = sendMessages.mock.calls[1][0] as unknown as {
         messages: UIMessage[];
       };
-      expect(followUpRequest.messages.map((message) => message.id)).toEqual(
-        expect.arrayContaining(['one-question', 'two-question'])
-      );
+      expect(
+        followUpRequest.messages
+          .map((message) => message.id)
+          .filter((id) => id.endsWith('-question'))
+      ).toEqual(['one-question', 'two-question']);
       expect(queuedTexts()).toEqual(['side']);
 
       await finishReply(1);
@@ -926,6 +928,146 @@ describe('connectChat queue for sends made while a reply runs', () => {
         expect(sentTexts()).toEqual(['first', 'follow-up', 'side'])
       );
       await finishReply(2);
+    });
+
+    it('sends the chosen message now when a preceding handoff adopts an unanswered client tool call', async () => {
+      const { getRenderState, sentTexts, sendMessages, startFirstReply } =
+        setup();
+      await startFirstReply('first');
+      getRenderState().adoptConversation({
+        id: 'card-conversation',
+        source: 'resultCard',
+        messages: [
+          {
+            id: 'card-question',
+            role: 'user',
+            parts: [{ type: 'text', text: 'card question' }],
+          },
+          {
+            id: 'card-tool',
+            role: 'assistant',
+            parts: [
+              {
+                type: 'tool-search',
+                toolCallId: 'adopted-call',
+                state: 'input-available',
+                input: { q: 'pending' },
+              } as any,
+            ],
+          },
+        ],
+      });
+      getRenderState().sendMessage({ text: 'follow-up' });
+      const [followUp] = getRenderState().queuedMessages;
+
+      getRenderState().sendQueuedMessageNow(followUp.id);
+
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'follow-up']));
+      expect(sendMessages).toHaveBeenCalledTimes(2);
+    });
+
+    it('clears an earlier chosen message bypass when a newer selection replaces it', async () => {
+      const {
+        getRenderState,
+        sentTexts,
+        queuedTexts,
+        replies,
+        finishReply,
+        startFirstReply,
+      } = setup();
+      await startFirstReply('first');
+      getRenderState().adoptConversation({
+        id: 'card-conversation',
+        source: 'resultCard',
+        messages: [
+          {
+            id: 'card-question',
+            role: 'user',
+            parts: [{ type: 'text', text: 'card question' }],
+          },
+          {
+            id: 'card-tool',
+            role: 'assistant',
+            parts: [
+              {
+                type: 'tool-search',
+                toolCallId: 'adopted-call',
+                state: 'input-available',
+                input: { q: 'pending' },
+              } as any,
+            ],
+          },
+        ],
+      });
+      getRenderState().sendMessage({ text: 'first choice' });
+      getRenderState().sendMessage({ text: 'second choice' });
+      const [firstChoice, secondChoice] = getRenderState().queuedMessages;
+
+      getRenderState().sendQueuedMessageNow(firstChoice.id);
+      getRenderState().sendQueuedMessageNow(secondChoice.id);
+
+      await waitFor(() =>
+        expect(sentTexts()).toEqual(['first', 'second choice'])
+      );
+      await waitFor(() => expect(replies).toHaveLength(2));
+      replies[1].enqueue({
+        type: 'tool-input-available',
+        toolName: 'search',
+        toolCallId: 'reply-call',
+        input: {},
+      });
+      await finishReply(1);
+      await tick();
+      await tick();
+
+      expect(sentTexts()).toEqual(['first', 'second choice']);
+      expect(queuedTexts()).toEqual(['first choice']);
+    });
+
+    it('does not resume when render code removes the chosen message behind a handoff', async () => {
+      const {
+        getRenderState,
+        sentTexts,
+        queuedTexts,
+        renderFn,
+        startFirstReply,
+      } = setup();
+      await startFirstReply('first');
+      getRenderState().adoptConversation({
+        id: 'card-conversation',
+        source: 'resultCard',
+        messages: [
+          {
+            id: 'card-question',
+            role: 'user',
+            parts: [{ type: 'text', text: 'card question' }],
+          },
+        ],
+      });
+      getRenderState().sendMessage({ text: 'second' });
+      getRenderState().sendMessage({ text: 'third' });
+      const [, third] = getRenderState().queuedMessages;
+      let renders = 0;
+      renderFn.mockImplementation(
+        (renderState: { removeQueuedMessage: (id: string) => void }) => {
+          renders += 1;
+          if (renders === 2) {
+            renderState.removeQueuedMessage(third.id);
+          }
+        }
+      );
+
+      getRenderState().sendQueuedMessageNow(third.id);
+      await waitFor(() =>
+        expect(
+          getRenderState().messages.map((message) => message.id)
+        ).toContain('card-question')
+      );
+      await tick();
+      await tick();
+
+      expect(sentTexts()).toEqual(['first']);
+      expect(queuedTexts()).toEqual(['second']);
     });
 
     it('sends a queued prompt shortcut with its original arguments', async () => {
@@ -2075,6 +2217,34 @@ describe('connectChat queue for sends made while a reply runs', () => {
 
       getRenderState().sendMessage({ text: 'after' });
       await waitFor(() => expect(sentTexts()).toEqual(['after']));
+    });
+
+    it('stops the running reply when the Clear reset render throws', async () => {
+      const { chat, getRenderState, renderFn, sentTexts, startFirstReply } =
+        setup();
+      await startFirstReply('first');
+      const failure = new Error('render failed');
+      let isClearing = false;
+      renderFn.mockImplementation(() => {
+        if (isClearing) {
+          throw failure;
+        }
+      });
+
+      isClearing = true;
+      let thrown: unknown;
+      try {
+        getRenderState().clearMessages();
+      } catch (error) {
+        thrown = error;
+      }
+      isClearing = false;
+
+      expect(thrown).toBe(failure);
+      expect(chat.status).toBe('ready');
+
+      getRenderState().sendMessage({ text: 'after' });
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'after']));
     });
 
     it('still replays a deferred send after a Clear render that does not throw', async () => {
@@ -4822,6 +4992,20 @@ describe('connectChat queue for sends made while a reply runs', () => {
       await waitFor(() =>
         expect(created.sendMessages).toHaveBeenCalledTimes(2)
       );
+    });
+
+    it('sends an explicit message-less request after disposal', async () => {
+      const created = setup({}, {}, { builtChat: true });
+      created.widget.dispose();
+
+      const request = (
+        created.getRenderState().sendMessage as unknown as () => Promise<void>
+      )();
+      await waitFor(() =>
+        expect(created.sendMessages).toHaveBeenCalledTimes(1)
+      );
+      created.replies[0].close();
+      await request;
     });
 
     it('does not send a continuation whose request preparation resolves after disposal', async () => {

@@ -1572,6 +1572,54 @@ describe('AbstractChat.processStreamWithCallbacks', () => {
         expect(setup.sendMessages).toHaveBeenCalledTimes(1);
       });
 
+      it('continues a replaced dynamic-tool call that reuses message, call id and input with a different tool name', async () => {
+        const sendAutomaticallyWhen = jest.fn(() => true);
+        const setup = createTestSetup({
+          chunksByRequest: [[startChunk('assistant-follow-up'), finishChunk()]],
+          sendAutomaticallyWhen,
+        });
+        setup.chat.messages = [
+          {
+            id: 'assistant-shared',
+            role: 'assistant',
+            parts: [
+              {
+                type: 'dynamic-tool',
+                toolName: 'search',
+                toolCallId: 'call-1',
+                state: 'input-available',
+                input: { q: 'same' },
+              } as any,
+            ],
+          },
+        ];
+        await setup.chat.stop();
+        setup.chat.messages = [
+          {
+            id: 'assistant-shared',
+            role: 'assistant',
+            parts: [
+              {
+                type: 'dynamic-tool',
+                toolName: 'lookup',
+                toolCallId: 'call-1',
+                state: 'input-available',
+                input: { q: 'same' },
+              } as any,
+            ],
+          },
+        ];
+
+        await setup.chat['~addToolResultForMessage'](setup.state.messages[0], {
+          tool: 'lookup',
+          toolCallId: 'call-1',
+          output: { owner: 'replacement' },
+        });
+
+        expect(sendAutomaticallyWhen).toHaveBeenCalledTimes(1);
+        expect(setup.sendMessages).toHaveBeenCalledTimes(1);
+      });
+
       it('continues a fresh call beside a stopped streaming call with the same identity', async () => {
         const sendAutomaticallyWhen = jest.fn(() => true);
         const setup = createTestSetup({

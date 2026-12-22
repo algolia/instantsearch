@@ -116,7 +116,9 @@ export type ChatRenderState<TUiMessage extends UIMessage = UIMessage> = {
    * with `metadata.source` for attribution.
    *
    * While a reply runs, the handoff waits in the send queue and takes over
-   * once that reply ends — including when the reply is stopped.
+   * once that reply ends — including when the reply is stopped. If Clear
+   * throws while this handoff is still waiting in a render callback, the
+   * recorded handoff is discarded and the Clear caller sees the error.
    */
   adoptConversation: (conversation: {
     id: string;
@@ -593,6 +595,8 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       isMessage: boolean;
       /** Internal entry deferred behind a Send now choice, not listed or chosen. */
       hidden?: boolean;
+      /** Chosen by Send now: runs even when an adopted transcript has unanswered tool calls. */
+      userSendBypass?: boolean;
       text?: string;
       /** Runs when the queue reaches this item. */
       run: () => Promise<void>;
@@ -701,6 +705,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       return (
         !isQueuePaused &&
         (isUserSend ||
+          next.userSendBypass === true ||
           !unansweredToolCallIds().some(
             (id) => !releasedToolCallIds.includes(id)
           ))
@@ -920,6 +925,10 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         if (index === -1) {
           return;
         }
+        if (queuedNext) queuedNext.userSendBypass = false;
+        queue.forEach((queued) => {
+          queued.userSendBypass = false;
+        });
         const handoffIndex = queue.findIndex(
           (queued, queuedIndex) => queuedIndex < index && !queued.isMessage
         );
@@ -941,11 +950,16 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
             ...before.filter((queued) => queued.isMessage)
           );
           queuedNext = handoff;
+          chosen.userSendBypass = true;
         }
         const selectedNext = queuedNext;
 
         renderQueue();
-        if (queueSelection !== selection || queuedNext !== selectedNext) {
+        if (
+          queueSelection !== selection ||
+          queuedNext !== selectedNext ||
+          (queuedNext !== chosen && !queue.includes(chosen))
+        ) {
           return;
         }
 
@@ -1067,6 +1081,11 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           if (operation.kind === 'send') {
             operation.reject(error);
           }
+        }
+        try {
+          _chatInstance.stop();
+        } catch {
+          // Keep the original Clear failure when stopping also throws.
         }
         throw error;
       } finally {
@@ -1191,8 +1210,10 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       const isContinuationRequest = (request: {
         trigger?: string;
         messageId?: string;
+        '~continuation'?: unknown;
       }) =>
-        request.trigger === 'submit-message' && request.messageId === undefined;
+        request.trigger === 'submit-message' &&
+        request['~continuation'] === true;
       const defaultFetch: FetchFunction = (input, init) => fetch(input, init);
       const guardBuiltChatFetch =
         (fetchFn: FetchFunction): FetchFunction =>
