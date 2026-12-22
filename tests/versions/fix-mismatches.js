@@ -152,7 +152,9 @@ function updateDependencyReferences(
       if (
         data[key] &&
         data[key][packageName] &&
-        data[key][packageName] !== newVersion
+        data[key][packageName] !== newVersion &&
+        data[key][packageName] !== '*' &&
+        !data[key][packageName].startsWith('workspace:')
       ) {
         console.log(
           `  Updating ${packageName} dependency in ${path.relative(

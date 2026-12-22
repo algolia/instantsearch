@@ -10,11 +10,11 @@
   },
   "dependencies": {
     "algoliasearch": "5.67.0",
-    "algoliasearch-helper": "4.0.1",
-    "instantsearch-ui-components": "1.0.1",
-    "instantsearch.css": "9.0.1",
+    "algoliasearch-helper": "*",
+    "instantsearch-ui-components": "*",
+    "instantsearch.css": "*",
     "vue": "2.7.14",
-    "vue-instantsearch": "5.0.1"
+    "vue-instantsearch": "*"
   },
   "devDependencies": {
     "@vitejs/plugin-vue2": "2.3.1",

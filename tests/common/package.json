@@ -4,9 +4,9 @@
   "version": "3.0.0",
   "description": "Common tests for all InstantSearch flavors.",
   "dependencies": {
-    "instantsearch-core": "1.0.1",
-    "instantsearch.js": "5.0.1",
-    "react-instantsearch": "8.0.1",
-    "vue-instantsearch": "5.0.1"
+    "instantsearch-core": "workspace:*",
+    "instantsearch.js": "workspace:*",
+    "react-instantsearch": "workspace:*",
+    "vue-instantsearch": "workspace:*"
   }
 }
