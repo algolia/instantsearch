@@ -251,6 +251,42 @@ describe('getChatTurnState showLoader', () => {
   });
 });
 
+describe('settled prose', () => {
+  it('shows the loader while the turn goes on after the answer text', () => {
+    // The text part has ended but the request has not, so the model is still
+    // working on its next part and nothing on screen says so.
+    expect(
+      run(
+        createChat('streaming', [
+          { type: 'text', text: 'Let me check.', state: 'done' },
+        ] as UIMessage['parts'])
+      )
+    ).toBe(true);
+  });
+
+  it('hides the loader again once more prose starts streaming', () => {
+    expect(
+      run(
+        createChat('streaming', [
+          { type: 'text', text: 'Let me check.', state: 'done' },
+          { type: 'step-start' },
+          { type: 'text', text: 'Found', state: 'streaming' },
+        ] as UIMessage['parts'])
+      )
+    ).toBe(false);
+  });
+
+  it('shows no loader once the request has settled', () => {
+    expect(
+      run(
+        createChat('ready', [
+          { type: 'text', text: 'Done.', state: 'done' },
+        ] as UIMessage['parts'])
+      )
+    ).toBe(false);
+  });
+});
+
 describe('parts that render nothing', () => {
   it('ignores a trailing data part after the answer', () => {
     // A data part changes nothing on screen, so it must not read as the turn

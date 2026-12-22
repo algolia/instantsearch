@@ -262,6 +262,8 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
    * - `idle`: nothing in flight.
    * - `awaiting-response`: request sent, no assistant part has arrived yet.
    * - `answering`: the assistant is streaming prose.
+   * - `thinking`: the last thing the assistant produced is settled prose or a
+   *   marker that says nothing about what comes next, and the turn goes on.
    * - `calling-tool`: a tool call's input is still streaming in.
    * - `ran-tool`: the last thing the assistant produced is a settled tool call,
    *   so more of the turn is still to come.
@@ -280,7 +282,17 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       return 'awaiting-response';
     }
     if (lastPart.type === 'text') {
-      return 'answering';
+      // Only prose that is still arriving is the answer being written. Once
+      // its part has settled the turn is not done (it ends with the request),
+      // so what follows is the model working on its next part, and the turn
+      // must not read as answering through that silence.
+      //
+      // A part that renders nothing after the prose (suggestions, say) is how
+      // an answer wraps up rather than a sign of more to come, so only prose
+      // that is still the last part reads as waiting.
+      return lastPart.state === 'done' && lastPart === this.lastPart
+        ? 'thinking'
+        : 'answering';
     }
     if (isToolPart(lastPart)) {
       return lastPart.state === 'input-streaming' ? 'calling-tool' : 'ran-tool';

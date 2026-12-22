@@ -5595,6 +5595,39 @@ describe('AbstractChat turn phase', () => {
       expect(createChat('streaming', [textPart]).phase).toBe('answering');
     });
 
+    it('is thinking once the prose has settled and the turn goes on', () => {
+      expect(
+        createChat('streaming', [{ ...textPart, state: 'done' }]).phase
+      ).toBe('thinking');
+    });
+
+    it('is thinking when a step boundary follows settled prose', () => {
+      expect(
+        createChat('streaming', [
+          { ...textPart, state: 'done' },
+          { type: 'step-start' },
+        ]).phase
+      ).toBe('thinking');
+    });
+
+    it('stays answering when a part that renders nothing follows the prose', () => {
+      // Suggestions and the like arrive as the answer wraps up.
+      expect(
+        createChat('streaming', [
+          { ...textPart, state: 'done' },
+          { type: 'data-suggestions', data: { suggestions: ['More?'] } },
+        ] as UIMessage['parts']).phase
+      ).toBe('answering');
+    });
+
+    it('does not take prose without a state for settled', () => {
+      const { state: _state, ...stateless } = textPart as { state?: string };
+
+      expect(
+        createChat('streaming', [stateless as UIMessage['parts'][number]]).phase
+      ).toBe('answering');
+    });
+
     it('is calling a tool while its input streams', () => {
       expect(
         createChat('streaming', [
