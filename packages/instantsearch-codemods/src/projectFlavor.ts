@@ -80,7 +80,7 @@ function findProjectDependencies(dir: string): Dependencies | undefined {
       }
     }
     const parent = path.dirname(current);
-    return parent === current ? undefined : find(parent);
+    return parent === current ? versions : find(parent);
   };
   return find(dir);
 }

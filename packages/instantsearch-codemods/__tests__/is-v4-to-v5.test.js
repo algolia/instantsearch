@@ -1,4 +1,6 @@
 /* eslint-disable import/no-commonjs */
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const {
@@ -179,7 +181,7 @@ describe('flavor option', () => {
   const transform = require('../src/is-v4-to-v5');
   const run = (options, source = null, file = 'x.js') =>
     applyTransform(transform, options, {
-      path: path.join(__dirname, '../__testfixtures__/is-v4-to-v5/', file),
+      path: path.resolve(__dirname, '../__testfixtures__/is-v4-to-v5/', file),
       source:
         source ??
         "import { connectHits } from 'instantsearch.js/es/connectors';",
@@ -229,5 +231,24 @@ describe('flavor option', () => {
     expect(run({}, "import 'instantsearch.js/es/connectors';", reactFile)).toBe(
       "import 'react-instantsearch';"
     );
+  });
+
+  it('keeps the detected vue version with an explicit flavor and no flavor package', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'is-codemod-flavor-'));
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ dependencies: { vue: '^2.7.0' } })
+    );
+    try {
+      expect(
+        run(
+          { flavor: 'vue' },
+          "import { connectHits } from 'instantsearch.js/es/connectors';",
+          path.join(dir, 'x.js')
+        )
+      ).toBe("import { connectHits } from 'vue-instantsearch';");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
