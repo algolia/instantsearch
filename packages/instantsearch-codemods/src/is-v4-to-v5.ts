@@ -1099,10 +1099,12 @@ export default function transform(
   ) {
     root
       .find(j.ImportDeclaration, { source: { value: 'instantsearch.js' } })
-      // Removed exports have their own comment.
+      // Removed exports have their own comment. A side-effect import doesn't have
+      // any specifier.
       .filter(
-        (path) =>
-          !(path.node.specifiers || []).every(
+        ({ node: { specifiers = [] } }) =>
+          specifiers.length === 0 ||
+          !specifiers.every(
             (s: any) =>
               s.type === 'ImportSpecifier' &&
               REMOVED_EXPORTS.test(s.imported.name)

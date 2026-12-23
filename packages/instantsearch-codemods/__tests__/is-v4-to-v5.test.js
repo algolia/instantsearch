@@ -262,6 +262,10 @@ describe('flavor option', () => {
       ['>=2.6 <3', vue2],
       ['>=2.6.0 <3.0.0-0', vue2],
       ['npm:vue@^2.7.0', vue2],
+      ['workspace:^2.7.0', vue2],
+      ['^2.7.0 <4', vue2],
+      ['^2.7.0 >=2.7.10', vue2],
+      ['~2.7 <3.5', vue2],
       ['^3.2.0', vue3],
       ['^2.7.0 || ^3.2.0', vue3],
       ['^3.2.0 || ^2.7.0', vue3],
@@ -271,6 +275,9 @@ describe('flavor option', () => {
       ['>=2 <4', vue3],
       ['2.6 - 3.2', vue3],
       ['>=3.0.0-rc.0', vue3],
+      ['3.0.0-rc.1', vue3],
+      ['^2.7.0 || *', vue3],
+      ['^2.7.0 || latest', vue3],
       ['npm:@vue/compat@^3.1.0', vue3],
       ['*', vue3],
       ['latest', vue3],
@@ -287,6 +294,16 @@ describe('flavor option', () => {
       expect(runIn({ dependencies: { vue } }, { flavor })).toBe(expected);
     });
 
+    it.each([
+      ['^2.15.0', vue2],
+      ['^3.0.0', vue3],
+      ['^2.15.0 || ^3.0.0', vue3],
+    ])('resolves the vue entry of nuxt "%s"', (nuxt, expected) => {
+      expect(
+        runIn({ dependencies: { 'vue-instantsearch': '^4.0.0', nuxt } })
+      ).toBe(expected);
+    });
+
     it('reads optional dependencies', () => {
       expect(
         runIn({ optionalDependencies: { 'react-instantsearch': '^7.0.0' } })
@@ -301,6 +318,28 @@ describe('flavor option', () => {
       it('flags the imports left on it', () => {
         const react = { dependencies: { 'react-instantsearch': '^7.0.0' } };
         expect(runIn(react, {}, source)).toContain(comment);
+      });
+
+      it('flags the side-effect imports left on it', () => {
+        const react = { dependencies: { 'react-instantsearch': '^7.0.0' } };
+        const output = runIn(
+          react,
+          {},
+          "import 'instantsearch.js/es/widgets';"
+        );
+        expect(output).toContain(comment);
+        expect(output).toContain("import 'instantsearch.js';");
+      });
+
+      it('does not flag imports of removed exports only', () => {
+        const react = { dependencies: { 'react-instantsearch': '^7.0.0' } };
+        expect(
+          runIn(
+            react,
+            {},
+            "import { getInsightsAnonymousUserToken } from 'instantsearch.js/es/helpers';"
+          )
+        ).not.toContain(comment);
       });
 
       it('does not flag them with the js flavor', () => {

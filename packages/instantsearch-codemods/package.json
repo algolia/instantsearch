@@ -26,10 +26,12 @@
   "dependencies": {
     "@codeshift/utils": "^0.2.5",
     "@swc/helpers": "0.5.18",
-    "jscodeshift": "^0.13.1"
+    "jscodeshift": "^0.13.1",
+    "semver": "7.7.3"
   },
   "devDependencies": {
     "@codeshift/cli": "^0.15.6",
-    "@types/jscodeshift": "^0.11.6"
+    "@types/jscodeshift": "^0.11.6",
+    "@types/semver": "7.5.8"
   }
 }

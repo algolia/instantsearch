@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { intersects, minVersion, validRange } from 'semver';
+
 type Dependencies = Record<string, string | undefined>;
 
 const hasOwn = (object: Record<string, unknown>, key: string) =>
@@ -98,42 +100,20 @@ export function listsInstantSearchJs(filePath: string): boolean {
 }
 
 /**
- * The highest major version a range allows: `3` for `^2.7.0 || ^3.2.0`,
- * `Infinity` for `>=2.6`, `undefined` when the range doesn't have a version
- * (`*`, `latest`).
+ * Whether a version range allows a major version or a later one, `undefined`
+ * when it doesn't say (`*`, `latest`).
  */
-const highestMajor = (range: string | undefined) => {
-  const majors = (range || '')
-    // `npm:@vue/compat@^3.1.0` -> `^3.1.0`
-    .replace(/^npm:.*@/, '')
-    .split('||')
-    .map((alternative) => {
-      const comparators = Array.from(
-        alternative.matchAll(
-          /([<>]=?)?\s*v?(\d+)((?:\.[\dx*]+)*)(?:-[\w.-]+)?/gi
-        )
-      ).map(([, operator = '', major, rest]) => ({
-        operator,
-        // `<3.0.0` excludes 3, `<3.3.0` doesn't.
-        major:
-          operator === '<' && !/[1-9]/.test(rest)
-            ? Number(major) - 1
-            : Number(major),
-      }));
-      const upperBounds = comparators.filter(({ operator }) =>
-        operator.startsWith('<')
-      );
-      if (upperBounds.length > 0) {
-        return Math.min(...upperBounds.map(({ major }) => major));
-      }
-      return comparators.some(({ operator }) => operator.startsWith('>'))
-        ? Infinity
-        : Math.max(...comparators.map(({ major }) => major));
-    })
-    // An alternative without a version: `Math.max()` is `-Infinity`.
-    .filter((major) => major !== -Infinity);
-  return majors.length > 0 ? Math.max(...majors) : undefined;
-};
+function allowsMajor(range: string | undefined, major: number) {
+  // `npm:@vue/compat@^3.1.0` -> `^3.1.0`
+  const version = (range || '').replace(/^(npm:.*@|workspace:)/, '');
+  const valid = validRange(version);
+  if (!valid || valid === '*') return undefined;
+  return (
+    intersects(version, `>=${major}.0.0`) ||
+    // A prerelease of the major, like `3.0.0-rc.1`, comes before `3.0.0`.
+    (minVersion(version)?.major ?? 0) >= major
+  );
+}
 
 const VUE_2_SOURCE = 'vue-instantsearch';
 const VUE_3_SOURCE = 'vue-instantsearch/vue3/es';
@@ -145,9 +125,11 @@ const VUE_3_SOURCE = 'vue-instantsearch/vue3/es';
  */
 function vueSource(dependencies: Dependencies | undefined) {
   // Nuxt 2 is on Vue 2, and Nuxt 3 and later on Vue 3.
-  const major =
-    highestMajor(dependencies?.vue) ?? highestMajor(dependencies?.nuxt) ?? 3;
-  return major < 3 ? VUE_2_SOURCE : VUE_3_SOURCE;
+  const isVue3 =
+    allowsMajor(dependencies?.vue, 3) ??
+    allowsMajor(dependencies?.nuxt, 3) ??
+    true;
+  return isVue3 ? VUE_3_SOURCE : VUE_2_SOURCE;
 }
 
 function reactSource(dependencies: Dependencies | undefined) {
