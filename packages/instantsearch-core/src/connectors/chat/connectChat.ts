@@ -648,6 +648,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     type DeferredClearOperation =
       | {
           kind: 'send';
+          dispatched: boolean;
           run: () => void;
           reject: (error: unknown) => void;
         }
@@ -658,6 +659,13 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           source: string;
         };
     let deferredClearOperations: DeferredClearOperation[] | null = null;
+    let replayingDeferredSend: Extract<
+      DeferredClearOperation,
+      { kind: 'send' }
+    > | null = null;
+    const markReplayingSendDispatched = () => {
+      if (replayingDeferredSend) replayingDeferredSend.dispatched = true;
+    };
     const cancelPendingContinuations = () => {
       pendingContinuationCancels.forEach((cancel) => cancel());
       pendingContinuationCancels.clear();
@@ -807,17 +815,22 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       if (!message) {
         if (sendQueuedNowStopDepth > 0 || queuedNext) {
           return new Promise<void>((resolve, reject) => {
+            const replayOperation = replayingDeferredSend;
             queue.push({
               id: `queued-${nextQueuedId++}`,
               isMessage: true,
               hidden: true,
-              run: () => dispatchSend(...args),
+              run: () => {
+                if (replayOperation) replayOperation.dispatched = true;
+                return dispatchSend(...args);
+              },
               resolve,
               reject,
             });
             renderQueue();
           });
         }
+        markReplayingSendDispatched();
         return dispatchSend(...args);
       }
       // Also when the stopped reply has not settled yet: the queue then
@@ -825,6 +838,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       const resumesQueue = isQueuePaused;
       isQueuePaused = false;
       if (!isReplyRunning() && queue.length === 0 && !queuedNext) {
+        markReplayingSendDispatched();
         return dispatchSend(...args);
       }
       if (resumesQueue && isPausedTurnSettling) {
@@ -844,11 +858,15 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
               .map((part) => ('text' in part ? part.text : ''))
               .join('');
       return new Promise<void>((resolve, reject) => {
+        const replayOperation = replayingDeferredSend;
         queue.push({
           id: `queued-${nextQueuedId++}`,
           isMessage: true,
           text: isPromptShortcut ? undefined : text,
-          run: () => dispatchSend(...args),
+          run: () => {
+            if (replayOperation) replayOperation.dispatched = true;
+            return dispatchSend(...args);
+          },
           resolve,
           reject,
         });
@@ -863,17 +881,23 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       if (deferredClearOperations) {
         const operations = deferredClearOperations;
         return new Promise<void>((resolve, reject) => {
-          operations.push({
+          const operation: Extract<DeferredClearOperation, { kind: 'send' }> = {
             kind: 'send',
+            dispatched: false,
             run: () => {
+              const previous = replayingDeferredSend;
+              replayingDeferredSend = operation;
               try {
                 sendMessageNow(...args).then(resolve, reject);
               } catch (error) {
                 reject(error);
+              } finally {
+                replayingDeferredSend = previous;
               }
             },
             reject,
-          });
+          };
+          operations.push(operation);
         });
       }
       return sendMessageNow(...args);
@@ -1083,10 +1107,11 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           // A cleanup render must not hide the original Clear failure.
         }
         // Stop and the queue drop can render synchronously and record more
-        // sends; sweep every send so those and replay-started ones reject.
+        // sends. Reject only sends that never dispatched, including those
+        // cleanup drops; a dispatched send keeps its own outcome.
         for (let index = 0; index < collectedOperations.length; index++) {
           const operation = collectedOperations[index];
-          if (operation.kind === 'send') {
+          if (operation.kind === 'send' && !operation.dispatched) {
             operation.reject(error);
           }
         }

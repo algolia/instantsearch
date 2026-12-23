@@ -2292,7 +2292,7 @@ describe('connectChat queue for sends made while a reply runs', () => {
       await waitFor(() => expect(sentTexts()).toEqual(['first', 'after']));
     });
 
-    it('rejects a replayed send canceled by a later Clear render throw', async () => {
+    it('keeps a dispatched replay send own outcome when a later Clear render throws', async () => {
       const { getRenderState, renderFn, sentTexts } = setup();
       const failure = new Error('render failed');
       let isClearing = false;
@@ -2342,7 +2342,7 @@ describe('connectChat queue for sends made while a reply runs', () => {
       isClearing = false;
 
       expect(thrown).toBe(failure);
-      await expect(sendPromise).rejects.toBe(failure);
+      await expect(sendPromise).resolves.toBeUndefined();
       await tick();
       expect(sentTexts()).toEqual([]);
 
@@ -2350,7 +2350,121 @@ describe('connectChat queue for sends made while a reply runs', () => {
       await waitFor(() => expect(sentTexts()).toEqual(['after']));
     });
 
-    it('does not send a replayed send queued behind another after a later Clear render throw', async () => {
+    it('preserves a dispatched send rejection when a later Clear render throws', async () => {
+      const { chat, getRenderState, renderFn } = setup();
+      const ownError = new Error('transport failed');
+      chat.sendMessage = jest.fn(() => Promise.reject(ownError)) as any;
+      const failure = new Error('render failed');
+      let isClearing = false;
+      let renders = 0;
+      let sendPromise: Promise<void> | undefined;
+      renderFn.mockImplementation(
+        (renderState: {
+          sendMessage: (message: { text: string }) => Promise<void>;
+          adoptConversation: (conversation: {
+            id: string;
+            source: string;
+            messages: UIMessage[];
+          }) => void;
+        }) => {
+          if (!isClearing) {
+            return;
+          }
+          renders += 1;
+          if (renders === 1) {
+            sendPromise = renderState.sendMessage({ text: 'fresh' });
+            renderState.adoptConversation({
+              id: 'adopted-conversation',
+              source: 'test',
+              messages: [
+                {
+                  id: 'adopted-message',
+                  role: 'user',
+                  parts: [{ type: 'text', text: 'adopted' }],
+                },
+              ],
+            });
+            return;
+          }
+          if (renders === 3) {
+            throw failure;
+          }
+        }
+      );
+
+      isClearing = true;
+      let thrown: unknown;
+      try {
+        getRenderState().clearMessages();
+      } catch (error) {
+        thrown = error;
+      }
+      isClearing = false;
+
+      expect(thrown).toBe(failure);
+      await expect(sendPromise).rejects.toBe(ownError);
+      expect(chat.sendMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a synchronous replay send throw when a later Clear render throws', async () => {
+      const { chat, getRenderState, renderFn } = setup();
+      const ownError = new Error('sync send failed');
+      chat.sendMessage = jest.fn(() => {
+        throw ownError;
+      }) as any;
+      const failure = new Error('render failed');
+      let isClearing = false;
+      let renders = 0;
+      let sendPromise: Promise<void> | undefined;
+      renderFn.mockImplementation(
+        (renderState: {
+          sendMessage: (message: { text: string }) => Promise<void>;
+          adoptConversation: (conversation: {
+            id: string;
+            source: string;
+            messages: UIMessage[];
+          }) => void;
+        }) => {
+          if (!isClearing) {
+            return;
+          }
+          renders += 1;
+          if (renders === 1) {
+            sendPromise = renderState.sendMessage({ text: 'fresh' });
+            renderState.adoptConversation({
+              id: 'adopted-conversation',
+              source: 'test',
+              messages: [
+                {
+                  id: 'adopted-message',
+                  role: 'user',
+                  parts: [{ type: 'text', text: 'adopted' }],
+                },
+              ],
+            });
+            return;
+          }
+          if (renders === 3) {
+            throw failure;
+          }
+        }
+      );
+
+      isClearing = true;
+      let thrown: unknown;
+      try {
+        getRenderState().clearMessages();
+      } catch (error) {
+        thrown = error;
+      }
+      isClearing = false;
+
+      expect(thrown).toBe(failure);
+      await expect(sendPromise).rejects.toBe(ownError);
+      expect(chat.sendMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a dispatched replay send and rejects a queued one when a later Clear render throws', async () => {
       const { getRenderState, renderFn, sentTexts } = setup();
       const failure = new Error('render failed');
       let isClearing = false;
@@ -2402,7 +2516,7 @@ describe('connectChat queue for sends made while a reply runs', () => {
       isClearing = false;
 
       expect(thrown).toBe(failure);
-      await expect(firstSend).rejects.toBe(failure);
+      await expect(firstSend).resolves.toBeUndefined();
       await expect(secondSend).rejects.toBe(failure);
       await tick();
       await tick();
