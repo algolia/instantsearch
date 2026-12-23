@@ -5,7 +5,11 @@ import {
   printSource,
 } from './ensureSatisfiesExpressionType';
 import { INSTANTSEARCH_JS_ONLY_EXPORTS } from './instantsearchJsOnlyExports';
-import { getProjectFlavorSource, parseFlavor } from './projectFlavor';
+import {
+  getProjectFlavorSource,
+  listsInstantSearchJs,
+  parseFlavor,
+} from './projectFlavor';
 
 import type { API, Collection, FileInfo, Options } from 'jscodeshift';
 
@@ -1083,6 +1087,34 @@ export default function transform(
       ];
       j(path).remove();
     });
+
+  // React and Vue InstantSearch used to bring `instantsearch.js` along: what's
+  // still imported from it doesn't resolve unless the project lists it.
+  const projectSource =
+    fileFlavorSource || getProjectFlavorSource(file.path, flavor);
+  if (
+    projectSource &&
+    projectSource !== 'instantsearch.js' &&
+    !listsInstantSearchJs(file.path)
+  ) {
+    root
+      .find(j.ImportDeclaration, { source: { value: 'instantsearch.js' } })
+      // Removed exports have their own comment.
+      .filter(
+        (path) =>
+          !(path.node.specifiers || []).every(
+            (s: any) =>
+              s.type === 'ImportSpecifier' &&
+              REMOVED_EXPORTS.test(s.imported.name)
+          )
+      )
+      .forEach((path) => {
+        addComment(
+          path.node,
+          `\`${projectSource.replace(/\/.*$/, '')}\` doesn't depend on \`instantsearch.js\` anymore, add it to your dependencies or replace this import with an equivalent.`
+        );
+      });
+  }
 
   // The UMD global, or the local name of the migrated import.
   const isInstantSearchReceiver = (node: any) =>

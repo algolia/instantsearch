@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@codeshift/utils": "^0.2.5",
+    "@swc/helpers": "0.5.18",
     "jscodeshift": "^0.13.1"
   },
   "devDependencies": {

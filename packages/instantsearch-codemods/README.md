@@ -62,15 +62,17 @@ npx @codeshift/cli --packages 'instantsearch-codemods#is-v4-to-v5' <path>
 
 A file that imports `react-instantsearch`, `react-instantsearch-core` or `vue-instantsearch` uses that package. Other files, like a `routing.js` that only imports from `instantsearch.js`, use the flavor of the closest `package.json` above them that lists one of `react-instantsearch`, `react-instantsearch-core`, `vue-instantsearch` or `instantsearch.js` (in that order, when it lists several). A file that imports the widgets, templates or `instantsearch` of InstantSearch.js (even only a type) keeps importing from `instantsearch.js`, and its connector, router and other imports stay there too.
 
-Vue 3 code imports from `vue-instantsearch/vue3/es` and Vue 2 code from `vue-instantsearch`, following the `vue` (or `nuxt`) version of that `package.json`, and Vue 3 when it doesn't list one.
+Vue 3 code imports from `vue-instantsearch/vue3/es` and Vue 2 code from `vue-instantsearch`, following the `vue` (or `nuxt`) version of that `package.json`, and Vue 3 when it doesn't list one or its range allows both.
 
-If no `package.json` says the flavor, or it's the wrong one, set it (`js`, `react` or `vue`) in the `INSTANTSEARCH_FLAVOR` environment variable. Setting it also splits the connector, router and other imports of a file that uses InstantSearch.js into that flavor, while its widgets, templates and `instantsearch` stay on `instantsearch.js`:
+If no `package.json` says the flavor, or it's the wrong one, set it (`js`, `react`, `vue`, or `vue2` and `vue3` to also choose the Vue version) in the `INSTANTSEARCH_FLAVOR` environment variable. Setting it also splits the connector, router and other imports of a file that uses InstantSearch.js into that flavor, while its widgets, templates and `instantsearch` stay on `instantsearch.js`:
 
 ```
 INSTANTSEARCH_FLAVOR=react npx @codeshift/cli --packages 'instantsearch-codemods#is-v4-to-v5' <path>
 ```
 
 Running the transform with jscodeshift, `--flavor=react` does the same.
+
+If a React or Vue project doesn't list `instantsearch.js` in a `package.json`, the imports that stay on it get a TODO comment, since it's not installed with React and Vue InstantSearch anymore.
 
 ### `addWidget-to-addWidgets`
 

@@ -6,7 +6,7 @@ type Dependencies = Record<string, string | undefined>;
 const hasOwn = (object: Record<string, unknown>, key: string) =>
   Object.prototype.hasOwnProperty.call(object, key);
 
-export const FLAVORS = ['js', 'react', 'vue'] as const;
+export const FLAVORS = ['js', 'react', 'vue', 'vue2', 'vue3'] as const;
 type Flavor = (typeof FLAVORS)[number];
 
 /**
@@ -50,6 +50,7 @@ function readDependencies(dir: string): Dependencies | null {
       ...pkg.peerDependencies,
       ...pkg.devDependencies,
       ...pkg.dependencies,
+      ...pkg.optionalDependencies,
     };
   } catch (error) {
     // No `package.json` in this folder, or one that can't be read.
@@ -85,21 +86,68 @@ function findProjectDependencies(dir: string): Dependencies | undefined {
   return find(dir);
 }
 
-const majorVersion = (range: string | undefined) => {
-  const match = range && /\d+/.exec(range);
-  return match ? Number(match[0]) : undefined;
+/** Whether a `package.json` above the file lists `instantsearch.js`. */
+export function listsInstantSearchJs(filePath: string): boolean {
+  const find = (dir: string): boolean => {
+    const dependencies = readDependencies(dir);
+    if (dependencies && hasOwn(dependencies, 'instantsearch.js')) return true;
+    const parent = path.dirname(dir);
+    return parent !== dir && find(parent);
+  };
+  return find(path.dirname(path.resolve(filePath)));
+}
+
+/**
+ * The highest major version a range allows: `3` for `^2.7.0 || ^3.2.0`,
+ * `Infinity` for `>=2.6`, `undefined` when the range doesn't have a version
+ * (`*`, `latest`).
+ */
+const highestMajor = (range: string | undefined) => {
+  const majors = (range || '')
+    // `npm:@vue/compat@^3.1.0` -> `^3.1.0`
+    .replace(/^npm:.*@/, '')
+    .split('||')
+    .map((alternative) => {
+      const comparators = Array.from(
+        alternative.matchAll(
+          /([<>]=?)?\s*v?(\d+)((?:\.[\dx*]+)*)(?:-[\w.-]+)?/gi
+        )
+      ).map(([, operator = '', major, rest]) => ({
+        operator,
+        // `<3.0.0` excludes 3, `<3.3.0` doesn't.
+        major:
+          operator === '<' && !/[1-9]/.test(rest)
+            ? Number(major) - 1
+            : Number(major),
+      }));
+      const upperBounds = comparators.filter(({ operator }) =>
+        operator.startsWith('<')
+      );
+      if (upperBounds.length > 0) {
+        return Math.min(...upperBounds.map(({ major }) => major));
+      }
+      return comparators.some(({ operator }) => operator.startsWith('>'))
+        ? Infinity
+        : Math.max(...comparators.map(({ major }) => major));
+    })
+    // An alternative without a version: `Math.max()` is `-Infinity`.
+    .filter((major) => major !== -Infinity);
+  return majors.length > 0 ? Math.max(...majors) : undefined;
 };
+
+const VUE_2_SOURCE = 'vue-instantsearch';
+const VUE_3_SOURCE = 'vue-instantsearch/vue3/es';
 
 /**
  * The root of `vue-instantsearch` is its Vue 2 build, Vue 3 imports from
  * `vue-instantsearch/vue3/es`. Vue 3 is assumed unless the project's `vue` (or
- * Nuxt) version says otherwise.
+ * Nuxt) version only allows Vue 2.
  */
 function vueSource(dependencies: Dependencies | undefined) {
-  const vue = majorVersion(dependencies?.vue);
-  const nuxt = majorVersion(dependencies?.nuxt);
-  const major = vue ?? (nuxt === undefined ? undefined : nuxt >= 3 ? 3 : 2);
-  return major === 2 ? 'vue-instantsearch' : 'vue-instantsearch/vue3/es';
+  // Nuxt 2 is on Vue 2, and Nuxt 3 and later on Vue 3.
+  const major =
+    highestMajor(dependencies?.vue) ?? highestMajor(dependencies?.nuxt) ?? 3;
+  return major < 3 ? VUE_2_SOURCE : VUE_3_SOURCE;
 }
 
 function reactSource(dependencies: Dependencies | undefined) {
@@ -120,6 +168,8 @@ export function getProjectFlavorSource(
   flavorOption: unknown
 ): string | undefined {
   const flavor = parseFlavor(flavorOption);
+  if (flavor === 'vue2') return VUE_2_SOURCE;
+  if (flavor === 'vue3') return VUE_3_SOURCE;
   const dependencies = findProjectDependencies(
     path.dirname(path.resolve(filePath))
   );

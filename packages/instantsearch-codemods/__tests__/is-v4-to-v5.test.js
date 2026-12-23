@@ -194,7 +194,7 @@ describe('flavor option', () => {
 
   it('rejects an unknown flavor', () => {
     expect(() => run({ flavor: 'angular' })).toThrow(
-      'Unknown flavor "angular", use one of: js, react, vue.'
+      'Unknown flavor "angular", use one of: js, react, vue, vue2, vue3.'
     );
   });
 
@@ -205,13 +205,15 @@ describe('flavor option', () => {
         "import { useConnector } from 'react-instantsearch';",
         reactFile
       )
-    ).toThrow('Unknown flavor "angular", use one of: js, react, vue.');
+    ).toThrow(
+      'Unknown flavor "angular", use one of: js, react, vue, vue2, vue3.'
+    );
   });
 
   it('rejects an unknown INSTANTSEARCH_FLAVOR', () => {
     process.env.INSTANTSEARCH_FLAVOR = 'angular';
     expect(() => run({})).toThrow(
-      'Unknown flavor "angular", use one of: js, react, vue.'
+      'Unknown flavor "angular", use one of: js, react, vue, vue2, vue3.'
     );
   });
 
@@ -233,22 +235,93 @@ describe('flavor option', () => {
     );
   });
 
-  it('keeps the detected vue version with an explicit flavor and no flavor package', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'is-codemod-flavor-'));
-    fs.writeFileSync(
-      path.join(dir, 'package.json'),
-      JSON.stringify({ dependencies: { vue: '^2.7.0' } })
-    );
-    try {
-      expect(
-        run(
-          { flavor: 'vue' },
-          "import { connectHits } from 'instantsearch.js/es/connectors';",
-          path.join(dir, 'x.js')
-        )
-      ).toBe("import { connectHits } from 'vue-instantsearch';");
-    } finally {
+  describe('with a package.json', () => {
+    let dir;
+    beforeEach(() => {
+      dir = fs.mkdtempSync(path.join(os.tmpdir(), 'is-codemod-flavor-'));
+    });
+    afterEach(() => {
       fs.rmSync(dir, { recursive: true, force: true });
-    }
+    });
+    const runIn = (pkg, options = {}, source = null) => {
+      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify(pkg));
+      return run(options, source, path.join(dir, 'x.js'));
+    };
+    const vue2 = "import { connectHits } from 'vue-instantsearch';";
+    const vue3 = "import { connectHits } from 'vue-instantsearch/vue3/es';";
+
+    it('keeps the detected vue version with an explicit flavor and no flavor package', () => {
+      expect(
+        runIn({ dependencies: { vue: '^2.7.0' } }, { flavor: 'vue' })
+      ).toBe(vue2);
+    });
+
+    it.each([
+      ['^2.7.0', vue2],
+      ['2.x', vue2],
+      ['>=2.6 <3', vue2],
+      ['>=2.6.0 <3.0.0-0', vue2],
+      ['npm:vue@^2.7.0', vue2],
+      ['^3.2.0', vue3],
+      ['^2.7.0 || ^3.2.0', vue3],
+      ['^3.2.0 || ^2.7.0', vue3],
+      ['>=2.6', vue3],
+      ['>= 2.6', vue3],
+      ['>=2.6 <3.3', vue3],
+      ['>=2 <4', vue3],
+      ['2.6 - 3.2', vue3],
+      ['>=3.0.0-rc.0', vue3],
+      ['npm:@vue/compat@^3.1.0', vue3],
+      ['*', vue3],
+      ['latest', vue3],
+    ])('resolves the vue entry of "%s"', (vue, expected) => {
+      expect(
+        runIn({ dependencies: { 'vue-instantsearch': '^4.0.0', vue } })
+      ).toBe(expected);
+    });
+
+    it.each([
+      ['vue2', '^3.0.0', vue2],
+      ['vue3', '^2.7.0', vue3],
+    ])('forces the vue version with "%s"', (flavor, vue, expected) => {
+      expect(runIn({ dependencies: { vue } }, { flavor })).toBe(expected);
+    });
+
+    it('reads optional dependencies', () => {
+      expect(
+        runIn({ optionalDependencies: { 'react-instantsearch': '^7.0.0' } })
+      ).toBe("import { connectHits } from 'react-instantsearch';");
+    });
+
+    describe('that does not list instantsearch.js', () => {
+      const source = "import { searchBox } from 'instantsearch.js';";
+      const comment =
+        "`react-instantsearch` doesn't depend on `instantsearch.js` anymore";
+
+      it('flags the imports left on it', () => {
+        const react = { dependencies: { 'react-instantsearch': '^7.0.0' } };
+        expect(runIn(react, {}, source)).toContain(comment);
+      });
+
+      it('does not flag them with the js flavor', () => {
+        const react = { dependencies: { 'react-instantsearch': '^7.0.0' } };
+        expect(runIn(react, { flavor: 'js' }, source)).not.toContain('TODO');
+      });
+    });
+
+    it('does not flag imports from a listed instantsearch.js', () => {
+      expect(
+        runIn(
+          {
+            dependencies: {
+              'instantsearch.js': '^4.0.0',
+              'react-instantsearch': '^7.0.0',
+            },
+          },
+          {},
+          "import { searchBox } from 'instantsearch.js';"
+        )
+      ).not.toContain('TODO');
+    });
   });
 });
