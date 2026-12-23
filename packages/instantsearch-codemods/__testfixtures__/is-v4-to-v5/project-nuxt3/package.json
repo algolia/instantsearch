@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "dependencies": {
+    "nuxt": "^3.0.0",
+    "vue-instantsearch": "^4.0.0"
+  }
+}

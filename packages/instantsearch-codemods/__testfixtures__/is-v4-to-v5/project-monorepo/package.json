@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "workspaces": ["packages/*"],
+  "devDependencies": {
+    "react-instantsearch": "^7.0.0"
+  }
+}
