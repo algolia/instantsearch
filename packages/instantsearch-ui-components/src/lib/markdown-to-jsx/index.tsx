@@ -9,78 +9,69 @@
 import type { ComponentChildren, ElementType, Pragma } from '../../types';
 
 /**
- * Analogous to `node.type`. Please note that the values here may change at any time,
+ * Analogous to `node.y`. Please note that the values here may change at any time,
  * so do not hard code against the value directly.
  */
-export const RuleType = {
-  blockQuote: '0',
-  breakLine: '1',
-  breakThematic: '2',
-  codeBlock: '3',
-  codeFenced: '4',
-  codeInline: '5',
-  footnote: '6',
-  footnoteReference: '7',
-  gfmTask: '8',
-  heading: '9',
-  headingSetext: '10',
-  htmlComment: '12',
-  image: '14',
-  link: '15',
-  /** emits a `link` 'node', does not render directly */
-  linkAngleBraceStyleDetector: '16',
-  /** emits a `link` 'node', does not render directly */
-  linkBareUrlDetector: '17',
-  /** @deprecated merged into linkAngleBraceStyleDetector
-   *
-   * emits a `link` 'node', does not render directly */
-  linkMailtoDetector: '18',
-  newlineCoalescer: '19',
-  orderedList: '20',
-  paragraph: '21',
-  ref: '22',
-  refImage: '23',
-  refLink: '24',
-  table: '25',
-  tableSeparator: '26',
-  text: '27',
-  textBolded: '28',
-  textEmphasized: '29',
-  textEscaped: '30',
-  textMarked: '31',
-  textStrikethroughed: '32',
-  unorderedList: '33',
-  unfinished: '34',
-} as const;
+const RULE_TYPE_NAMES = (
+  'blockQuote breakLine breakThematic codeBlock codeFenced codeInline footnote ' +
+  'footnoteReference gfmTask heading headingSetext htmlComment image link ' +
+  'linkAngleBraceStyleDetector linkBareUrlDetector linkMailtoDetector ' +
+  'newlineCoalescer orderedList paragraph ref refImage refLink table ' +
+  'tableSeparator text textBolded textEmphasized textEscaped textMarked ' +
+  'textStrikethroughed unorderedList unfinished'
+).split(' ');
+
+// Values are stable string identifiers (the removed rules leave gaps at 11
+// and 13). Tests use the names themselves for easier debugging.
+type RuleTypeMap = {
+  blockQuote: '0';
+  breakLine: '1';
+  breakThematic: '2';
+  codeBlock: '3';
+  codeFenced: '4';
+  codeInline: '5';
+  footnote: '6';
+  footnoteReference: '7';
+  gfmTask: '8';
+  heading: '9';
+  headingSetext: '10';
+  htmlComment: '12';
+  image: '14';
+  link: '15';
+  linkAngleBraceStyleDetector: '16';
+  linkBareUrlDetector: '17';
+  linkMailtoDetector: '18';
+  newlineCoalescer: '19';
+  orderedList: '20';
+  paragraph: '21';
+  ref: '22';
+  refImage: '23';
+  refLink: '24';
+  table: '25';
+  tableSeparator: '26';
+  text: '27';
+  textBolded: '28';
+  textEmphasized: '29';
+  textEscaped: '30';
+  textMarked: '31';
+  textStrikethroughed: '32';
+  unorderedList: '33';
+  unfinished: '34';
+};
+export const RuleType: RuleTypeMap = {} as RuleTypeMap;
+RULE_TYPE_NAMES.forEach((name, index) => {
+  (RuleType as any)[name] = String(
+    index < 11 ? index : index + (index > 11 ? 2 : 1)
+  );
+});
 
 if (process.env.NODE_ENV === 'test') {
-  Object.keys(RuleType).forEach((key) => ((RuleType as any)[key] = key));
+  RULE_TYPE_NAMES.forEach((name) => ((RuleType as any)[name] = name));
 }
 
-export type RuleType = (typeof RuleType)[keyof typeof RuleType];
+export type RuleType = RuleTypeMap[keyof RuleTypeMap];
 
-const Priority = {
-  /**
-   * anything that must scan the tree before everything else
-   */
-  MAX: 0,
-  /**
-   * scans for block-level constructs
-   */
-  HIGH: 1,
-  /**
-   * inline w/ more priority than other inline
-   */
-  MED: 2,
-  /**
-   * inline elements
-   */
-  LOW: 3,
-  /**
-   * bare text and stuff that is considered leftovers
-   */
-  MIN: 4,
-};
+type Priority = 0 | 1 | 2 | 3 | 4;
 
 /** TODO: Drop for React 16? */
 const ATTRIBUTE_TO_JSX_PROP_MAP = [
@@ -161,9 +152,9 @@ const ATTRIBUTES_TO_SANITIZE = [
  * JSX can be be interpolated into itself and is passed through the compiler using
  * the same options and setup as the current run.
  *
- * <Something children={<SomeOtherThing />} />
+ * <Something c={<SomeOtherThing />} />
  *                      ==================
- *                              ↳ children: [<SomeOtherThing />]
+ *                              ↳ c: [<SomeOtherThing />]
  *
  * Otherwise, interpolations are handled as strings or simple booleans
  * unless HTML syntax is detected.
@@ -182,7 +173,7 @@ const ATTRIBUTES_TO_SANITIZE = [
  *                                   ↳ someBigNumber: "123456789123456789"
  */
 const ATTR_EXTRACTOR_R =
-  /([-A-Z0-9_:]+)(?:\s*=\s*(?:(?:"((?:\\.|[^"])*)")|(?:'((?:\\.|[^'])*)')|(?:\{((?:\\.|{[^}]*?}|[^}])*)\})))?/gi;
+  /([\w:-]+)(?:\s*=\s*(?:(["'])(?:\\.|(?!\2)[\s\S])*\2|\{(?:\\.|{[^}]*}|[^}])*\}))?/gi;
 
 /** TODO: Write explainers for each of these */
 
@@ -193,11 +184,10 @@ const BLOCKQUOTE_ALERT_R = /^(?:\[!([^\]]*)\]\n)?([\s\S]*)/;
 const BREAK_LINE_R = /^ {2,}\n/;
 const BREAK_THEMATIC_R = /^(?:([-*_])( *\1){2,}) *(?:\n *)+\n/;
 const CODE_BLOCK_FENCED_R =
-  /^(?: {1,3})?(`{3,}|~{3,}) *(\S+)? *([^\n]*?)?\n([\s\S]*?)(?:\1\n?|$)/;
+  /^ {0,3}(`{3,}|~{3,}) *(\S+)? *([^\n]*)?\n([\s\S]*?)(?:\1\n?|$)/;
 const CODE_BLOCK_R = /^(?: {4}[^\n]+\n*)+(?:\n *)+\n?/;
-const CODE_INLINE_R = /^(`+)((?:\\`|(?!\1)`|[^`])+)(?:\1|$)/;
+const CODE_INLINE_R = /^(`+)((?:\\`|(?!\1)[\s\S])+)(?:\1|$)/;
 const CONSECUTIVE_NEWLINE_R = /^(?:\n *)*\n/;
-const CR_NEWLINE_R = /\r\n?/g;
 
 /**
  * Matches footnotes on the format:
@@ -234,13 +224,10 @@ const CR_NEWLINE_R = /\r\n?/g;
 const FOOTNOTE_R = /^\[\^([^\]]+)](:(.*)((\n+ {4,}.*)|(\n(?!\[\^).+))*)/;
 
 const FOOTNOTE_REFERENCE_R = /^\[\^([^\]]+)]/;
-const FORMFEED_R = /\f/g;
-const FRONT_MATTER_R = /^---[ \t]*\n(.|\n)*\n---[ \t]*\n/;
+const FRONT_MATTER_R = /^---[ \t]*\n[\s\S]*\n---[ \t]*\n/;
 const GFM_TASK_R = /^\s*?\[(x|\s)\]/;
 const HEADING_R = /^ *(#{1,6}) *([^\n]+?)(?: +#*)?(?:\n *)*(?:\n|$)/;
-const HEADING_ATX_COMPLIANT_R =
-  /^ *(#{1,6}) +([^\n]+?)(?: +#*)?(?:\n *)*(?:\n|$)/;
-const HEADING_SETEXT_R = /^([^\n]+)\n *(=|-)\2{2,} *\n/;
+const HEADING_SETEXT_R = /^([^\n]+)\n *([=-])\2{2,} *\n/;
 
 /**
  * Explanation:
@@ -265,11 +252,11 @@ const HEADING_SETEXT_R = /^([^\n]+)\n *(=|-)\2{2,} *\n/;
  *    \n*
  */
 const HTML_BLOCK_ELEMENT_R =
-  /^ *(?!<[a-z][^ >/]* ?\/>)<([a-z][^ >/]*) ?((?:[^>]*[^/])?)>\n?(\s*(?:<\1[^>]*?>[\s\S]*?<\/\1>|(?!<\1\b)[\s\S])*?)<\/\1>(?!<\/\1>)\n*/i;
+  /^ *(?!<[a-z][^ >/]* ?\/>)<([a-z][^ >/]*) ?(?:[^>]*[^/])?>(?:\s*(?:<\1[^>]*?>[\s\S]*?<\/\1>|(?!<\1\b)[\s\S])*?)<\/\1>(?!<\/\1>)/i;
 
-const HTML_CHAR_CODE_R = /&([a-z0-9]+|#[0-9]{1,6}|#x[0-9a-fA-F]{1,6});/gi;
+const HTML_CHAR_CODE_R = /&([a-z\d]+|#\d{1,6}|#x[0-9a-f]{1,6});/gi;
 
-const HTML_COMMENT_R = /^<!--[\s\S]*?(?:-->)/;
+const HTML_COMMENT_R = /^<!--[\s\S]*?-->/;
 
 /**
  * borrowed from React 15(https://github.com/facebook/react/blob/894d20744cba99383ffd847dbd5b6e0800355a5c/src/renderers/dom/shared/HTMLDOMPropertyConfig.js)
@@ -277,7 +264,7 @@ const HTML_COMMENT_R = /^<!--[\s\S]*?(?:-->)/;
 const HTML_CUSTOM_ATTR_R = /^(data|aria|x)-[a-z_][a-z\d_.-]*$/;
 
 const HTML_SELF_CLOSING_ELEMENT_R =
-  /^ *<([a-z][a-z0-9:]*)(?:\s+((?:<.*?>|[^>])*))?\/?>(?!<\/\1>)(\s*\n)?/i;
+  /^ *<([a-z][a-z\d:]*)(?:\s+(?:<.*?>|[^>])*)?\/?>(?!<\/\1>)/i;
 const INTERPOLATION_R = /^\{.*\}$/;
 /**
  * Chinese, Japanese and Korean characters and punctuation. CJK prose has no
@@ -296,18 +283,14 @@ const NP_TABLE_R =
 const REFERENCE_IMAGE_OR_LINK = /^\[([^\]]*)\]:\s+<?([^\s>]+)>?\s*("([^"]*)")?/;
 const REFERENCE_IMAGE_R = /^!\[([^\]]*)\] ?\[([^\]]*)\]/;
 const REFERENCE_LINK_R = /^\[([^\]]*)\] ?\[([^\]]*)\]/;
-const SHOULD_RENDER_AS_BLOCK_R = /(\n|^[-*]\s|^#|^ {2,}|^-{2,}|^>\s)/;
-const TAB_R = /\t/g;
+const SHOULD_RENDER_AS_BLOCK_R = /\n|^[-*]\s|^#|^ {2,}|^-{2,}|^>\s/;
 const TABLE_TRIM_PIPES = /(^ *\||\| *$)/g;
-const TABLE_CENTER_ALIGN = /^ *:-+: *$/;
-const TABLE_LEFT_ALIGN = /^ *:-+ *$/;
-const TABLE_RIGHT_ALIGN = /^ *-+: *$/;
 
 /**
  * Ensure there's at least one more instance of the delimiter later
  * in the current sequence.
  */
-const lookahead = (double: number) => `(?=[\\s\\S]+?\\1${double ? '\\1' : ''})`;
+const LOOKAHEAD = '(?=[\\s\\S]+?\\1)';
 
 /**
  * For inline formatting, this partial attempts to ignore characters that
@@ -329,13 +312,13 @@ const TEXT_BOLD_R = new RegExp(
  * Detect a sequence like *foo* or _foo_.
  */
 const TEXT_EMPHASIZED_R = new RegExp(
-  `^([*_])${lookahead(0)}${INLINE_SKIP_R}\\1(?!\\1)`
+  `^([*_])${LOOKAHEAD}${INLINE_SKIP_R}\\1(?!\\1)`
 );
 
 /**
  * Detect a sequence like ==foo==.
  */
-const TEXT_MARKED_R = new RegExp(`^(==)${lookahead(0)}${INLINE_SKIP_R}\\1`);
+const TEXT_MARKED_R = new RegExp(`^(==)${LOOKAHEAD}${INLINE_SKIP_R}\\1`);
 
 /**
  * Detect a sequence like ~~foo~~.
@@ -353,7 +336,7 @@ const UNFINISHED_R = /^(?:(!?)\[([^[\]\n]*)(?:\]\([^)\n]*)?|[*_~`]{1,2})$/;
 /**
  * Special case for shortcodes like :big-smile: or :emoji:
  */
-const SHORTCODE_R = /^(:[a-zA-Z0-9-_]+:)/;
+const SHORTCODE_R = /^(:[\w-]+:)/;
 
 const TEXT_ESCAPED_R = /^\\([^0-9A-Za-z\s])/;
 const UNESCAPE_R = /\\([^0-9A-Za-z\s])/g;
@@ -362,107 +345,70 @@ const UNESCAPE_R = /\\([^0-9A-Za-z\s])/g;
  * Always take the first character, then eagerly take text until a double space
  * (potential line break) or some markdown-like punctuation is reached.
  */
-const TEXT_PLAIN_R = /^[\s\S](?:(?!  \n|[0-9]\.|http)[^=*_~\-\n:<`\\\[!])*/;
+const TEXT_PLAIN_R = /^[\s\S](?:(?!  \n|\d\.|http)[^=*_~\n:<`\\[!-])*/;
 
 const TRIM_STARTING_NEWLINES = /^\n+/;
-
-type LIST_TYPE = 1 | 2;
-const ORDERED: LIST_TYPE = 1;
-const UNORDERED: LIST_TYPE = 2;
 
 const LIST_LOOKBEHIND_R = /(?:^|\n)( *)$/;
 
 // recognize a `*` `-`, `+`, `1.`, `2.`... list bullet
-const ORDERED_LIST_BULLET = '(?:\\d+\\.)';
-const UNORDERED_LIST_BULLET = '(?:[*+-])';
+const ORDERED_LIST_ITEM_PREFIX_R = /^( *)(\d+\.) +/;
+const UNORDERED_LIST_ITEM_PREFIX_R = /^( *)([*+-]) +/;
+const ORDERED_LIST_ITEM_R =
+  /^( *)(\d+\.) +[^\n]*(?:\n(?!\1\d+\. )[^\n]*)*(\n|$)/gm;
+const UNORDERED_LIST_ITEM_R =
+  /^( *)([*+-]) +[^\n]*(?:\n(?!\1[*+-] )[^\n]*)*(\n|$)/gm;
+const ORDERED_LIST_R =
+  /^( *)(\d+\.) [\s\S]+?(?:\n{2,}(?! )(?!\1\d+\. (?!\d+\. ))\n*|\s*\n*$)/;
+const UNORDERED_LIST_R =
+  /^( *)([*+-]) [\s\S]+?(?:\n{2,}(?! )(?!\1[*+-] (?![*+-] ))\n*|\s*\n*$)/;
 
-function generateListItemPrefix(type: LIST_TYPE) {
-  return (
-    '( *)(' +
-    (type === ORDERED ? ORDERED_LIST_BULLET : UNORDERED_LIST_BULLET) +
-    ') +'
-  );
+const NON_PARAGRAPH_BLOCK_SYNTAXES = [
+  BLOCKQUOTE_R,
+  CODE_BLOCK_FENCED_R,
+  CODE_BLOCK_R,
+  HEADING_R,
+  HEADING_SETEXT_R,
+  NP_TABLE_R,
+  ORDERED_LIST_R,
+  UNORDERED_LIST_R,
+];
+
+function matchParagraph(source: string, state: MarkdownToJSX.State) {
+  if (state.n || state.m) return null;
+
+  let match = '';
+  let start = 0;
+  for (;;) {
+    const nl = source.indexOf('\n', start);
+    const line = source.slice(start, nl < 0 ? undefined : nl + 1);
+    if (NON_PARAGRAPH_BLOCK_SYNTAXES.some((regex) => regex.test(line))) break;
+    match += line;
+    if (nl < 0 || !line.trim()) break;
+    start = nl + 1;
+  }
+
+  const captured = trimEnd(match);
+  // parseCaptureInline expects the inner content to be at index 2
+  // because index 1 is the delimiter for text formatting syntaxes
+  return captured ? ([match, undefined, captured] as RegExpMatchArray) : null;
 }
-
-// recognize the start of a list item:
-// leading space plus a bullet plus a space (`   * `)
-const ORDERED_LIST_ITEM_PREFIX = generateListItemPrefix(ORDERED);
-const UNORDERED_LIST_ITEM_PREFIX = generateListItemPrefix(UNORDERED);
-
-function generateListItemPrefixRegex(type: LIST_TYPE) {
-  return new RegExp(
-    '^' +
-      (type === ORDERED ? ORDERED_LIST_ITEM_PREFIX : UNORDERED_LIST_ITEM_PREFIX)
-  );
-}
-
-const ORDERED_LIST_ITEM_PREFIX_R = generateListItemPrefixRegex(ORDERED);
-const UNORDERED_LIST_ITEM_PREFIX_R = generateListItemPrefixRegex(UNORDERED);
-
-function generateListItemRegex(type: LIST_TYPE) {
-  // recognize an individual list item:
-  //  * hi
-  //    this is part of the same item
-  //
-  //    as is this, which is a new paragraph in the same item
-  //
-  //  * but this is not part of the same item
-  return new RegExp(
-    '^' +
-      (type === ORDERED
-        ? ORDERED_LIST_ITEM_PREFIX
-        : UNORDERED_LIST_ITEM_PREFIX) +
-      '[^\\n]*(?:\\n' +
-      '(?!\\1' +
-      (type === ORDERED ? ORDERED_LIST_BULLET : UNORDERED_LIST_BULLET) +
-      ' )[^\\n]*)*(\\n|$)',
-    'gm'
-  );
-}
-
-const ORDERED_LIST_ITEM_R = generateListItemRegex(ORDERED);
-const UNORDERED_LIST_ITEM_R = generateListItemRegex(UNORDERED);
-
-// check whether a list item has paragraphs: if it does,
-// we leave the newlines at the end
-function generateListRegex(type: LIST_TYPE) {
-  const bullet = type === ORDERED ? ORDERED_LIST_BULLET : UNORDERED_LIST_BULLET;
-
-  return new RegExp(
-    '^( *)(' +
-      bullet +
-      ') ' +
-      '[\\s\\S]+?(?:\\n{2,}(?! )' +
-      '(?!\\1' +
-      bullet +
-      ' (?!' +
-      bullet +
-      ' ))\\n*' +
-      // the \\s*$ here is so that we can parse the inside of nested
-      // lists, where our content might end before we receive two `\n`s
-      '|\\s*\\n*$)'
-  );
-}
-
-const ORDERED_LIST_R = generateListRegex(ORDERED);
-const UNORDERED_LIST_R = generateListRegex(UNORDERED);
 
 function generateListRule(
   h: any,
-  type: LIST_TYPE
+  o: boolean
 ): MarkdownToJSX.Rule<
   MarkdownToJSX.OrderedListNode | MarkdownToJSX.UnorderedListNode
 > {
-  const ordered = type === ORDERED;
-  const LIST_R = ordered ? ORDERED_LIST_R : UNORDERED_LIST_R;
-  const LIST_ITEM_R = ordered ? ORDERED_LIST_ITEM_R : UNORDERED_LIST_ITEM_R;
-  const LIST_ITEM_PREFIX_R = ordered
+  const LIST_R = o ? ORDERED_LIST_R : UNORDERED_LIST_R;
+  const LIST_ITEM_R = o ? ORDERED_LIST_ITEM_R : UNORDERED_LIST_ITEM_R;
+  const LIST_ITEM_PREFIX_R = o
     ? ORDERED_LIST_ITEM_PREFIX_R
     : UNORDERED_LIST_ITEM_PREFIX_R;
 
   return {
-    _qualify: (source) => LIST_ITEM_PREFIX_R.test(source),
-    _match: allowInline(function (source, state) {
+    q: (source) => LIST_ITEM_PREFIX_R.test(source),
+    m: function (source, state) {
       // We only want to break into a list if we are at the start of a
       // line. This is to avoid parsing "hi * there" with "* there"
       // becoming a part of a list.
@@ -471,35 +417,30 @@ function generateListRule(
       // lists can be inline, because they might be inside another list,
       // in which case we can parse with inline scope, but need to allow
       // nested lists inside this inline scope.
-      const isStartOfLine = LIST_LOOKBEHIND_R.exec(state.prevCapture!);
-      const isListAllowed = state.list || (!state.inline && !state.simple);
+      const isStartOfLine = LIST_LOOKBEHIND_R.exec(state.p!);
+      const isListAllowed = state.l || (!state.n && !state.m);
 
-      if (isStartOfLine && isListAllowed) {
-        source = isStartOfLine[1] + source;
-
-        return LIST_R.exec(source);
-      } else {
-        return null;
-      }
-    }),
-    _order: Priority.HIGH,
-    _parse(capture, parse, state) {
-      const bullet = capture[2];
-      const start = ordered ? +bullet : undefined;
-      const items = capture[0]
+      return isStartOfLine && isListAllowed
+        ? LIST_R.exec(isStartOfLine[1] + source)
+        : null;
+    },
+    o: 1,
+    p(capture, parse, state) {
+      const start = o ? +capture[2] : undefined;
+      const m = capture[0]
         // recognize the end of a paragraph block inside a list item:
         // two or more newlines at end end of the item
         .replace(BLOCK_END_R, '\n')
-        .match(LIST_ITEM_R);
+        .match(LIST_ITEM_R)!;
 
       let lastItemWasAParagraph = false;
 
-      const itemContent = items!.map(function (item, i) {
+      const itemContent = m.map(function (item, i) {
         // We need to see how far indented the item is:
         const space = LIST_ITEM_PREFIX_R.exec(item)![0].length;
 
         // And then we construct a regex to "unindent" the subsequent
-        // lines of the items by that amount:
+        // lines of the m by that amount:
         const spaceRegex = new RegExp('^ {1,' + space + '}', 'gm');
 
         // Before processing the item, we need a couple things
@@ -516,71 +457,40 @@ function generateListRule(
         //  * as is this
         //
         //  * as is this
-        const isLastItem = i === items!.length - 1;
-        const containsBlocks = content.indexOf('\n\n') !== -1;
-
-        // Any element in a list is a block if it contains multiple
-        // newlines. The last element in the list can also be a block
-        // if the previous item in the list was a block (this is
-        // because non-last items in the list can end with \n\n, but
-        // the last item can't, so we just "inherit" this property
-        // from our previous element).
+        const isLastItem = i === m.length - 1;
         const thisItemIsAParagraph =
-          containsBlocks || (isLastItem && lastItemWasAParagraph);
+          content.includes('\n\n') || (isLastItem && lastItemWasAParagraph);
         lastItemWasAParagraph = thisItemIsAParagraph;
 
-        // backup our state for delta afterwards. We're going to
-        // want to set state.list to true, and state.inline depending
-        // on our list's looseness.
-        const oldStateInline = state.inline;
-        const oldStateList = state.list;
-        state.list = true;
+        const oldStateInline = state.n;
+        const oldStateList = state.l;
+        state.l = true;
+        state.n = !thisItemIsAParagraph;
 
-        // Parse inline if we're in a tight list, or block if we're in
-        // a loose list.
-        let adjustedContent;
-        if (thisItemIsAParagraph) {
-          state.inline = false;
-          adjustedContent = trimEnd(content) + '\n\n';
-        } else {
-          state.inline = true;
-          adjustedContent = trimEnd(content);
-        }
+        const result = parse(
+          trimEnd(content) + (thisItemIsAParagraph ? '\n\n' : ''),
+          state
+        );
 
-        const result = parse(adjustedContent, state);
-
-        // Restore our state before returning
-        state.inline = oldStateInline;
-        state.list = oldStateList;
+        state.n = oldStateInline;
+        state.l = oldStateList;
 
         return result;
       });
 
-      return {
-        items: itemContent,
-        ordered: ordered,
-        start: start,
-      };
+      return { m: itemContent, o, start };
     },
-    _render(node, output, state) {
-      const Tag = node.ordered ? 'ol' : 'ul';
-
-      return (
-        <Tag
-          key={state!.key}
-          start={node.type === RuleType.orderedList ? node.start : undefined}
-        >
-          {node.items.map(function generateListItem(item, i) {
-            return <li key={i}>{output(item, state)}</li>;
-          })}
-        </Tag>
+    r(node, output, state) {
+      return h(
+        node.o ? 'ol' : 'ul',
+        { key: state!.k, start: node.start },
+        node.m.map((item, i) => h('li', { key: i }, output(item, state)))
       );
     },
   };
 }
 
-const LINK_INSIDE =
-  '(?:\\[[^\\[\\]]*(?:\\[[^\\[\\]]*\\][^\\[\\]]*)*\\]|[^\\[\\]])*';
+const LINK_INSIDE = '(?:\\[(?:[^[\\]]|\\[[^[\\]]*\\])*\\]|[^[\\]])*';
 const LINK_HREF_AND_TITLE =
   '\\s*<?((?:\\([^)]*\\)|[^\\s\\\\]|\\\\.)*?)>?(?:\\s+[\'"]([\\s\\S]*?)[\'"])?\\s*';
 const LINK_R = new RegExp(
@@ -588,77 +498,64 @@ const LINK_R = new RegExp(
 );
 const IMAGE_R = /^!\[(.*?)\]\( *((?:\([^)]*\)|[^() ])*) *"?([^)"]*)?"?\)/;
 
-function isString(value: any): value is string {
-  return typeof value === 'string';
-}
-
 function trimEnd(str: string) {
   let end = str.length;
   while (end > 0 && str[end - 1] <= ' ') end--;
   return str.slice(0, end);
 }
 
-function startsWith(str: string, prefix: string) {
-  return str.startsWith(prefix);
-}
-
 function qualifies(
   source: string,
   state: MarkdownToJSX.State,
-  qualify: MarkdownToJSX.Rule<any>['_qualify']
+  qualify: MarkdownToJSX.Rule<any>['q']
 ) {
-  if (Array.isArray(qualify)) {
-    for (let i = 0; i < qualify.length; i++) {
-      if (startsWith(source, qualify[i])) return true;
-    }
-
-    return false;
+  if (typeof qualify === 'function') return qualify(source, state);
+  for (let i = 0; i < qualify!.length; i++) {
+    if (source.startsWith(qualify![i])) return true;
   }
-
-  return qualify!(source, state);
+  return false;
 }
 
 /** Remove symmetrical leading and trailing quotes */
 function unquote(str: string) {
   const first = str[0];
-  if (
-    (first === '"' || first === "'") &&
-    str.length >= 2 &&
-    str[str.length - 1] === first
-  ) {
-    return str.slice(1, -1);
-  }
-  return str;
+  return (first === '"' || first === "'") &&
+    str.length > 1 &&
+    str.endsWith(first)
+    ? str.slice(1, -1)
+    : str;
 }
 
 // based on https://stackoverflow.com/a/18123682/1141611
 // not complete, but probably good enough
+const SLUGIFY_R = /[àáâãäåæçðèéêëìíîïñòóôõøœùúûüýÿ]/gi;
+const SLUGIFY_REPLACEMENTS = 'aaaaaaacdeeeeiiiinoooooouuuuyy';
+
 export function slugify(str: string) {
   return str
-    .replace(/[ÀÁÂÃÄÅàáâãäåæÆ]/g, 'a')
-    .replace(/[çÇ]/g, 'c')
-    .replace(/[ðÐ]/g, 'd')
-    .replace(/[ÈÉÊËéèêë]/g, 'e')
-    .replace(/[ÏïÎîÍíÌì]/g, 'i')
-    .replace(/[Ññ]/g, 'n')
-    .replace(/[øØœŒÕõÔôÓóÒò]/g, 'o')
-    .replace(/[ÜüÛûÚúÙù]/g, 'u')
-    .replace(/[ŸÿÝý]/g, 'y')
+    .replace(
+      SLUGIFY_R,
+      (char) =>
+        SLUGIFY_REPLACEMENTS[
+          SLUGIFY_R.source.slice(1, -1).indexOf(char.toLowerCase())
+        ]
+    )
     .replace(/[^a-z0-9- ]/gi, '')
-    .replace(/ /gi, '-')
+    .replace(/ /g, '-')
     .toLowerCase();
 }
 
 function parseTableAlignCapture(alignCapture: string) {
-  if (TABLE_RIGHT_ALIGN.test(alignCapture)) {
-    return 'right';
-  } else if (TABLE_CENTER_ALIGN.test(alignCapture)) {
-    return 'center';
-  } else if (TABLE_LEFT_ALIGN.test(alignCapture)) {
-    return 'left';
-  }
-
-  return null;
+  const align = /^ *(:)?-+(:)? *$/.exec(alignCapture);
+  return align
+    ? align[1]
+      ? align[2]
+        ? 'center'
+        : 'left'
+      : align[2]
+        ? 'right'
+        : null
+    : null;
 }
 
 function parseTableRow(
@@ -667,66 +564,40 @@ function parseTableRow(
   state: MarkdownToJSX.State,
   tableOutput: boolean
 ): MarkdownToJSX.ParserResult[][] {
-  const prevInTable = state.inTable;
+  const prevInTable = state.t;
+  state.t = true;
 
-  state.inTable = true;
-
-  let cells: MarkdownToJSX.ParserResult[][] = [[]];
+  const cells: MarkdownToJSX.ParserResult[][] = [[]];
   let acc = '';
+  const flush = () => {
+    if (acc) {
+      cells[cells.length - 1].push(...parse(acc, state));
+      acc = '';
+    }
+  };
 
-  function flush() {
-    if (!acc) return;
-
-    const cell = cells[cells.length - 1];
-    cell.push.apply(cell, parse(acc, state));
-    acc = '';
-  }
-
-  source
+  const fragments = source
     .trim()
     // isolate situations where a pipe should be ignored (inline code, escaped, etc)
     .split(/(`[^`]*`|\\\||\|)/)
-    .filter(Boolean)
-    .forEach((fragment, i, arr) => {
-      if (fragment.trim() === '|') {
-        flush();
+    .filter(Boolean);
 
-        if (tableOutput) {
-          if (i !== 0 && i !== arr.length - 1) {
-            // Split the current row
-            cells.push([]);
-          }
-
-          return;
-        }
+  fragments.forEach((fragment, i, arr) => {
+    if (fragment === '|') {
+      flush();
+      if (tableOutput) {
+        if (i && i < arr.length - 1) cells.push([]);
+        return;
       }
-
+      acc = '|';
+    } else {
       acc += fragment;
-    });
+    }
+  });
 
   flush();
-
-  state.inTable = prevInTable;
-
+  state.t = prevInTable;
   return cells;
-}
-
-function parseTableAlign(source: string /*, parse, state*/) {
-  const alignText = source.replace(TABLE_TRIM_PIPES, '').split('|');
-
-  return alignText.map(parseTableAlignCapture);
-}
-
-function parseTableCells(
-  source: string,
-  parse: MarkdownToJSX.NestedParser,
-  state: MarkdownToJSX.State
-) {
-  const rowsText = source.trim().split('\n');
-
-  return rowsText.map(function (rowText) {
-    return parseTableRow(rowText, parse, state, true);
-  });
 }
 
 function parseTable(
@@ -738,152 +609,78 @@ function parseTable(
    * The table syntax makes some other parsing angry so as a bit of a hack even if alignment and/or cell rows are missing,
    * we'll still run a detected first row through the parser and then just emit a paragraph.
    */
-  state.inline = true;
-  const align = capture[2] ? parseTableAlign(capture[2]) : [];
-  const cells = capture[3] ? parseTableCells(capture[3], parse, state) : [];
+  state.n = true;
+  const align = capture[2]
+    ? capture[2]
+        .replace(TABLE_TRIM_PIPES, '')
+        .split('|')
+        .map(parseTableAlignCapture)
+    : [];
+  const cells = capture[3]
+    ? capture[3]
+        .trim()
+        .split('\n')
+        .map((row) => parseTableRow(row, parse, state, true))
+    : [];
   const header = parseTableRow(capture[1], parse, state, !!cells.length);
-  state.inline = false;
+  state.n = false;
 
   return cells.length
-    ? {
-        align: align,
-        cells: cells,
-        header: header,
-        type: RuleType.table,
-      }
-    : {
-        children: header,
-        type: RuleType.paragraph,
-      };
-}
-
-function getTableStyle(node: any, colIndex: any) {
-  return node.align[colIndex] == null
-    ? {}
-    : {
-        textAlign: node.align[colIndex],
-      };
+    ? { align, cells, header, y: RuleType.table }
+    : { c: header, y: RuleType.paragraph };
 }
 
 /** TODO: remove for react 16 */
 function normalizeAttributeKey(key: any) {
-  const hyphenIndex = key.indexOf('-');
-
-  if (hyphenIndex !== -1 && key.match(HTML_CUSTOM_ATTR_R) === null) {
-    key = key.replace(
-      CAPTURE_LETTER_AFTER_HYPHEN,
-      function (_: any, letter: any) {
-        return letter.toUpperCase();
-      }
-    );
-  }
-
-  return key;
+  return key.includes('-') && !HTML_CUSTOM_ATTR_R.test(key)
+    ? key.replace(CAPTURE_LETTER_AFTER_HYPHEN, (_: any, letter: any) =>
+        letter.toUpperCase()
+      )
+    : key;
 }
 
-type StyleTuple = [key: string, value: string];
+const STYLE_TOKEN_R =
+  /url\([^)]*\)?|"(?:url\([^)]*\)?|[^"])*"?|'(?:url\([^)]*\)?|[^'])*'?|;|[^;"']/g;
 
-function parseStyleAttribute(styleString: string): StyleTuple[] {
-  const styles: StyleTuple[] = [];
-  let buffer = '';
-  let inUrl = false;
-  let inQuotes = false;
-  let quoteChar: '"' | "'" | '' = '';
-
-  if (!styleString) return styles;
-
-  for (let i = 0; i < styleString.length; i++) {
-    const char = styleString[i];
-
-    // Handle quotes
-    if ((char === '"' || char === "'") && !inUrl) {
-      if (!inQuotes) {
-        inQuotes = true;
-        quoteChar = char;
-      } else if (char === quoteChar) {
-        inQuotes = false;
-        quoteChar = '';
-      }
-    }
-
-    // Track url() values
-    if (char === '(' && buffer.endsWith('url')) {
-      inUrl = true;
-    } else if (char === ')' && inUrl) {
-      inUrl = false;
-    }
-
-    // Only split on semicolons when not in quotes or url()
-    if (char === ';' && !inQuotes && !inUrl) {
-      const declaration = buffer.trim();
-      if (declaration) {
-        const colonIndex = declaration.indexOf(':');
-        if (colonIndex > 0) {
-          const key = declaration.slice(0, colonIndex).trim();
-          const value = declaration.slice(colonIndex + 1).trim();
-          styles.push([key, value]);
-        }
-      }
-      buffer = '';
-    } else {
-      buffer += char;
-    }
-  }
-
-  // Handle the last declaration
-  const declaration = buffer.trim();
-  if (declaration) {
-    const colonIndex = declaration.indexOf(':');
-    if (colonIndex > 0) {
-      const key = declaration.slice(0, colonIndex).trim();
-      const value = declaration.slice(colonIndex + 1).trim();
-      styles.push([key, value]);
-    }
-  }
-
-  return styles;
-}
-
-function attributeValueToJSXPropValue(
-  tag: MarkdownToJSX.HTMLTags,
-  key: string,
-  value: string,
-  sanitizeUrlFn: MarkdownToJSX.Options['sanitizer']
-): any {
+function attributeValueToJSXPropValue(key: string, value: string): any {
   if (key === 'style') {
-    return parseStyleAttribute(value).reduce(function (styles, [key, value]) {
-      // snake-case to camelCase
-      // also handles PascalCasing vendor prefixes
-      const camelCasedKey = key.replace(/(-[a-z])/g, (substr) =>
-        substr[1].toUpperCase()
-      );
+    const styles: Record<string, any> = {};
+    const addStyle = (declaration: string) => {
+      declaration = declaration.trim();
+      const colonIndex = declaration.indexOf(':');
+      if (colonIndex > 0) {
+        const name = declaration.slice(0, colonIndex).trim();
+        styles[name.replace(/(-[a-z])/g, (s) => s[1].toUpperCase())] =
+          sanitizer(declaration.slice(colonIndex + 1).trim());
+      }
+    };
 
-      // key.length + 1 to skip over the colon
-      (styles as any)[camelCasedKey] = sanitizeUrlFn!(value, tag, key);
+    let acc = '';
+    (value.match(STYLE_TOKEN_R) || []).forEach((token) => {
+      if (token === ';') {
+        addStyle(acc);
+        acc = '';
+      } else {
+        acc += token;
+      }
+    });
+    addStyle(acc);
 
-      return styles;
-    }, {});
-  } else if (ATTRIBUTES_TO_SANITIZE.indexOf(key) !== -1) {
-    return sanitizeUrlFn!(unescape(value), tag, key);
-  } else if (value.match(INTERPOLATION_R)) {
+    return styles;
+  } else if (ATTRIBUTES_TO_SANITIZE.includes(key)) {
+    return sanitizer(unescape(value));
+  } else if (INTERPOLATION_R.test(value)) {
     // return as a string and let the consumer decide what to do with it
     value = unescape(value.slice(1, value.length - 1));
   }
 
-  if (value === 'true') {
-    return true;
-  } else if (value === 'false') {
-    return false;
-  }
-
-  return value;
+  return value === 'true' ? true : value === 'false' ? false : value;
 }
 
 function normalizeWhitespace(source: string): string {
   return source
-    .replace(CR_NEWLINE_R, '\n')
-    .replace(FORMFEED_R, '')
-    .replace(TAB_R, '    ');
+    .replace(/\r\n?|\f/g, (char) => (char === '\f' ? '' : '\n'))
+    .replace(/\t/g, '    ');
 }
 
 /**
@@ -915,7 +712,7 @@ function parserFor(
 
   if (process.env.NODE_ENV !== 'production') {
     ruleList.forEach(function (type) {
-      const order = (rules as any)[type]._order;
+      const order = (rules as any)[type].o;
       if (typeof order !== 'number' || !isFinite(order)) {
         // eslint-disable-next-line no-console
         console.warn(
@@ -927,18 +724,16 @@ function parserFor(
 
   // Sorts rules in order of increasing order, then
   // ascending rule name in case of ties.
-  ruleList.sort(function (a, b) {
-    return (
-      (rules as any)[a]._order - (rules as any)[b]._order || (a < b ? -1 : 1)
-    );
-  });
+  ruleList.sort(
+    (a, b) => (rules as any)[a].o - (rules as any)[b].o || (a < b ? -1 : 1)
+  );
 
   function nestedParse(
     source: string,
     state: MarkdownToJSX.State
   ): MarkdownToJSX.ParserResult[] {
     const result = [];
-    state.prevCapture = state.prevCapture || '';
+    state.p = state.p || '';
 
     if (source.trim()) {
       while (source) {
@@ -947,20 +742,20 @@ function parserFor(
           const ruleType = ruleList[i];
           const rule = (rules as any)[ruleType];
 
-          if (rule._qualify && !qualifies(source, state, rule._qualify)) {
+          if (rule.q && !qualifies(source, state, rule.q)) {
             i++;
             continue;
           }
 
-          const capture = rule._match(source, state);
+          const capture = rule.m(source, state);
           if (capture && capture[0]) {
-            source = source.substring(capture[0].length);
+            source = source.slice(capture[0].length);
 
-            const parsed = rule._parse(capture, nestedParse, state);
+            const parsed = rule.p(capture, nestedParse, state);
 
-            state.prevCapture += capture[0];
+            state.p += capture[0];
 
-            if (!parsed.type) parsed.type = ruleType as unknown as RuleType;
+            if (!parsed.y) parsed.y = ruleType as unknown as RuleType;
             result.push(parsed);
             break;
           }
@@ -970,7 +765,7 @@ function parserFor(
     }
 
     // reset on exit
-    state.prevCapture = '';
+    state.p = '';
 
     return result;
   }
@@ -980,57 +775,32 @@ function parserFor(
   };
 }
 
-/**
- * Marks a matcher function as eligible for being run inside an inline context;
- * allows us to do a little less work in the nested parser.
- */
-function allowInline<T extends Function & { inline?: 0 | 1 }>(fn: T) {
-  fn.inline = 1;
-
-  return fn;
-}
-
 // Creates a match function for an inline scoped or simple element from a regex
 function inlineRegex(regex: RegExp) {
-  return allowInline(function match(source: any, state: MarkdownToJSX.State) {
-    if (state.inline) {
-      return regex.exec(source);
-    } else {
-      return null;
-    }
-  });
+  return function match(source: string, state: MarkdownToJSX.State) {
+    return state.n ? regex.exec(source) : null;
+  };
 }
 
 // basically any inline element except links
 function simpleInlineRegex(regex: RegExp) {
-  return allowInline(function match(
-    source: string,
-    state: MarkdownToJSX.State
-  ) {
-    if (state.inline || state.simple) {
-      return regex.exec(source);
-    } else {
-      return null;
-    }
-  });
+  return function match(source: string, state: MarkdownToJSX.State) {
+    return state.n || state.m ? regex.exec(source) : null;
+  };
 }
 
 // Creates a match function for a block scoped element from a regex
 function blockRegex(regex: RegExp) {
   return function match(source: string, state: MarkdownToJSX.State) {
-    if (state.inline || state.simple) {
-      return null;
-    } else {
-      return regex.exec(source);
-    }
+    return state.n || state.m ? null : regex.exec(source);
   };
 }
 
 // Creates a match function from a regex, ignoring block/inline scope
 function anyScopeRegex(regex: RegExp) {
-  return allowInline(function match(source: string /*, state*/) {
+  return function match(source: string /*, state*/) {
     return regex.exec(source);
-  });
+  };
 }
 
 const SANITIZE_R = /(javascript|vbscript|data(?!:image)):/i;
@@ -1073,46 +843,29 @@ function unescape(rawString: string): string {
 }
 
 /**
- * Everything inline, including links.
+ * Parses in an inline scope, optionally allowing links (`inline`).
  */
-function parseInline(
+function parseScoped(
   parse: MarkdownToJSX.NestedParser,
-  children: string,
-  state: MarkdownToJSX.State
+  c: string,
+  state: MarkdownToJSX.State,
+  inline: boolean
 ): MarkdownToJSX.ParserResult[] {
-  const isCurrentlyInline = state.inline || false;
-  const isCurrentlySimple = state.simple || false;
-  state.inline = true;
-  state.simple = true;
-  const result = parse(children, state);
-  state.inline = isCurrentlyInline;
-  state.simple = isCurrentlySimple;
-  return result;
-}
-
-/**
- * Anything inline that isn't a link.
- */
-function parseSimpleInline(
-  parse: MarkdownToJSX.NestedParser,
-  children: string,
-  state: MarkdownToJSX.State
-): MarkdownToJSX.ParserResult[] {
-  const isCurrentlyInline = state.inline || false;
-  const isCurrentlySimple = state.simple || false;
-  state.inline = false;
-  state.simple = true;
-  const result = parse(children, state);
-  state.inline = isCurrentlyInline;
-  state.simple = isCurrentlySimple;
+  const wasInline = state.n || false;
+  const wasSimple = state.m || false;
+  state.n = inline;
+  state.m = true;
+  const result = parse(c, state);
+  state.n = wasInline;
+  state.m = wasSimple;
   return result;
 }
 
 const parseCaptureInline: MarkdownToJSX.Parser<{
-  children: MarkdownToJSX.ParserResult[];
+  c: MarkdownToJSX.ParserResult[];
 }> = (capture, parse, state: MarkdownToJSX.State) => {
   return {
-    children: parseInline(parse, capture[2], state),
+    c: parseScoped(parse, capture[2], state, true),
   };
 };
 
@@ -1124,174 +877,54 @@ function renderNothing() {
   return null;
 }
 
-function createRenderer(
-  rules: MarkdownToJSX.Rules,
-  userRender?: MarkdownToJSX.Options['renderRule']
-) {
-  function renderRule(
-    ast: MarkdownToJSX.ParserResult,
-    render: MarkdownToJSX.RuleOutput,
-    state: MarkdownToJSX.State
-  ): ComponentChildren {
-    const renderer = rules[ast.type]._render as MarkdownToJSX.Rule['_render'];
-
-    return userRender
-      ? userRender(() => renderer!(ast, render, state), ast, render, state)
-      : renderer!(ast, render, state);
-  }
-
+function createRenderer(rules: MarkdownToJSX.Rules) {
   return function patchedRender(
     ast: MarkdownToJSX.ParserResult | MarkdownToJSX.ParserResult[],
     state: MarkdownToJSX.State = {}
   ): ComponentChildren[] | ComponentChildren {
-    if (Array.isArray(ast)) {
-      const oldKey = state.key;
-      const result = [];
-
-      // map nestedOutput over the ast, except group any text
-      // nodes together into a single string output.
-      let lastWasString = false;
-
-      for (let i = 0; i < ast.length; i++) {
-        state.key = i;
-
-        const nodeOut = patchedRender(ast[i], state);
-        const _isString = isString(nodeOut);
-
-        if (_isString && lastWasString) {
-          result[result.length - 1] += nodeOut;
-        } else if (nodeOut !== null) {
-          result.push(nodeOut);
-        }
-
-        lastWasString = _isString;
-      }
-
-      state.key = oldKey;
-
-      return result;
+    if (!Array.isArray(ast)) {
+      return (rules[ast.y].r as MarkdownToJSX.Rule['r'])!(
+        ast,
+        patchedRender,
+        state
+      );
     }
 
-    return renderRule(ast, patchedRender, state);
+    const oldKey = state.k;
+    const result = [];
+
+    // map nestedOutput over the ast, except group any text
+    // nodes together into a single string output.
+    let lastWasString = false;
+
+    for (let i = 0; i < ast.length; i++) {
+      state.k = i;
+
+      const nodeOut = patchedRender(ast[i], state);
+      const _isString = typeof nodeOut === 'string';
+
+      if (_isString && lastWasString) {
+        result[result.length - 1] += nodeOut;
+      } else if (nodeOut !== null) {
+        result.push(nodeOut);
+      }
+
+      lastWasString = _isString;
+    }
+
+    state.k = oldKey;
+
+    return result;
   };
 }
 
-function cx(...args: any[]) {
-  return args.filter(Boolean).join(' ');
-}
-
-function get(src: Object, path: string, fb?: any) {
-  let ptr = src;
-  const frags = path.split('.');
-
-  while (frags.length) {
-    ptr = (ptr as any)[frags[0]];
-
-    if (ptr === undefined) break;
-    else frags.shift();
-  }
-
-  return ptr || fb;
-}
-
-function getTag(tag: string, overrides: MarkdownToJSX.Overrides) {
-  const override = get(overrides, tag);
-
-  if (!override) return tag;
-
-  return typeof override === 'function' ||
-    (typeof override === 'object' && 'render' in override)
-    ? override
-    : get(overrides, `${tag}.component`, tag);
-}
-
-export function compiler(
-  markdown: string,
-  options: MarkdownToJSX.Options & {
-    createElement: NonNullable<MarkdownToJSX.Options['createElement']>;
-    wrapper: null;
-  }
-): ComponentChildren[];
-export function compiler(
-  markdown: string,
-  options: MarkdownToJSX.Options & {
-    createElement: NonNullable<MarkdownToJSX.Options['createElement']>;
-  }
-): JSX.Element;
 export function compiler(
   markdown: string = '',
   options: MarkdownToJSX.Options = {}
 ): JSX.Element | ComponentChildren[] {
-  options.overrides = options.overrides || {};
-  options.namedCodesToUnicode = options.namedCodesToUnicode
-    ? { ...namedCodesToUnicode, ...options.namedCodesToUnicode }
-    : namedCodesToUnicode;
-
-  const slug = options.slugify || slugify;
-  const sanitize = options.sanitizer || sanitizer;
   const createElement = options.createElement;
   if (!createElement) {
     throw new Error('markdown-to-jsx: the `createElement` option is required');
-  }
-
-  const NON_PARAGRAPH_BLOCK_SYNTAXES = [
-    BLOCKQUOTE_R,
-    CODE_BLOCK_FENCED_R,
-    CODE_BLOCK_R,
-    options.enforceAtxHeadings ? HEADING_ATX_COMPLIANT_R : HEADING_R,
-    HEADING_SETEXT_R,
-    NP_TABLE_R,
-    ORDERED_LIST_R,
-    UNORDERED_LIST_R,
-  ];
-
-  function some(regexes: RegExp[], input: string) {
-    for (let i = 0; i < regexes.length; i++) {
-      if (regexes[i].test(input)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  function matchParagraph(source: string, state: MarkdownToJSX.State) {
-    if (state.inline || state.simple) {
-      return null;
-    }
-
-    let match = '';
-    let start = 0;
-
-    while (true) {
-      const newlineIndex = source.indexOf('\n', start);
-
-      // Extract the line including the newline
-      const line = source.slice(
-        start,
-        newlineIndex === -1 ? undefined : newlineIndex + 1
-      );
-      if (some(NON_PARAGRAPH_BLOCK_SYNTAXES, line)) {
-        break;
-      }
-
-      match += line;
-
-      // Stop if line has no content (empty line)
-      if (newlineIndex === -1 || !line.trim()) {
-        break;
-      }
-
-      start = newlineIndex + 1;
-    }
-
-    const captured = trimEnd(match);
-    if (captured === '') {
-      return null;
-    }
-
-    // parseCaptureInline expects the inner content to be at index 2
-    // because index 1 is the delimiter for text formatting syntaxes
-    return [match, undefined, captured] as RegExpMatchArray;
   }
 
   // JSX custom pragma
@@ -1299,150 +932,125 @@ export function compiler(
   function h(
     // locally we always will render a known string tag
     tag: MarkdownToJSX.HTMLTags,
-    props: Parameters<MarkdownToJSX.CreateElement>[1] & {
-      className?: string;
-      id?: string;
-    },
-    ...children: any[]
+    props:
+      | (Parameters<MarkdownToJSX.CreateElement>[1] & {
+          className?: string;
+          id?: string;
+        })
+      | null,
+    ...c: any[]
   ) {
-    const overrideProps = get(options.overrides!, `${tag}.props`, {});
-
     return createElement!(
-      getTag(tag, options.overrides!),
+      tag,
       {
         ...props,
-        ...overrideProps,
-        className:
-          cx(props?.className, (overrideProps as any).className) || undefined,
+        className: (props && props.className) || undefined,
       },
-      ...children
+      ...c
     );
+  }
+
+  function renderChildren(tag: string) {
+    return (node: any, output: any, state: any) =>
+      h(tag, { key: state!.k }, output(node.c, state));
+  }
+
+  function renderVoid(tag: string) {
+    return (_: any, __: any, state: any) => h(tag, { key: state!.k });
+  }
+
+  function parseChildren(
+    capture: RegExpMatchArray,
+    parse: MarkdownToJSX.NestedParser,
+    state: MarkdownToJSX.State
+  ) {
+    return { c: parse(capture[2], state) };
   }
 
   function compile(input: string): JSX.Element | ComponentChildren[] {
     input = input.replace(FRONT_MATTER_R, '');
 
-    let inline = false;
-
-    if (options.forceInline) {
-      inline = true;
-    } else if (!options.forceBlock) {
-      /**
-       * should not contain any block-level markdown like newlines, lists, headings,
-       * thematic breaks, blockquotes, tables, etc
-       */
-      inline = SHOULD_RENDER_AS_BLOCK_R.test(input) === false;
-    }
+    /**
+     * should not contain any block-level markdown like newlines, lists, headings,
+     * thematic breaks, blockquotes, tables, etc
+     */
+    const inline =
+      !!options.forceInline || !SHOULD_RENDER_AS_BLOCK_R.test(input);
 
     const arr = emitter(
       parser(
         inline
           ? input
           : `${trimEnd(input).replace(TRIM_STARTING_NEWLINES, '')}\n\n`,
-        {
-          inline,
-        }
+        { n: inline }
       )
     ) as ComponentChildren[];
 
     while (
-      isString(arr[arr.length - 1]) &&
+      typeof arr[arr.length - 1] === 'string' &&
       !(arr[arr.length - 1] as string).trim()
     ) {
       arr.pop();
     }
 
-    if (options.wrapper === null) {
-      return arr;
-    }
-
-    const wrapper = options.wrapper || (inline ? 'span' : 'div');
-    let jsx;
-
-    if (arr.length > 1 || options.forceWrapper) {
-      jsx = arr;
-    } else if (arr.length === 1) {
-      jsx = arr[0];
-
+    if (arr.length === 1) {
+      const jsx = arr[0];
       // TODO: remove this for React 16
-      if (typeof jsx === 'string') {
-        return <span key="outer">{jsx}</span>;
-      } else {
-        return jsx as JSX.Element | ComponentChildren[];
-      }
-    } else {
-      // TODO: return null for React 16
-      jsx = null;
+      return typeof jsx === 'string' ? (
+        <span key="outer">{jsx}</span>
+      ) : (
+        (jsx as JSX.Element | ComponentChildren[])
+      );
     }
 
-    return createElement!(wrapper, { key: 'outer' }, jsx) as JSX.Element;
+    return createElement!(
+      inline ? 'span' : 'div',
+      { key: 'outer' },
+      arr.length ? arr : null
+    ) as JSX.Element;
   }
 
-  function attrStringToMap(
-    tag: MarkdownToJSX.HTMLTags,
-    str: string
-  ): Record<string, any> | null {
-    if (!str || !str.trim()) {
-      return null;
-    }
+  function attrStringToMap(str: string): Record<string, any> | null {
+    const attributes = str && str.match(ATTR_EXTRACTOR_R);
+    if (!attributes) return null;
 
-    const attributes = str.match(ATTR_EXTRACTOR_R);
-    if (!attributes) {
-      return null;
-    }
-
-    return attributes.reduce(function (map, raw) {
+    const map: Record<string, any> = {};
+    for (let i = 0; i < attributes.length; i++) {
+      const raw = attributes[i];
       const delimiterIdx = raw.indexOf('=');
 
-      if (delimiterIdx !== -1) {
-        const key = normalizeAttributeKey(raw.slice(0, delimiterIdx)).trim();
-        const value = unquote(raw.slice(delimiterIdx + 1).trim());
-
-        const mappedKey = (ATTRIBUTE_TO_JSX_PROP_MAP as any)[key] || key;
-
-        // bail out, not supported
-        if (mappedKey === 'ref') return map;
-
-        const normalizedValue = ((map as any)[mappedKey] =
-          attributeValueToJSXPropValue(tag, key, value, sanitize));
-
-        if (
-          typeof normalizedValue === 'string' &&
-          (HTML_BLOCK_ELEMENT_R.test(normalizedValue) ||
-            HTML_SELF_CLOSING_ELEMENT_R.test(normalizedValue))
-        ) {
-          (map as any)[mappedKey] = compile(normalizedValue.trim());
+      if (delimiterIdx === -1) {
+        if (raw !== 'style') {
+          map[(ATTRIBUTE_TO_JSX_PROP_MAP as any)[raw] || raw] = true;
         }
-      } else if (raw !== 'style') {
-        (map as any)[(ATTRIBUTE_TO_JSX_PROP_MAP as any)[raw] || raw] = true;
+        continue;
       }
 
-      return map;
-    }, {});
-  }
+      const key = normalizeAttributeKey(raw.slice(0, delimiterIdx)).trim();
+      const value = unquote(raw.slice(delimiterIdx + 1).trim());
+      const mappedKey = (ATTRIBUTE_TO_JSX_PROP_MAP as any)[key] || key;
 
-  if (process.env.NODE_ENV !== 'production') {
-    if (typeof markdown !== 'string') {
-      throw new Error(`markdown-to-jsx: the first argument must be
-                             a string`);
-    }
+      // bail out, not supported
+      if (mappedKey === 'ref') continue;
 
-    if (
-      Object.prototype.toString.call(options.overrides) !== '[object Object]'
-    ) {
-      throw new Error(`markdown-to-jsx: options.overrides (second argument property) must be
-                             undefined or an object literal with shape:
-                             {
-                                htmltagname: {
-                                    component: string|ReactComponent(optional),
-                                    props: object(optional)
-                                }
-                             }`);
+      const normalizedValue = (map[mappedKey] = attributeValueToJSXPropValue(
+        key,
+        value
+      ));
+
+      if (
+        typeof normalizedValue === 'string' &&
+        (HTML_BLOCK_ELEMENT_R.test(normalizedValue) ||
+          HTML_SELF_CLOSING_ELEMENT_R.test(normalizedValue))
+      ) {
+        map[mappedKey] = compile(normalizedValue.trim());
+      }
     }
+    return map;
   }
 
   const footnotes: { footnote: string; identifier: string }[] = [];
-  const refs: { [key: string]: { target: string; title: string } } = {};
+  const refs: { [key: string]: { t: string; l: string } } = {};
 
   /**
    * each rule's react() output function goes through our custom
@@ -1452,108 +1060,97 @@ export function compiler(
   // @ts-ignore
   const rules: MarkdownToJSX.Rules = {
     [RuleType.blockQuote]: {
-      _qualify: ['>'],
-      _match: blockRegex(BLOCKQUOTE_R),
-      _order: Priority.HIGH,
-      _parse(capture, parse, state) {
-        const [, alert, content] = capture[0]
-          .replace(BLOCKQUOTE_TRIM_LEFT_MULTILINE_R, '')
-          .match(BLOCKQUOTE_ALERT_R)!;
+      q: ['>'],
+      m: blockRegex(BLOCKQUOTE_R),
+      o: 1,
+      p(capture, parse, state) {
+        const [, alert, content] = BLOCKQUOTE_ALERT_R.exec(
+          capture[0].replace(BLOCKQUOTE_TRIM_LEFT_MULTILINE_R, '')
+        )!;
 
-        return {
-          alert,
-          children: parse(content, state),
-        };
+        return { alert, c: parse(content, state) };
       },
-      _render(node, output, state) {
-        const props = {
-          key: state!.key,
-        } as Record<string, unknown>;
-
-        if (node.alert) {
-          props.className =
-            'markdown-alert-' + slug(node.alert.toLowerCase(), slugify);
-        }
-
-        return h('blockquote', props, output(node.children, state));
+      r(node, output, state) {
+        return h(
+          'blockquote',
+          {
+            key: state!.k,
+            ...(node.alert && {
+              className: 'markdown-alert-' + slugify(node.alert.toLowerCase()),
+            }),
+          },
+          output(node.c, state)
+        );
       },
     },
 
     [RuleType.breakLine]: {
-      _qualify: ['  '],
-      _match: anyScopeRegex(BREAK_LINE_R),
-      _order: Priority.HIGH,
-      _parse: captureNothing,
-      _render(_, __, state) {
-        return <br key={state!.key} />;
-      },
+      q: ['  '],
+      m: anyScopeRegex(BREAK_LINE_R),
+      o: 1,
+      p: captureNothing,
+      r: renderVoid('br'),
     },
 
     [RuleType.breakThematic]: {
-      _qualify: ['--', '__', '**', '- ', '* ', '_ '],
-      _match: blockRegex(BREAK_THEMATIC_R),
-      _order: Priority.HIGH,
-      _parse: captureNothing,
-      _render(_, __, state) {
-        return <hr key={state!.key} />;
-      },
+      q: ['--', '__', '**', '- ', '* ', '_ '],
+      m: blockRegex(BREAK_THEMATIC_R),
+      o: 1,
+      p: captureNothing,
+      r: renderVoid('hr'),
     },
 
     [RuleType.codeBlock]: {
-      _qualify: ['    '],
-      _match: blockRegex(CODE_BLOCK_R),
-      _order: Priority.MAX,
-      _parse(capture /*, parse, state*/) {
+      q: ['    '],
+      m: blockRegex(CODE_BLOCK_R),
+      o: 0,
+      p(capture /*, parse, state*/) {
         return {
-          lang: undefined,
-          text: unescape(trimEnd(capture[0].replace(/^ {4}/gm, ''))),
+          x: unescape(trimEnd(capture[0].replace(/^ {4}/gm, ''))),
         };
       },
 
-      _render(node, _output, state) {
+      r(node, _output, state) {
         return (
-          <pre key={state!.key}>
-            <code
-              {...node.attrs}
-              className={node.lang ? `lang-${node.lang}` : ''}
-            >
-              {node.text}
+          <pre key={state!.k}>
+            <code {...node.v} className={node.g ? `lang-${node.g}` : ''}>
+              {node.x}
             </code>
           </pre>
         );
       },
     } as MarkdownToJSX.Rule<{
-      attrs?: ReturnType<typeof attrStringToMap>;
-      lang?: string;
-      text: string;
+      v?: ReturnType<typeof attrStringToMap>;
+      g?: string;
+      x: string;
     }>,
 
     [RuleType.codeFenced]: {
-      _qualify: ['```', '~~~'],
-      _match: blockRegex(CODE_BLOCK_FENCED_R),
-      _order: Priority.MAX,
-      _parse(capture /*, parse, state*/) {
+      q: ['```', '~~~'],
+      m: blockRegex(CODE_BLOCK_FENCED_R),
+      o: 0,
+      p(capture /*, parse, state*/) {
         return {
           // if capture[3] it's additional metadata
-          attrs: attrStringToMap('code', capture[3] || ''),
-          lang: capture[2] || undefined,
-          text: capture[4],
-          type: RuleType.codeBlock,
+          v: attrStringToMap(capture[3]),
+          g: capture[2],
+          x: capture[4],
+          y: RuleType.codeBlock,
         };
       },
     },
 
     [RuleType.codeInline]: {
-      _qualify: ['`'],
-      _match: simpleInlineRegex(CODE_INLINE_R),
-      _order: Priority.LOW,
-      _parse(capture /*, parse, state*/) {
+      q: ['`'],
+      m: simpleInlineRegex(CODE_INLINE_R),
+      o: 3,
+      p(capture /*, parse, state*/) {
         return {
-          text: unescape(capture[2]),
+          x: unescape(capture[2]),
         };
       },
-      _render(node, _output, state) {
-        return <code key={state!.key}>{node.text}</code>;
+      r(node, _output, state) {
+        return h('code', { key: state!.k }, node.x);
       },
     },
 
@@ -1561,10 +1158,10 @@ export function compiler(
      * footnotes are emitted at the end of compilation in a special <footer> block
      */
     [RuleType.footnote]: {
-      _qualify: ['[^'],
-      _match: blockRegex(FOOTNOTE_R),
-      _order: Priority.MAX,
-      _parse(capture /*, parse, state*/) {
+      q: ['[^'],
+      m: blockRegex(FOOTNOTE_R),
+      o: 0,
+      p(capture /*, parse, state*/) {
         footnotes.push({
           footnote: capture[2],
           identifier: capture[1],
@@ -1572,147 +1169,135 @@ export function compiler(
 
         return {};
       },
-      _render: renderNothing,
+      r: renderNothing,
     },
 
     [RuleType.footnoteReference]: {
-      _qualify: ['[^'],
-      _match: inlineRegex(FOOTNOTE_REFERENCE_R),
-      _order: Priority.HIGH,
-      _parse(capture /*, parse*/) {
+      q: ['[^'],
+      m: inlineRegex(FOOTNOTE_REFERENCE_R),
+      o: 1,
+      p(capture /*, parse*/) {
         return {
-          target: `#${slug(capture[1], slugify)}`,
-          text: capture[1],
+          t: `#${slugify(capture[1])}`,
+          x: capture[1],
         };
       },
-      _render(node, _output, state) {
+      r(node, _output, state) {
         return (
-          <a key={state!.key} href={sanitize(node.target, 'a', 'href')!}>
-            <sup key={state!.key}>{node.text}</sup>
+          <a key={state!.k} href={sanitizer(node.t) as string}>
+            <sup key={state!.k}>{node.x}</sup>
           </a>
         );
       },
-    } as MarkdownToJSX.Rule<{ target: string; text: string }>,
+    } as MarkdownToJSX.Rule<{ t: string; x: string }>,
 
     [RuleType.gfmTask]: {
-      _qualify: ['[ ]', '[x]'],
-      _match: inlineRegex(GFM_TASK_R),
-      _order: Priority.HIGH,
-      _parse(capture /*, parse, state*/) {
+      q: ['[ ]', '[x]'],
+      m: inlineRegex(GFM_TASK_R),
+      o: 1,
+      p(capture /*, parse, state*/) {
         return {
-          completed: capture[1].toLowerCase() === 'x',
+          d: capture[1].toLowerCase() === 'x',
         };
       },
-      _render(node, _output, state) {
+      r(node, _output, state) {
         return (
-          <input
-            checked={node.completed}
-            key={state!.key}
-            readOnly
-            type="checkbox"
-          />
+          <input checked={node.d} key={state!.k} readOnly type="checkbox" />
         );
       },
-    } as MarkdownToJSX.Rule<{ completed: boolean }>,
+    } as MarkdownToJSX.Rule<{ d: boolean }>,
 
     [RuleType.heading]: {
-      _qualify: ['#'],
-      _match: blockRegex(
-        options.enforceAtxHeadings ? HEADING_ATX_COMPLIANT_R : HEADING_R
-      ),
-      _order: Priority.HIGH,
-      _parse(capture, parse, state) {
+      q: ['#'],
+      m: blockRegex(HEADING_R),
+      o: 1,
+      p(capture, parse, state) {
         return {
-          children: parseInline(parse, capture[2], state),
-          id: slug(capture[2], slugify),
-          level: capture[1].length as MarkdownToJSX.HeadingNode['level'],
+          c: parseScoped(parse, capture[2], state, true),
+          i: slugify(capture[2]),
+          v: capture[1].length as MarkdownToJSX.HeadingNode['v'],
         };
       },
-      _render(node, output, state) {
+      r(node, output, state) {
         return h(
-          `h${node.level}`,
-          { id: node.id, key: state!.key },
-          output(node.children, state)
+          `h${node.v}`,
+          { id: node.i, key: state!.k },
+          output(node.c, state)
         );
       },
     },
 
     [RuleType.headingSetext]: {
-      _qualify: (source) => {
+      q: (source) => {
         const nlIndex = source.indexOf('\n');
         return (
           nlIndex > 0 &&
-          nlIndex < source.length - 1 &&
           (source[nlIndex + 1] === '=' || source[nlIndex + 1] === '-')
         );
       },
-      _match: blockRegex(HEADING_SETEXT_R),
-      _order: Priority.MAX,
-      _parse(capture, parse, state) {
+      m: blockRegex(HEADING_SETEXT_R),
+      o: 0,
+      p(capture, parse, state) {
         return {
-          children: parseInline(parse, capture[1], state),
-          level: capture[2] === '=' ? 1 : 2,
-          type: RuleType.heading,
+          c: parseScoped(parse, capture[1], state, true),
+          v: capture[2] === '=' ? 1 : 2,
+          y: RuleType.heading,
         };
       },
     },
 
     [RuleType.htmlComment]: {
-      _qualify: ['<!--'],
-      _match: anyScopeRegex(HTML_COMMENT_R),
-      _order: Priority.HIGH,
-      _parse() {
+      q: ['<!--'],
+      m: anyScopeRegex(HTML_COMMENT_R),
+      o: 1,
+      p() {
         return {};
       },
-      _render: renderNothing,
+      r: renderNothing,
     },
 
     [RuleType.image]: {
-      _qualify: ['!['],
-      _match: simpleInlineRegex(IMAGE_R),
-      _order: Priority.HIGH,
-      _parse(capture /*, parse, state*/) {
+      q: ['!['],
+      m: simpleInlineRegex(IMAGE_R),
+      o: 1,
+      p(capture /*, parse, state*/) {
         return {
-          alt: unescape(capture[1]),
-          target: unescape(capture[2]),
-          title: unescape(capture[3]),
+          a: unescape(capture[1]),
+          t: unescape(capture[2]),
+          l: unescape(capture[3]),
         };
       },
-      _render(node, _output, state) {
+      r(node, _output, state) {
         return (
           <img
-            key={state!.key}
-            alt={node.alt || undefined}
-            title={node.title || undefined}
-            src={sanitize(node.target, 'img', 'src')!}
+            key={state!.k}
+            alt={node.a || undefined}
+            title={node.l || undefined}
+            src={sanitizer(node.t) as string}
           />
         );
       },
     } as MarkdownToJSX.Rule<{
-      alt?: string;
-      target: string;
-      title?: string;
+      a?: string;
+      t: string;
+      l?: string;
     }>,
 
     [RuleType.link]: {
-      _qualify: ['['],
-      _match: inlineRegex(LINK_R),
-      _order: Priority.LOW,
-      _parse(capture, parse, state) {
+      q: ['['],
+      m: inlineRegex(LINK_R),
+      o: 3,
+      p(capture, parse, state) {
         return {
-          children: parseSimpleInline(parse, capture[1], state),
-          target: unescape(capture[2]),
-          title: unescape(capture[3]),
+          c: parseScoped(parse, capture[1], state, false),
+          t: unescape(capture[2]),
+          l: unescape(capture[3]),
         };
       },
-      _render(node, output, state) {
+      r(node, output, state) {
         return (
-          <a
-            key={state!.key}
-            href={sanitize(node.target, 'a', 'href')!}
-            title={node.title}
-          >
-            {output(node.children, state)}
+          <a key={state!.k} href={sanitizer(node.t) as string} title={node.l}>
+            {output(node.c, state)}
           </a>
         );
       },
@@ -1720,186 +1305,170 @@ export function compiler(
 
     // https://daringfireball.net/projects/markdown/syntax#autolink
     [RuleType.linkAngleBraceStyleDetector]: {
-      _qualify: ['<'],
-      _match: inlineRegex(LINK_AUTOLINK_R),
-      _order: Priority.MAX,
-      _parse(capture /*, parse, state*/) {
-        let target = capture[1];
-        let isEmail = false;
-
-        if (
-          target.indexOf('@') !== -1 &&
+      q: ['<'],
+      m: inlineRegex(LINK_AUTOLINK_R),
+      o: 0,
+      p(capture /*, parse, state*/) {
+        const raw = capture[1];
+        const isEmail =
+          raw.includes('@') &&
           // emails don't have protocols in them
-          target.indexOf('//') === -1
-        ) {
-          isEmail = true;
-          target = target.replace('mailto:', '');
-        }
+          !raw.includes('//');
+        const target = isEmail ? raw.replace('mailto:', '') : raw;
 
         return {
-          children: [
-            {
-              text: target,
-              type: RuleType.text,
-            },
-          ],
-          target: isEmail ? 'mailto:' + target : target,
-          type: RuleType.link,
+          c: [{ x: target, y: RuleType.text }],
+          t: isEmail ? 'mailto:' + target : target,
+          y: RuleType.link,
         };
       },
     },
 
     [RuleType.linkBareUrlDetector]: {
-      _qualify: (source) => {
-        if (options.disableAutoLink) return false;
-        return startsWith(source, 'http://') || startsWith(source, 'https://');
-      },
-      _match: inlineRegex(LINK_AUTOLINK_BARE_URL_R),
-      _order: Priority.MAX,
-      _parse(capture /*, parse, state*/) {
+      q: (source) => source.startsWith('http'),
+      m: inlineRegex(LINK_AUTOLINK_BARE_URL_R),
+      o: 0,
+      p(capture /*, parse, state*/) {
+        const target = capture[1];
         return {
-          children: [
-            {
-              text: capture[1],
-              type: RuleType.text,
-            },
-          ],
-          target: capture[1],
-          title: undefined,
-          type: RuleType.link,
+          c: [{ x: target, y: RuleType.text }],
+          t: target,
+          y: RuleType.link,
         };
       },
     },
 
     [RuleType.orderedList]: generateListRule(
       h,
-      ORDERED
+      true
     ) as MarkdownToJSX.Rule<MarkdownToJSX.OrderedListNode>,
 
     [RuleType.unorderedList]: generateListRule(
       h,
-      UNORDERED
+      false
     ) as MarkdownToJSX.Rule<MarkdownToJSX.UnorderedListNode>,
 
     [RuleType.newlineCoalescer]: {
-      _qualify: ['\n'],
-      _match: blockRegex(CONSECUTIVE_NEWLINE_R),
-      _order: Priority.LOW,
-      _parse: captureNothing,
-      _render(/*node, output, state*/) {
+      q: ['\n'],
+      m: blockRegex(CONSECUTIVE_NEWLINE_R),
+      o: 3,
+      p: captureNothing,
+      r(/*node, output, state*/) {
         return '\n';
       },
     },
 
     [RuleType.paragraph]: {
-      _match: allowInline(matchParagraph),
-      _order: Priority.LOW,
-      _parse: parseCaptureInline,
-      _render(node, output, state) {
-        return <p key={state!.key}>{output(node.children, state)}</p>;
-      },
+      m: matchParagraph,
+      o: 3,
+      p: parseCaptureInline,
+      r: renderChildren('p'),
     } as MarkdownToJSX.Rule<ReturnType<typeof parseCaptureInline>>,
 
     [RuleType.ref]: {
-      _qualify: ['['],
-      _match: inlineRegex(REFERENCE_IMAGE_OR_LINK),
-      _order: Priority.MAX,
-      _parse(capture /*, parse*/) {
+      q: ['['],
+      m: inlineRegex(REFERENCE_IMAGE_OR_LINK),
+      o: 0,
+      p(capture /*, parse*/) {
         refs[capture[1]] = {
-          target: capture[2],
-          title: capture[4],
+          t: capture[2],
+          l: capture[4],
         };
 
         return {};
       },
-      _render: renderNothing,
+      r: renderNothing,
     },
 
     [RuleType.refImage]: {
-      _qualify: ['!['],
-      _match: simpleInlineRegex(REFERENCE_IMAGE_R),
-      _order: Priority.MAX,
-      _parse(capture) {
+      q: ['!['],
+      m: simpleInlineRegex(REFERENCE_IMAGE_R),
+      o: 0,
+      p(capture) {
         return {
-          alt: capture[1] ? unescape(capture[1]) : undefined,
-          ref: capture[2],
+          a: capture[1] ? unescape(capture[1]) : undefined,
+          f: capture[2],
         };
       },
-      _render(node, _output, state) {
-        return refs[node.ref] ? (
+      r(node, _output, state) {
+        const ref = refs[node.f];
+        return ref ? (
           <img
-            key={state!.key}
-            alt={node.alt}
-            src={sanitize(refs[node.ref].target, 'img', 'src')!}
-            title={refs[node.ref].title}
+            key={state!.k}
+            alt={node.a}
+            src={sanitizer(ref.t) as string}
+            title={ref.l}
           />
         ) : null;
       },
-    } as MarkdownToJSX.Rule<{ alt?: string; ref: string }>,
+    } as MarkdownToJSX.Rule<{ a?: string; f: string }>,
 
     [RuleType.refLink]: {
-      _qualify: (source) => source[0] === '[' && source.indexOf('](') === -1,
-      _match: inlineRegex(REFERENCE_LINK_R),
-      _order: Priority.MAX,
-      _parse(capture, parse, state) {
+      q: (source) => source[0] === '[' && !source.includes(']('),
+      m: inlineRegex(REFERENCE_LINK_R),
+      o: 0,
+      p(capture, parse, state) {
         return {
-          children: parse(capture[1], state),
-          fallbackChildren: capture[0],
-          ref: capture[2],
+          c: parse(capture[1], state),
+          b: capture[0],
+          f: capture[2],
         };
       },
-      _render(node, output, state) {
-        return refs[node.ref] ? (
-          <a
-            key={state!.key}
-            href={sanitize(refs[node.ref].target, 'a', 'href')!}
-            title={refs[node.ref].title}
-          >
-            {output(node.children, state)}
+      r(node, output, state) {
+        const ref = refs[node.f];
+        return ref ? (
+          <a key={state!.k} href={sanitizer(ref.t) as string} title={ref.l}>
+            {output(node.c, state)}
           </a>
         ) : (
-          <span key={state!.key}>{node.fallbackChildren}</span>
+          <span key={state!.k}>{node.b}</span>
         );
       },
     },
 
     [RuleType.table]: {
-      _qualify: ['|'],
-      _match: blockRegex(NP_TABLE_R),
-      _order: Priority.HIGH,
-      _parse: parseTable,
-      _render(node, output, state) {
+      q: ['|'],
+      m: blockRegex(NP_TABLE_R),
+      o: 1,
+      p: parseTable,
+      r(node, output, state) {
         const table = node as MarkdownToJSX.TableNode;
-        return (
-          <table key={state!.key}>
-            <thead>
-              <tr>
-                {table.header.map(function generateHeaderCell(content, i) {
-                  return (
-                    <th key={i} style={getTableStyle(table, i)}>
-                      {output(content, state)}
-                    </th>
-                  );
-                })}
-              </tr>
-            </thead>
+        const cell = (tag: string, content: any, index: number) =>
+          h(
+            tag,
+            {
+              key: index,
+              style:
+                table.align[index] == null
+                  ? {}
+                  : { textAlign: table.align[index] },
+            },
+            output(content, state)
+          );
 
-            <tbody>
-              {table.cells.map(function generateTableRow(row, i) {
-                return (
-                  <tr key={i}>
-                    {row.map(function generateTableCell(content, c) {
-                      return (
-                        <td key={c} style={getTableStyle(table, c)}>
-                          {output(content, state)}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        return h(
+          'table',
+          { key: state!.k },
+          h(
+            'thead',
+            null,
+            h(
+              'tr',
+              null,
+              table.header.map((content, i) => cell('th', content, i))
+            )
+          ),
+          h(
+            'tbody',
+            null,
+            table.cells.map((row, i) =>
+              h(
+                'tr',
+                { key: i },
+                row.map((content, c) => cell('td', content, c))
+              )
+            )
+          )
         );
       },
     },
@@ -1909,130 +1478,103 @@ export function compiler(
       // double newlines, or double-space-newlines
       // We break on any symbol characters so that this grammar
       // is easy to extend without needing to modify this regex
-      _match: allowInline(function (source, _state) {
-        let ret;
-        if (startsWith(source, ':')) ret = SHORTCODE_R.exec(source);
-        if (ret) return ret;
-
-        return TEXT_PLAIN_R.exec(source);
-      }),
-      _order: Priority.MIN,
-      _parse(capture) {
+      m: (source) =>
+        (source[0] === ':' && SHORTCODE_R.exec(source)) ||
+        TEXT_PLAIN_R.exec(source),
+      o: 4,
+      p(capture) {
         const text = capture[0];
         return {
-          text:
-            text.indexOf('&') === -1
-              ? text
-              : text.replace(
-                  HTML_CHAR_CODE_R,
-                  (full, inner) => options.namedCodesToUnicode![inner] || full
-                ),
+          x: text.includes('&')
+            ? text.replace(
+                HTML_CHAR_CODE_R,
+                (full, inner) => (namedCodesToUnicode as any)[inner] || full
+              )
+            : text,
         };
       },
-      _render(node) {
-        return node.text;
+      r(node) {
+        return node.x;
       },
     },
 
     [RuleType.textBolded]: {
-      _qualify: ['**', '__'],
-      _match: simpleInlineRegex(TEXT_BOLD_R),
-      _order: Priority.MED,
-      _parse(capture, parse, state) {
-        return {
-          // capture[1] -> the syntax control character
-          // capture[2] -> inner content
-          children: parse(capture[2], state),
-        };
-      },
-      _render(node, output, state) {
-        return <strong key={state!.key}>{output(node.children, state)}</strong>;
-      },
+      q: ['**', '__'],
+      m: simpleInlineRegex(TEXT_BOLD_R),
+      o: 2,
+      p: parseChildren,
+      r: renderChildren('strong'),
     },
 
     [RuleType.textEmphasized]: {
-      _qualify: (source) => {
+      q: (source) => {
         const char = source[0];
         return (char === '*' || char === '_') && source[1] !== char;
       },
-      _match: simpleInlineRegex(TEXT_EMPHASIZED_R),
-      _order: Priority.LOW,
-      _parse(capture, parse, state) {
-        return {
-          // capture[1] -> opening * or _
-          // capture[2] -> inner content
-          children: parse(capture[2], state),
-        };
-      },
-      _render(node, output, state) {
-        return <em key={state!.key}>{output(node.children, state)}</em>;
-      },
+      m: simpleInlineRegex(TEXT_EMPHASIZED_R),
+      o: 3,
+      p: parseChildren,
+      r: renderChildren('em'),
     },
 
     [RuleType.textEscaped]: {
-      _qualify: ['\\'],
+      q: ['\\'],
       // We don't allow escaping numbers, letters, or spaces here so that
       // backslashes used in plain text still get rendered. But allowing
       // escaping anything else provides a very flexible escape mechanism,
       // regardless of how this grammar is extended.
-      _match: simpleInlineRegex(TEXT_ESCAPED_R),
-      _order: Priority.HIGH,
-      _parse(capture /*, parse, state*/) {
+      m: simpleInlineRegex(TEXT_ESCAPED_R),
+      o: 1,
+      p(capture /*, parse, state*/) {
         return {
-          text: capture[1],
-          type: RuleType.text,
+          x: capture[1],
+          y: RuleType.text,
         };
       },
     },
 
     [RuleType.textMarked]: {
-      _qualify: ['=='],
-      _match: simpleInlineRegex(TEXT_MARKED_R),
-      _order: Priority.LOW,
-      _parse: parseCaptureInline,
-      _render(node, output, state) {
-        return <mark key={state!.key}>{output(node.children, state)}</mark>;
-      },
+      q: ['=='],
+      m: simpleInlineRegex(TEXT_MARKED_R),
+      o: 3,
+      p: parseCaptureInline,
+      r: renderChildren('mark'),
     },
 
     [RuleType.textStrikethroughed]: {
-      _qualify: ['~~'],
-      _match: simpleInlineRegex(TEXT_STRIKETHROUGHED_R),
-      _order: Priority.LOW,
-      _parse: parseCaptureInline,
-      _render(node, output, state) {
-        return <del key={state!.key}>{output(node.children, state)}</del>;
-      },
+      q: ['~~'],
+      m: simpleInlineRegex(TEXT_STRIKETHROUGHED_R),
+      o: 3,
+      p: parseCaptureInline,
+      r: renderChildren('del'),
     },
 
     [RuleType.unfinished]: {
-      _qualify: ['[', '![', '*', '_', '~', '`'],
-      _match: inlineRegex(UNFINISHED_R),
-      _order: Priority.LOW,
-      _parse(capture, parse, state) {
+      q: ['[', '![', '*', '_', '~', '`'],
+      m: inlineRegex(UNFINISHED_R),
+      o: 3,
+      p(capture, parse, state) {
         if (capture[2] === undefined) {
           // A marker right after a word may be closing a span, like in `5*`.
           return {
-            children: /(^|\s)$/.test(state.prevCapture!)
+            c: /(^|\s)$/.test(state.p!)
               ? []
-              : [{ type: RuleType.text, text: capture[0] }],
+              : [{ y: RuleType.text, x: capture[0] }],
           };
         }
         // An image with a partial URL would request it, so it's left out.
         return {
-          children: capture[1]
-            ? []
-            : parseSimpleInline(parse, capture[2], state),
+          c: capture[1] ? [] : parseScoped(parse, capture[2], state, false),
         };
       },
-      _render(node, output, state) {
-        return output(node.children, state);
+      r(node, output, state) {
+        return output(node.c, state);
       },
     },
   };
 
   const parser = parserFor(rules);
-  const emitter = createRenderer(rules, options.renderRule);
+  const emitter = createRenderer(rules);
 
   const jsx = compile(markdown);
 
@@ -2043,9 +1585,9 @@ export function compiler(
         <footer key="footer">
           {footnotes.map(function createFootnote(def) {
             return (
-              <div id={slug(def.identifier, slugify)} key={def.identifier}>
+              <div id={slugify(def.identifier)} key={def.identifier}>
                 {def.identifier}
-                {emitter(parser(def.footnote, { inline: true }))}
+                {emitter(parser(def.footnote, { n: true }))}
               </div>
             );
           })}
@@ -2077,147 +1619,148 @@ export namespace MarkdownToJSX {
 
   export type State = {
     /** true if parsing in an inline context (subset of rules around formatting and links) */
-    inline?: boolean;
+    n?: boolean;
     /** true if in a table */
-    inTable?: boolean;
+    t?: boolean;
     /** use this for the `key` prop */
-    key?: string | number;
+    k?: string | number;
     /** true if in a list */
-    list?: boolean;
+    l?: boolean;
     /** used for lookbacks */
-    prevCapture?: string;
+    p?: string;
     /** true if parsing in inline context w/o links */
-    simple?: boolean;
+    m?: boolean;
   };
 
   export interface BlockQuoteNode {
     alert?: string;
-    children: MarkdownToJSX.ParserResult[];
-    type: typeof RuleType.blockQuote;
+    c: MarkdownToJSX.ParserResult[];
+    y: typeof RuleType.blockQuote;
   }
 
   export interface BreakLineNode {
-    type: typeof RuleType.breakLine;
+    y: typeof RuleType.breakLine;
   }
 
   export interface BreakThematicNode {
-    type: typeof RuleType.breakThematic;
+    y: typeof RuleType.breakThematic;
   }
 
   export interface CodeBlockNode {
-    type: typeof RuleType.codeBlock;
-    attrs?: Record<string, any> | null;
-    lang?: string;
-    text: string;
+    y: typeof RuleType.codeBlock;
+    v?: Record<string, any> | null;
+    g?: string;
+    x: string;
   }
 
   export interface CodeFencedNode {
-    type: typeof RuleType.codeFenced;
+    y: typeof RuleType.codeFenced;
   }
 
   export interface CodeInlineNode {
-    type: typeof RuleType.codeInline;
-    text: string;
+    y: typeof RuleType.codeInline;
+    x: string;
   }
 
   export interface FootnoteNode {
-    type: typeof RuleType.footnote;
+    y: typeof RuleType.footnote;
   }
 
   export interface FootnoteReferenceNode {
-    type: typeof RuleType.footnoteReference;
-    target: string;
-    text: string;
+    y: typeof RuleType.footnoteReference;
+    t: string;
+    x: string;
   }
 
   export interface GFMTaskNode {
-    type: typeof RuleType.gfmTask;
-    completed: boolean;
+    y: typeof RuleType.gfmTask;
+    d: boolean;
   }
 
   export interface HeadingNode {
-    type: typeof RuleType.heading;
-    children: MarkdownToJSX.ParserResult[];
-    id: string;
-    level: 1 | 2 | 3 | 4 | 5 | 6;
+    y: typeof RuleType.heading;
+    c: MarkdownToJSX.ParserResult[];
+    i: string;
+    v: 1 | 2 | 3 | 4 | 5 | 6;
   }
 
   export interface HeadingSetextNode {
-    type: typeof RuleType.headingSetext;
+    y: typeof RuleType.headingSetext;
   }
 
   export interface HTMLCommentNode {
-    type: typeof RuleType.htmlComment;
+    y: typeof RuleType.htmlComment;
   }
 
   export interface ImageNode {
-    type: typeof RuleType.image;
-    alt?: string;
-    target: string;
-    title?: string;
+    y: typeof RuleType.image;
+    a?: string;
+    t: string;
+    l?: string;
   }
 
   export interface LinkNode {
-    type: typeof RuleType.link;
-    children: MarkdownToJSX.ParserResult[];
-    target: string;
-    title?: string;
+    y: typeof RuleType.link;
+    c: MarkdownToJSX.ParserResult[];
+    t: string;
+    l?: string;
   }
 
   export interface LinkAngleBraceNode {
-    type: typeof RuleType.linkAngleBraceStyleDetector;
+    y: typeof RuleType.linkAngleBraceStyleDetector;
   }
 
   export interface LinkBareURLNode {
-    type: typeof RuleType.linkBareUrlDetector;
+    y: typeof RuleType.linkBareUrlDetector;
   }
 
   export interface LinkMailtoNode {
     // eslint-disable-next-line typescript/no-deprecated
-    type: typeof RuleType.linkMailtoDetector;
+    y: typeof RuleType.linkMailtoDetector;
   }
 
   export interface OrderedListNode {
-    type: typeof RuleType.orderedList;
-    items: MarkdownToJSX.ParserResult[][];
-    ordered: true;
+    y: typeof RuleType.orderedList;
+    m: MarkdownToJSX.ParserResult[][];
+    o: true;
     start?: number;
   }
 
   export interface UnorderedListNode {
-    type: typeof RuleType.unorderedList;
-    items: MarkdownToJSX.ParserResult[][];
-    ordered: false;
+    y: typeof RuleType.unorderedList;
+    m: MarkdownToJSX.ParserResult[][];
+    o: false;
+    start?: number;
   }
 
   export interface NewlineNode {
-    type: typeof RuleType.newlineCoalescer;
+    y: typeof RuleType.newlineCoalescer;
   }
 
   export interface ParagraphNode {
-    type: typeof RuleType.paragraph;
-    children: MarkdownToJSX.ParserResult[];
+    y: typeof RuleType.paragraph;
+    c: MarkdownToJSX.ParserResult[];
   }
 
   export interface ReferenceNode {
-    type: typeof RuleType.ref;
+    y: typeof RuleType.ref;
   }
 
   export interface ReferenceImageNode {
-    type: typeof RuleType.refImage;
-    alt?: string;
-    ref: string;
+    y: typeof RuleType.refImage;
+    a?: string;
+    f: string;
   }
 
   export interface ReferenceLinkNode {
-    type: typeof RuleType.refLink;
-    children: MarkdownToJSX.ParserResult[];
-    fallbackChildren: string;
-    ref: string;
+    y: typeof RuleType.refLink;
+    c: MarkdownToJSX.ParserResult[];
+    b: string;
+    f: string;
   }
 
   export interface TableNode {
-    type: typeof RuleType.table;
+    y: typeof RuleType.table;
     /**
      * alignment for each table column
      */
@@ -2227,41 +1770,41 @@ export namespace MarkdownToJSX {
   }
 
   export interface TableSeparatorNode {
-    type: typeof RuleType.tableSeparator;
+    y: typeof RuleType.tableSeparator;
   }
 
   export interface TextNode {
-    type: typeof RuleType.text;
-    text: string;
+    y: typeof RuleType.text;
+    x: string;
   }
 
   export interface BoldTextNode {
-    type: typeof RuleType.textBolded;
-    children: MarkdownToJSX.ParserResult[];
+    y: typeof RuleType.textBolded;
+    c: MarkdownToJSX.ParserResult[];
   }
 
   export interface ItalicTextNode {
-    type: typeof RuleType.textEmphasized;
-    children: MarkdownToJSX.ParserResult[];
+    y: typeof RuleType.textEmphasized;
+    c: MarkdownToJSX.ParserResult[];
   }
 
   export interface EscapedTextNode {
-    type: typeof RuleType.textEscaped;
+    y: typeof RuleType.textEscaped;
   }
 
   export interface MarkedTextNode {
-    type: typeof RuleType.textMarked;
-    children: MarkdownToJSX.ParserResult[];
+    y: typeof RuleType.textMarked;
+    c: MarkdownToJSX.ParserResult[];
   }
 
   export interface StrikethroughTextNode {
-    type: typeof RuleType.textStrikethroughed;
-    children: MarkdownToJSX.ParserResult[];
+    y: typeof RuleType.textStrikethroughed;
+    c: MarkdownToJSX.ParserResult[];
   }
 
   export interface UnfinishedNode {
-    type: typeof RuleType.unfinished;
-    children: MarkdownToJSX.ParserResult[];
+    y: typeof RuleType.unfinished;
+    c: MarkdownToJSX.ParserResult[];
   }
 
   export type ParserResult =
@@ -2316,13 +1859,13 @@ export namespace MarkdownToJSX {
   ) => ComponentChildren;
 
   export type Rule<TParserOutput = MarkdownToJSX.ParserResult> = {
-    _match: (
+    m: (
       source: string,
       state: MarkdownToJSX.State,
       prevCapturedString?: string
     ) => RegExpMatchArray | null;
-    _order: (typeof Priority)[keyof typeof Priority];
-    _parse: MarkdownToJSX.Parser<Omit<TParserOutput, 'type'>>;
+    o: Priority;
+    p: MarkdownToJSX.Parser<Omit<TParserOutput, 'y'>>;
     /**
      * Optional fast check that can quickly determine if this rule
      * should even be attempted. Should check the start of the source string
@@ -2332,10 +1875,8 @@ export namespace MarkdownToJSX {
      * @param state Current parser state
      * @returns true if the rule should be attempted, false to skip
      */
-    _qualify?:
-      | string[]
-      | ((source: string, state: MarkdownToJSX.State) => boolean);
-    _render?: (
+    q?: string[] | ((source: string, state: MarkdownToJSX.State) => boolean);
+    r?: (
       node: TParserOutput,
       /**
        * Continue rendering AST nodes if applicable.
@@ -2346,9 +1887,9 @@ export namespace MarkdownToJSX {
   };
 
   export type Rules = {
-    [K in ParserResult['type']]: K extends typeof RuleType.table
-      ? Rule<Extract<ParserResult, { type: K | typeof RuleType.paragraph }>>
-      : Rule<Extract<ParserResult, { type: K }>>;
+    [K in ParserResult['y']]: K extends typeof RuleType.table
+      ? Rule<Extract<ParserResult, { y: K | typeof RuleType.paragraph }>>
+      : Rule<Extract<ParserResult, { y: K }>>;
   };
 
   export type Override =
@@ -2371,7 +1912,7 @@ export namespace MarkdownToJSX {
     createElement: (
       tag: Parameters<CreateElement>[0],
       props: Record<string, any>,
-      ...children: ComponentChildren[]
+      ...c: ComponentChildren[]
     ) => ComponentChildren;
 
     /**
@@ -2401,7 +1942,7 @@ export namespace MarkdownToJSX {
 
     /**
      * Forces the compiler to wrap results, even if there is only a single
-     * child or no children.
+     * child or no c.
      */
     forceWrapper: boolean;
 
@@ -2439,10 +1980,10 @@ export namespace MarkdownToJSX {
      *
      * ```
      * renderRule(next, node, renderChildren, state) {
-     *   if (node.type === RuleType.codeBlock && node.lang === 'latex') {
+     *   if (node.y === RuleType.codeBlock && node.g === 'latex') {
      *     return (
-     *       <TeX as="div" key={state.key}>
-     *         {String.raw`${node.text}`}
+     *       <TeX as="div" key={state.k}>
+     *         {String.raw`${node.x}`}
      *       </TeX>
      *     )
      *   }
@@ -2458,9 +1999,9 @@ export namespace MarkdownToJSX {
     renderRule: (
       /** Resume normal processing, call this function as a fallback if you are not returning custom JSX. */
       next: () => ComponentChildren,
-      /** the current AST node, use `RuleType` against `node.type` for identification */
+      /** the current AST node, use `RuleType` against `node.y` for identification */
       node: ParserResult,
-      /** use as `renderChildren(node.children)` for block nodes */
+      /** use as `renderChildren(node.c)` for block nodes */
       renderChildren: RuleOutput,
       /** contains `key` which should be supplied to the topmost JSX element */
       state: State
@@ -2483,7 +2024,7 @@ export namespace MarkdownToJSX {
 
     /**
      * Declare the type of the wrapper to be used when there are multiple
-     * children to render. Set to `null` to get an array of children back
+     * c to render. Set to `null` to get an array of c back
      * without any wrapper, or use `React.Fragment` to get a React element
      * that won't show up in the DOM.
      */
