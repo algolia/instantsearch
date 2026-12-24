@@ -184,7 +184,7 @@ const BLOCKQUOTE_ALERT_R = /^(?:\[!([^\]]*)\]\n)?([\s\S]*)/;
 const BREAK_LINE_R = /^ {2,}\n/;
 const BREAK_THEMATIC_R = /^(?:([-*_])( *\1){2,}) *(?:\n *)+\n/;
 const CODE_BLOCK_FENCED_R =
-  /^ {0,3}(`{3,}|~{3,}) *(\S+)? *([^\n]*)?\n([\s\S]*?)(?:\1\n?|$)/;
+  /^ {0,3}(`{3,}|~{3,}) *(\S+)? *([^\n]*)?\n((?:(?! {0,3}\1[ \t]*(?:\n|$))[^\n]*\n)*)(?: {0,3}\1[ \t]*(?:\n|$)|([\s\S]*))/;
 const CODE_BLOCK_R = /^(?: {4}[^\n]+\n*)+(?:\n *)+\n?/;
 const CODE_INLINE_R = /^(`+)((?:\\`|(?!\1)[\s\S])+)(?:\1|$)/;
 const CONSECUTIVE_NEWLINE_R = /^(?:\n *)*\n/;
@@ -224,7 +224,7 @@ const CONSECUTIVE_NEWLINE_R = /^(?:\n *)*\n/;
 const FOOTNOTE_R = /^\[\^([^\]]+)](:(.*)((\n+ {4,}.*)|(\n(?!\[\^).+))*)/;
 
 const FOOTNOTE_REFERENCE_R = /^\[\^([^\]]+)]/;
-const FRONT_MATTER_R = /^---[ \t]*\n[^\r\u2028\u2029]*\n---[ \t]*\n/;
+const FRONT_MATTER_R = /^---[ \t]*\n[^\r\u2028\u2029]*?\n---[ \t]*\n/;
 const GFM_TASK_R = /^\s*?\[(x|\s)\]/;
 const HEADING_R = /^ *(#{1,6}) *([^\n]+?)(?: +#*)?(?:\n *)*(?:\n|$)/;
 const HEADING_SETEXT_R = /^([^\n]+)\n *([=-])\2{2,} *\n/;
@@ -1134,7 +1134,7 @@ export function compiler(
           // if capture[3] it's additional metadata
           v: attrStringToMap(capture[3]),
           g: capture[2],
-          x: capture[4],
+          x: (capture[4] || '') + (capture[5] || ''),
           y: RuleType.codeBlock,
         };
       },

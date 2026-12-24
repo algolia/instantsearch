@@ -89,6 +89,32 @@ describe('vendored markdown-to-jsx', () => {
     expect(renderMarkdown(markdown)).toContain('title: visible');
   });
 
+  test('only closes fenced code blocks at the start of a line', () => {
+    const html = renderMarkdown(
+      '```js\nconst marker = "```";\nconst next = 1;\n```\nAfter'
+    );
+
+    expect(html).toContain(
+      'const marker = &quot;```&quot;;'.replace(/&quot;/g, '"')
+    );
+    expect(html).toContain('const next = 1;');
+    expect(html).toContain('After');
+  });
+
+  test('renders empty fenced code blocks', () => {
+    expect(renderMarkdown('```\n```')).toContain('<pre><code></code></pre>');
+  });
+
+  test('strips only the first front matter block', () => {
+    const html = renderMarkdown(
+      '---\ntitle: hidden\n---\nBody\n\n---\n\nAfter'
+    );
+
+    expect(html).not.toContain('hidden');
+    expect(html).toContain('Body');
+    expect(html).toContain('<hr');
+  });
+
   test('renders alert blockquotes', () => {
     expect(renderMarkdown('> [!NOTE]\n> hi')).toContain(
       '<blockquote class="markdown-alert-note">'
