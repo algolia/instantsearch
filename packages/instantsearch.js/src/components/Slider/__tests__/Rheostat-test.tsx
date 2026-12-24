@@ -59,6 +59,47 @@ describe('Rheostat', () => {
     });
   });
 
+  it('does not revalidate handles when releasing without snapping', async () => {
+    const onChange = jest.fn();
+    const container = renderRheostat({
+      values: [50, 50],
+      snap: false,
+      onChange,
+    });
+    const root = container.querySelector('.rheostat') as HTMLElement;
+    const handle = container.querySelector(
+      '[data-handle-key="0"]'
+    ) as HTMLElement;
+    root.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        right: 100,
+        bottom: 10,
+        width: 100,
+        height: 10,
+      }) as DOMRect;
+    Object.defineProperty(handle, 'clientWidth', {
+      value: 10,
+      configurable: true,
+    });
+
+    handle.dispatchEvent(
+      new MouseEvent('mousedown', { clientX: 50, bubbles: true })
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    document.dispatchEvent(
+      new MouseEvent('mouseup', { clientX: 50, bubbles: true })
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(onChange).toHaveBeenLastCalledWith({
+      min: 0,
+      max: 100,
+      values: [50, 50],
+    });
+  });
+
   it('advances from the first snap point with the keyboard', async () => {
     const onChange = jest.fn();
     const container = renderRheostat({

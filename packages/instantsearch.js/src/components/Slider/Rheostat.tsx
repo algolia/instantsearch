@@ -380,8 +380,12 @@ class Rheostat extends Component<Props, State> {
     document.removeEventListener('touchmove', this.handleTouchSlide, false);
     document.removeEventListener('mousemove', this.handleMouseSlide, false);
 
-    const positionPercent = this.getSnapPosition(this.state.handlePos[idx!]);
-    this.slideTo(idx!, positionPercent, () => this.fireChangeEvent());
+    if (this.props.snap) {
+      const positionPercent = this.getSnapPosition(this.state.handlePos[idx!]);
+      this.slideTo(idx!, positionPercent, () => this.fireChangeEvent());
+    } else {
+      this.fireChangeEvent();
+    }
   };
 
   private handleClick = (ev: MouseEvent) => {
