@@ -319,6 +319,36 @@ describe('collectChatRecords', () => {
     });
   });
 
+  test('replays later messages when an earlier message is replaced', () => {
+    const store = createChatRecordsStore();
+    const later = assistantMessage('2', [
+      searchPart('search-2', [{ objectID: '1', name: 'Newer' }]),
+    ]);
+
+    collectChatRecords(
+      [
+        assistantMessage('1', [
+          searchPart('search-1', [{ objectID: '1', name: 'Older' }]),
+        ]),
+        later,
+      ],
+      store
+    );
+
+    collectChatRecords(
+      [
+        assistantMessage('1', [
+          searchPart('search-1', [{ objectID: '1', name: 'Rewritten' }]),
+        ]),
+        later,
+      ],
+      store
+    );
+
+    // The unchanged later message still wins over its rewritten predecessor.
+    expect(store.get('1')).toEqual({ objectID: '1', name: 'Newer' });
+  });
+
   test('keeps records of a message that is no longer in the conversation', () => {
     // A regenerated turn drops its search call, but the record stays resolvable
     // until a newer call replaces it.

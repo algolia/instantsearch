@@ -557,9 +557,10 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
   private replaceMessage(
     index: number,
     message: TUIMessage,
-    response?: ResponseRecord
+    response?: ResponseRecord,
+    skipSnapshot = true
   ): TUIMessage {
-    this.state.replaceMessage(index, message, true);
+    this.state.replaceMessage(index, message, skipSnapshot);
     const canonicalMessage = this.messages[index] ?? message;
     if (
       response &&
@@ -606,7 +607,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       ...message,
       parts: updatedParts,
     } as TUIMessage;
-    this.replaceMessage(messageIndex, updatedMessage, response);
+    this.replaceMessage(messageIndex, updatedMessage, response, false);
     return true;
   }
 
@@ -1809,7 +1810,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                   data: (chunk as any).data,
                 };
 
-                setPart(-1, dataPart);
+                setPart(-1, this.state.snapshot(dataPart));
 
                 // Trigger onData callback
                 if (this.onData) {

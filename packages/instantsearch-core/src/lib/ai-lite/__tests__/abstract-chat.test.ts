@@ -111,6 +111,7 @@ function createTestSetup(
     onToolCall,
     onFinish,
     onError,
+    onData,
     sendAutomaticallyWhen,
     resolveCancelledToolOutput,
     state = new InMemoryChatState(),
@@ -129,6 +130,7 @@ function createTestSetup(
     ) => void | Promise<void>;
     onFinish?: ChatOnFinishCallback<UIMessage>;
     onError?: ChatOnErrorCallback;
+    onData?: ChatInit<UIMessage>['onData'];
     sendAutomaticallyWhen?: (options: {
       messages: UIMessage[];
     }) => boolean | PromiseLike<boolean>;
@@ -169,6 +171,7 @@ function createTestSetup(
     onError,
     onFinish,
     onToolCall,
+    onData,
     sendAutomaticallyWhen,
     resolveCancelledToolOutput,
   });
@@ -2712,6 +2715,72 @@ describe('AbstractChat.processStreamWithCallbacks', () => {
         state: 'output-available',
         output: { owner: 'new' },
       });
+    });
+
+    it('isolates addToolResult output from later caller mutations', async () => {
+      const setup = createTestSetup({
+        state: new RuntimeChatState<UIMessage>('test-chat', [], false),
+        chunks: [
+          startChunk('assistant-1'),
+          {
+            type: 'tool-input-available',
+            toolName: 'search',
+            toolCallId: 'call-1',
+            input: { q: 'phone' },
+          },
+          finishChunk(),
+        ],
+        onToolCall: () => undefined,
+        sendAutomaticallyWhen: () => false,
+      });
+      const output = {
+        hits: [{ objectID: '1', name: 'Original' }],
+      };
+
+      await setup.chat.sendMessage({ text: 'search' });
+      await setup.chat.addToolResult({
+        tool: 'search',
+        toolCallId: 'call-1',
+        output,
+      });
+
+      output.hits[0].name = 'Mutated';
+
+      expect(assistantToolPart(setup.state, 'call-1')).toMatchObject({
+        state: 'output-available',
+        output: { hits: [{ objectID: '1', name: 'Original' }] },
+      });
+    });
+
+    it('isolates data parts from mutations made in onData', async () => {
+      const onData = jest.fn((dataPart: any) => {
+        dataPart.data.value = 'Mutated';
+        dataPart.data.extra = true;
+      });
+      const setup = createTestSetup({
+        state: new RuntimeChatState<UIMessage>('test-chat', [], false),
+        chunks: [
+          startChunk('assistant-1'),
+          {
+            type: 'data-custom',
+            id: 'data-1',
+            data: { value: 'Original' },
+          } as UIMessageChunk,
+          finishChunk(),
+        ],
+        onData,
+      });
+
+      await setup.chat.sendMessage({ text: 'hi' });
+
+      expect(onData).toHaveBeenCalled();
+      expect(messageById(setup.state, 'assistant-1').parts).toEqual([
+        {
+          type: 'data-custom',
+          id: 'data-1',
+          data: { value: 'Original' },
+        },
+      ]);
     });
 
     it('keeps identifier-only results available when state snapshots messages', async () => {

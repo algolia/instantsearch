@@ -103,42 +103,70 @@ function selectedRecords(message: ChatMessageBase): ChatRecord[] {
  * Later messages win per `objectID`, so a record the agent re-fetched after the
  * selection replaces the selected copy.
  */
-type CollectState = { records: ChatRecords; seen: WeakSet<ChatMessageBase> };
+type CollectState = {
+  records: ChatRecords;
+  messages: ChatMessageBase[];
+};
 
 const collectStates = new WeakMap<ChatRecordsStore, CollectState>();
+
+function collectMessageRecords(
+  message: ChatMessageBase,
+  store: ChatRecordsStore
+): void {
+  store.merge(selectedRecords(message));
+
+  message.parts.forEach((part) => {
+    if (!isPartTool(part) || part.state !== 'output-available') {
+      return;
+    }
+
+    const { hits } = (part.output ?? {}) as { hits?: ChatRecord[] };
+
+    if (Array.isArray(hits)) {
+      store.merge(hits);
+    }
+  });
+}
 
 export function collectChatRecords(
   messages: ChatMessageBase[] | undefined,
   store: ChatRecordsStore = createChatRecordsStore()
 ): ChatRecordsStore {
+  if (!messages) {
+    return store;
+  }
+
   const currentRecords = store.getAll();
   let state = collectStates.get(store);
   if (!state || state.records !== currentRecords) {
-    state = { records: currentRecords, seen: new WeakSet() };
+    state = { records: currentRecords, messages: [] };
     collectStates.set(store, state);
   }
-  const { seen } = state;
 
-  messages?.forEach((message) => {
-    if (seen.has(message)) {
-      return;
-    }
-    seen.add(message);
+  const previousMessages = state.messages;
+  const commonLength = Math.min(previousMessages.length, messages.length);
+  let firstChanged = 0;
+  while (
+    firstChanged < commonLength &&
+    previousMessages[firstChanged] === messages[firstChanged]
+  ) {
+    firstChanged += 1;
+  }
 
-    store.merge(selectedRecords(message));
+  if (
+    firstChanged === messages.length &&
+    messages.length === previousMessages.length
+  ) {
+    return store;
+  }
 
-    message.parts.forEach((part) => {
-      if (!isPartTool(part) || part.state !== 'output-available') {
-        return;
-      }
-
-      const { hits } = (part.output ?? {}) as { hits?: ChatRecord[] };
-
-      if (Array.isArray(hits)) {
-        store.merge(hits);
-      }
-    });
-  });
+  // Replay every message from the first changed one so later messages keep
+  // precedence after an earlier message is replaced.
+  for (let index = firstChanged; index < messages.length; index += 1) {
+    collectMessageRecords(messages[index], store);
+  }
+  state.messages = messages.slice();
 
   return store;
 }
