@@ -76,6 +76,19 @@ describe('vendored markdown-to-jsx', () => {
     expect(html).toContain('&lt;b&gt;hi&lt;/b&gt;');
   });
 
+  test('strips valid front matter', () => {
+    expect(renderMarkdown('---\ntitle: hidden\n---\nBody')).not.toContain(
+      'hidden'
+    );
+  });
+
+  test.each([
+    ['carriage returns', '---\ntitle: visible\r\n---\nBody'],
+    ['unicode line separators', '---\ntitle: visible\u2028\n---\nBody'],
+  ])('keeps front-matter-looking text containing %s', (_, markdown) => {
+    expect(renderMarkdown(markdown)).toContain('title: visible');
+  });
+
   test('renders alert blockquotes', () => {
     expect(renderMarkdown('> [!NOTE]\n> hi')).toContain(
       '<blockquote class="markdown-alert-note">'

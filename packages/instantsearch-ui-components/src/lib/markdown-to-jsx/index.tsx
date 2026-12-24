@@ -6,7 +6,7 @@
  * and extensible parsing infra... without it, half of the
  * optimizations here wouldn't be feasible. 🙏🏼
  */
-import type { ComponentChildren, ElementType, Pragma } from '../../types';
+import type { ComponentChildren, Pragma } from '../../types';
 
 /**
  * Analogous to `node.y`. Please note that the values here may change at any time,
@@ -224,7 +224,7 @@ const CONSECUTIVE_NEWLINE_R = /^(?:\n *)*\n/;
 const FOOTNOTE_R = /^\[\^([^\]]+)](:(.*)((\n+ {4,}.*)|(\n(?!\[\^).+))*)/;
 
 const FOOTNOTE_REFERENCE_R = /^\[\^([^\]]+)]/;
-const FRONT_MATTER_R = /^---[ \t]*\n[\s\S]*\n---[ \t]*\n/;
+const FRONT_MATTER_R = /^---[ \t]*\n[^\r\u2028\u2029]*\n---[ \t]*\n/;
 const GFM_TASK_R = /^\s*?\[(x|\s)\]/;
 const HEADING_R = /^ *(#{1,6}) *([^\n]+?)(?: +#*)?(?:\n *)*(?:\n|$)/;
 const HEADING_SETEXT_R = /^([^\n]+)\n *([=-])\2{2,} *\n/;
@@ -1601,18 +1601,6 @@ export function compiler(
 
 // eslint-disable-next-line typescript/no-namespace
 export namespace MarkdownToJSX {
-  /**
-   * RequireAtLeastOne<{ ... }> <- only requires at least one key
-   */
-  type RequireAtLeastOne<T, TKeys extends keyof T = keyof T> = Pick<
-    T,
-    Exclude<keyof T, TKeys>
-  > &
-    {
-      [K in TKeys]-?: Required<Pick<T, K>> &
-        Partial<Pick<T, Exclude<TKeys, K>>>;
-    }[TKeys];
-
   export type CreateElement = Pragma;
 
   export type HTMLTags = string;
@@ -1892,19 +1880,6 @@ export namespace MarkdownToJSX {
       : Rule<Extract<ParserResult, { y: K }>>;
   };
 
-  export type Override =
-    | RequireAtLeastOne<{
-        component: ElementType;
-        props: Object;
-      }>
-    | ElementType;
-
-  export type Overrides = {
-    [tag in HTMLTags]?: Override;
-  } & {
-    [customComponent: string]: Override;
-  };
-
   export type Options = Partial<{
     /**
      * Ultimate control over the output of all rendered JSX.
@@ -1916,118 +1891,8 @@ export namespace MarkdownToJSX {
     ) => ComponentChildren;
 
     /**
-     * The library automatically generates an anchor tag for bare URLs included in the markdown
-     * document, but this behavior can be disabled if desired.
-     */
-    disableAutoLink: boolean;
-
-    /**
-     * Forces the compiler to have space between hash sign and the header text which
-     * is explicitly stated in the most of the markdown specs.
-     * https://github.github.com/gfm/#atx-heading
-     * `The opening sequence of # characters must be followed by a space or by the end of line.`
-     */
-    enforceAtxHeadings: boolean;
-
-    /**
-     * Forces the compiler to always output content with a block-level wrapper
-     * (`<p>` or any block-level syntax your markdown already contains.)
-     */
-    forceBlock: boolean;
-
-    /**
      * Forces the compiler to always output content with an inline wrapper (`<span>`)
      */
     forceInline: boolean;
-
-    /**
-     * Forces the compiler to wrap results, even if there is only a single
-     * child or no c.
-     */
-    forceWrapper: boolean;
-
-    /**
-     * Supply additional HTML entity: unicode replacement mappings.
-     *
-     * Pass only the inner part of the entity as the key,
-     * e.g. `&le;` -> `{ "le": "\u2264" }`
-     *
-     * By default
-     * the following entities are replaced with their unicode equivalents:
-     *
-     * ```
-     * &amp;
-     * &apos;
-     * &gt;
-     * &lt;
-     * &nbsp;
-     * &quot;
-     * ```
-     */
-    namedCodesToUnicode: {
-      [key: string]: string;
-    };
-
-    /**
-     * Selectively control the output of particular HTML tags as they would be
-     * emitted by the compiler.
-     */
-    overrides: Overrides;
-
-    /**
-     * Allows for full control over rendering of particular rules.
-     * For example, to implement a LaTeX renderer such as `react-katex`:
-     *
-     * ```
-     * renderRule(next, node, renderChildren, state) {
-     *   if (node.y === RuleType.codeBlock && node.g === 'latex') {
-     *     return (
-     *       <TeX as="div" key={state.k}>
-     *         {String.raw`${node.x}`}
-     *       </TeX>
-     *     )
-     *   }
-     *
-     *   return next();
-     * }
-     * ```
-     *
-     * Thar be dragons obviously, but you can do a lot with this
-     * (have fun!) To see how things work internally, check the `render`
-     * method in source for a particular rule.
-     */
-    renderRule: (
-      /** Resume normal processing, call this function as a fallback if you are not returning custom JSX. */
-      next: () => ComponentChildren,
-      /** the current AST node, use `RuleType` against `node.y` for identification */
-      node: ParserResult,
-      /** use as `renderChildren(node.c)` for block nodes */
-      renderChildren: RuleOutput,
-      /** contains `key` which should be supplied to the topmost JSX element */
-      state: State
-    ) => ComponentChildren;
-
-    /**
-     * Override the built-in sanitizer function for URLs, etc if desired. The built-in version is available as a library export called `sanitizer`.
-     */
-    sanitizer: (
-      value: string,
-      tag: HTMLTags,
-      attribute: string
-    ) => string | null;
-
-    /**
-     * Override normalization of non-URI-safe characters for use in generating
-     * HTML IDs for anchor linking purposes.
-     */
-    slugify: (input: string, defaultFn: (input: string) => string) => string;
-
-    /**
-     * Declare the type of the wrapper to be used when there are multiple
-     * c to render. Set to `null` to get an array of c back
-     * without any wrapper, or use `React.Fragment` to get a React element
-     * that won't show up in the DOM.
-     */
-    wrapper: ElementType | null;
   }>;
 }
