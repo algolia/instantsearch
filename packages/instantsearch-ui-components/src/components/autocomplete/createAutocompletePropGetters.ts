@@ -134,7 +134,12 @@ export function createAutocompletePropGetters({
     id,
   }: Parameters<UsePropGetters<TItem>>[0]): ReturnType<UsePropGetters<TItem>> {
     const internalId = useId();
-    const getElementId = createGetElementId(id ?? internalId);
+    const getElementId = useMemo(
+      () =>
+        (...suffixes: Array<string | number>) =>
+          `autocomplete${id ?? internalId}${suffixes.join(':')}`,
+      [id, internalId]
+    );
     const inputRef = useRef<HTMLInputElement | null>(null);
     const rootRef = useRef<HTMLDivElement | null>(null);
     const [isOpen, setIsOpen] = useState(autoFocus);
@@ -142,20 +147,50 @@ export function createAutocompletePropGetters({
       string | undefined
     >(undefined);
 
-    const { items, itemsIds } = useMemo(
-      () => buildItems({ indices, indicesConfig, getElementId }),
-      [indices, indicesConfig, getElementId]
-    );
+    const { items, itemsIds } = useMemo(() => {
+      const itemsIds: string[] = [];
+      const items = new Map<
+        string,
+        { item: TItem; config: AutocompleteIndexConfig<TItem> }
+      >();
+
+      for (let i = 0; i < indices.length; i++) {
+        const currentIndexConfig = indicesConfig.find(
+          (config) => config.indexName === indices[i].indexName
+        );
+        const hits = indices[i]?.hits || [];
+
+        for (let position = 0; position < hits.length; position++) {
+          const itemId = getElementId(
+            'item',
+            currentIndexConfig?.indexName || indices[i].indexName,
+            position
+          );
+          items.set(itemId, {
+            item: hits[position] as TItem,
+            config: currentIndexConfig!,
+          });
+          itemsIds.push(itemId);
+        }
+      }
+      return { items, itemsIds };
+    }, [indices, indicesConfig, getElementId]);
 
     useEffect(() => {
       // In detached mode, we don't close the panel on body click
       // because the overlay handles closing
       if (isDetached) {
-        return () => {};
+        return;
       }
 
       const onBodyClick = (event: MouseEvent) => {
-        const root = unwrapRef(rootRef);
+        const currentRoot = rootRef.current;
+        const root =
+          currentRoot &&
+          typeof currentRoot === 'object' &&
+          'base' in currentRoot
+            ? (currentRoot.base as HTMLDivElement)
+            : currentRoot;
         // The path is captured at dispatch, so it still includes the root when
         // the clicked node was re-rendered away by its own click handler.
         if (root && event.composedPath().includes(root)) {
@@ -171,21 +206,6 @@ export function createAutocompletePropGetters({
         document.body.removeEventListener('click', onBodyClick);
       };
     }, [rootRef, isDetached]);
-
-    const getNextActiveDescendant = (key: string): string | undefined => {
-      switch (key) {
-        case 'ArrowUp': {
-          const prevIndex = itemsIds.indexOf(activeDescendant || '') - 1;
-          return itemsIds[prevIndex] || itemsIds[itemsIds.length - 1];
-        }
-        case 'ArrowDown': {
-          const nextIndex = itemsIds.indexOf(activeDescendant || '') + 1;
-          return itemsIds[nextIndex] || itemsIds[0];
-        }
-        default:
-          return undefined;
-      }
-    };
 
     const submit = (
       override: {
@@ -254,7 +274,11 @@ export function createAutocompletePropGetters({
             case 'ArrowDown': {
               setIsOpen(true);
 
-              const nextActiveDescendant = getNextActiveDescendant(event.key)!;
+              const currentIndex = itemsIds.indexOf(activeDescendant || '');
+              const nextActiveDescendant =
+                event.key === 'ArrowUp'
+                  ? itemsIds[currentIndex - 1] || itemsIds[itemsIds.length - 1]
+                  : itemsIds[currentIndex + 1] || itemsIds[0];
               setActiveDescendant(nextActiveDescendant);
               document
                 .getElementById(nextActiveDescendant)
@@ -331,56 +355,4 @@ export function createAutocompletePropGetters({
       },
     };
   };
-}
-
-function buildItems<TItem extends BaseHit>({
-  indices,
-  indicesConfig,
-  getElementId,
-}: Pick<Parameters<UsePropGetters<TItem>>[0], 'indices' | 'indicesConfig'> & {
-  getElementId: ReturnType<typeof createGetElementId>;
-}) {
-  const itemsIds = [];
-  const items = new Map<
-    string,
-    { item: TItem; config: AutocompleteIndexConfig<TItem> }
-  >();
-
-  for (let i = 0; i < indices.length; i++) {
-    const currentIndexConfig = indicesConfig.find(
-      (config) => config.indexName === indices[i].indexName
-    );
-
-    const hits = indices[i]?.hits || [];
-
-    for (let position = 0; position < hits.length; position++) {
-      const itemId = getElementId(
-        'item',
-        currentIndexConfig?.indexName || indices[i].indexName,
-        position
-      );
-      items.set(itemId, {
-        item: hits[position] as TItem,
-        config: currentIndexConfig!,
-      });
-      itemsIds.push(itemId);
-    }
-  }
-  return { items, itemsIds };
-}
-
-function createGetElementId(autocompleteId: string) {
-  return function getElementId(...suffixes: Array<string | number>) {
-    const prefix = 'autocomplete';
-    return `${prefix}${autocompleteId}${suffixes.join(':')}`;
-  };
-}
-
-/**
- * Returns the framework-agnostic value of a ref.
- */
-function unwrapRef<TType>(ref: { current: TType | null }): TType | null {
-  return ref.current && typeof ref.current === 'object' && 'base' in ref.current
-    ? (ref.current.base as TType) // Preact
-    : ref.current; // React
 }
