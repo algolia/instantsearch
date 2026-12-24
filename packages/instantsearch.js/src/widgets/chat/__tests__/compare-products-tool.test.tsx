@@ -51,7 +51,7 @@ const createToolProps = (): ClientSideToolComponentProps => {
     context: {
       messages,
       status: 'ready',
-      phase: 'idle',
+      turnPhase: 'idle',
       hasActiveReasoning: false,
       isBusy: false,
       showLoader: false,

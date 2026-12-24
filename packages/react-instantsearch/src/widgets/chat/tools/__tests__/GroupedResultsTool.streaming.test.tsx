@@ -118,7 +118,7 @@ function renderFrame(part: ClientSideToolComponentProps['context']['message']) {
       context={{
         messages,
         status: 'streaming',
-        phase: 'calling-tool',
+        turnPhase: 'calling-tool',
         hasActiveReasoning: false,
         isBusy: true,
         showLoader: false,

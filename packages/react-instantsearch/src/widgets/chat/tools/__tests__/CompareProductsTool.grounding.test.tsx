@@ -31,7 +31,7 @@ type ToolMessage = ClientSideToolComponentProps['context']['message'];
 const metadata: ChatComponentContext = {
   messages: [],
   status: 'ready',
-  phase: 'idle',
+  turnPhase: 'idle',
   hasActiveReasoning: false,
   isBusy: false,
   showLoader: false,

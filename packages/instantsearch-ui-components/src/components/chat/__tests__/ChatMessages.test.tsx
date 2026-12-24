@@ -333,7 +333,7 @@ describe('ChatMessages', () => {
         indexUiState={{}}
         setIndexUiState={jest.fn()}
         status="streaming"
-        turnState={{ phase: 'ran-tool', showLoader: false }}
+        turnState={{ turnPhase: 'ran-tool', showLoader: false }}
         assistantMessageProps={{ showReasoning: true }}
         tools={{}}
         onReload={jest.fn()}
@@ -366,7 +366,7 @@ describe('ChatMessages', () => {
         indexUiState={{}}
         setIndexUiState={jest.fn()}
         status="streaming"
-        turnState={{ phase: 'ran-tool' }}
+        turnState={{ turnPhase: 'ran-tool' }}
         assistantMessageProps={{ showReasoning: true }}
         tools={{}}
         onReload={jest.fn()}
@@ -436,7 +436,7 @@ describe('ChatMessages', () => {
         indexUiState={{}}
         setIndexUiState={jest.fn()}
         status="streaming"
-        turnState={{ phase: 'ran-tool', showLoader: false }}
+        turnState={{ turnPhase: 'ran-tool', showLoader: false }}
         assistantMessageProps={{ showReasoning: true }}
         tools={{}}
         onReload={jest.fn()}
@@ -485,7 +485,7 @@ describe('ChatMessages', () => {
           indexUiState={{}}
           setIndexUiState={jest.fn()}
           status="streaming"
-          turnState={{ phase: 'calling-tool', showLoader: true }}
+          turnState={{ turnPhase: 'calling-tool', showLoader: true }}
           tools={{ test_tool: createTool(() => false) }}
           onReload={jest.fn()}
           onClose={jest.fn()}
@@ -503,7 +503,7 @@ describe('ChatMessages', () => {
           indexUiState={{}}
           setIndexUiState={jest.fn()}
           status="streaming"
-          turnState={{ phase: 'calling-tool', showLoader: false }}
+          turnState={{ turnPhase: 'calling-tool', showLoader: false }}
           tools={{ test_tool: createTool() }}
           onReload={jest.fn()}
           onClose={jest.fn()}
@@ -535,7 +535,7 @@ describe('ChatMessages', () => {
           indexUiState={indexUiState}
           setIndexUiState={jest.fn()}
           status="streaming"
-          turnState={{ phase: 'calling-tool' }}
+          turnState={{ turnPhase: 'calling-tool' }}
           tools={{
             test_tool: { ...createTool(shouldRender), layoutComponent },
           }}
@@ -549,7 +549,7 @@ describe('ChatMessages', () => {
       expect(context).toEqual(
         expect.objectContaining({
           status: 'streaming',
-          phase: 'calling-tool',
+          turnPhase: 'calling-tool',
           message: toolMessage.parts[0],
           parentMessage: toolMessage,
         })
@@ -561,7 +561,7 @@ describe('ChatMessages', () => {
       expect(layoutComponent.mock.calls[0][0].context).toEqual(
         expect.objectContaining({
           status: 'streaming',
-          phase: 'calling-tool',
+          turnPhase: 'calling-tool',
           message: toolMessage.parts[0],
           parentMessage: toolMessage,
           indexUiState,
@@ -2703,11 +2703,59 @@ describe('ChatMessages', () => {
     // What the widget would derive for `searchingMessages`: a tool call is
     // streaming its input, so the turn is calling a tool and the loader shows.
     const searchingTurnState = {
-      phase: 'calling-tool' as const,
+      turnPhase: 'calling-tool' as const,
       isBusy: true,
       lastMessage: searchingMessages[0],
       showLoader: true,
     };
+
+    test('leaves the loader message unset while the turn has none', () => {
+      const LoaderComponent = jest.fn(() => <span>Loading</span>);
+
+      // `submitted` still shows the user's own message, which the loader does
+      // not belong to.
+      render(
+        <ChatMessages
+          {...baseProps}
+          status="submitted"
+          messages={[
+            {
+              role: 'user' as const,
+              id: '1',
+              parts: [{ type: 'text' as const, text: 'Hi' }],
+            },
+          ]}
+          loaderComponent={LoaderComponent}
+        />
+      );
+
+      expect(LoaderComponent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          context: expect.objectContaining({
+            phase: 'submitted',
+            message: undefined,
+          }),
+        }),
+        {}
+      );
+    });
+
+    test('resolves loaderText against the turn phase', () => {
+      render(
+        <ChatMessages
+          {...baseProps}
+          status="streaming"
+          messages={searchingMessages}
+          turnState={searchingTurnState}
+          translations={{
+            loaderText: ({ turnPhase }) =>
+              turnPhase === 'calling-tool' ? 'Searching…' : 'Thinking…',
+          }}
+        />
+      );
+
+      expect(screen.getByText('Searching…')).toBeInTheDocument();
+    });
 
     test('passes the turn context to a custom loader', () => {
       const LoaderComponent = jest.fn(() => <span>Loading</span>);
@@ -2726,7 +2774,9 @@ describe('ChatMessages', () => {
         expect.objectContaining({
           context: expect.objectContaining({
             status: 'streaming',
-            phase: 'calling-tool',
+            turnPhase: 'calling-tool',
+            phase: 'tool',
+            message: searchingMessages[0],
             lastMessage: searchingMessages[0],
             messages: searchingMessages,
           }),
@@ -2744,7 +2794,7 @@ describe('ChatMessages', () => {
           turnState={searchingTurnState}
           translations={{
             loaderText: ({ phase }) =>
-              phase === 'calling-tool' ? 'Searching…' : 'Thinking…',
+              phase === 'tool' ? 'Searching…' : 'Thinking…',
           }}
         />
       );
@@ -2754,7 +2804,7 @@ describe('ChatMessages', () => {
 
     test('lets shouldShowLoader narrow the built-in decision', () => {
       const shouldShowLoader = jest.fn(({ defaultValue, phase }) => {
-        return defaultValue && phase !== 'calling-tool';
+        return defaultValue && phase !== 'tool';
       });
 
       const { container } = render(
@@ -2770,7 +2820,8 @@ describe('ChatMessages', () => {
       expect(shouldShowLoader).toHaveBeenCalledWith(
         expect.objectContaining({
           defaultValue: true,
-          phase: 'calling-tool',
+          turnPhase: 'calling-tool',
+          phase: 'tool',
         })
       );
       expect(container.querySelector('.ais-ChatMessageLoader')).toBeNull();
@@ -2960,7 +3011,7 @@ describe('ChatMessages', () => {
         messages={messages}
         status="submitted"
         turnState={{
-          phase: 'awaiting-response',
+          turnPhase: 'awaiting-response',
           activePart: { type: 'text', text: 'Working on it' },
         }}
         indexUiState={{ query: 'shoes' }}

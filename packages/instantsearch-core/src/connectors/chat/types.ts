@@ -101,6 +101,15 @@ export type ResolvedSearchParams = {
 export type ChatLoaderPosition = 'messages-end' | 'message-inline';
 
 /**
+ * What the turn is doing while the loader shows: the request is `submitted` with
+ * nothing back yet, a `tool` call is in flight, `reasoning` settled before the
+ * answer started, or `thinking` for anything else.
+ *
+ * @deprecated Use `ChatPhase`, the type of `context.turnPhase`, instead.
+ */
+export type ChatLoaderPhase = 'submitted' | 'tool' | 'reasoning' | 'thinking';
+
+/**
  * The turn state the chat instance reports about itself, derived once from
  * `messages` and `status` outside the view and forwarded verbatim.
  *
@@ -114,7 +123,7 @@ export type ChatTurnState<TMessage extends UIMessage = UIMessage> = {
   /**
    * What the current turn is doing.
    */
-  phase: ChatPhase;
+  turnPhase: ChatPhase;
   /**
    * The message part currently being produced, if any.
    */
@@ -125,7 +134,7 @@ export type ChatTurnState<TMessage extends UIMessage = UIMessage> = {
    */
   hasActiveReasoning: boolean;
   /**
-   * Whether a request is in flight — the `phase !== 'idle'` shorthand, so no
+   * Whether a request is in flight — the `turnPhase !== 'idle'` shorthand, so no
    * component has to re-test `status` against its two in-flight values.
    */
   isBusy: boolean;
@@ -210,16 +219,26 @@ export type ChatComponentContext<TMessage extends UIMessage = UIMessage> =
   };
 
 /**
- * The `context` the loader receives.
- *
- * The loader needs to know what the turn is doing and which message it belongs
- * to, but both are `phase` and `lastMessage` on the shared context now, so this
- * adds nothing. The alias stays because the loader's signatures read better for
- * naming what they want, and because it is the documented type of the
- * `loaderText` argument.
+ * The `context` the loader receives: the shared `ChatComponentContext`, plus the
+ * fields that described the turn before the shared context did.
  */
 export type ChatLoaderContext<TMessage extends UIMessage = UIMessage> =
-  ChatComponentContext<TMessage>;
+  ChatComponentContext<TMessage> & {
+    /**
+     * What the turn is doing right now.
+     *
+     * @deprecated Use `turnPhase` instead. Its values differ: `submitted` is
+     * `awaiting-response`, and `tool` is `calling-tool` or `ran-tool`.
+     */
+    phase: ChatLoaderPhase;
+    /**
+     * The message the loader belongs to, when there is one.
+     *
+     * @deprecated Use `lastMessage` instead. It is also set while the last
+     * message is the user's own, so check its `role`.
+     */
+    message?: TMessage;
+  };
 
 /**
  * Augments a chat component's own props with the shared `context` the widget

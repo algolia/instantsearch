@@ -1,6 +1,7 @@
 /** @jsx createElement */
 
 import {
+  findLastProgressPart,
   findTool,
   getTextContent,
   hasTextContent,
@@ -45,6 +46,7 @@ import type {
   ChatComponentContext,
   ChatComponentPropsWithContext,
   ChatLoaderContext,
+  ChatLoaderPhase,
   ChatLoaderPosition,
   ChatStatus,
   ChatTurnState,
@@ -84,7 +86,7 @@ export type ChatMessagesTranslations = {
   errorStatusText?: string;
   /**
    * Text to display in the loader. A function can label the wait by what the
-   * turn is doing (`context.phase`).
+   * turn is doing (`context.turnPhase`).
    */
   loaderText?: string | ((context: ChatLoaderContext) => string);
   /**
@@ -1033,7 +1035,7 @@ export function createChatMessagesComponent({
       maximized,
       // The chat instance is the authority on all of these; the fallbacks only
       // cover callers that render `ChatMessages` on its own, outside a widget.
-      phase: 'idle',
+      turnPhase: 'idle',
       activePart: undefined,
       hasActiveReasoning: false,
       isBusy,
@@ -1056,9 +1058,21 @@ export function createChatMessagesComponent({
       translations,
     });
 
-    // The loader reads `phase` and `lastMessage` off the shared context, so it
-    // gets that context as-is.
-    const loaderContext: ChatLoaderContext<TMessage> = context;
+    // `phase` and `message` are deprecated in favor of `turnPhase` and
+    // `lastMessage`, and keep their original values for existing loaders.
+    const loaderMessage =
+      context.lastMessage?.role === 'assistant'
+        ? context.lastMessage
+        : undefined;
+    const loaderContext: ChatLoaderContext<TMessage> = {
+      ...context,
+      phase: getLoaderPhase(
+        status,
+        loaderMessage,
+        assistantMessageProps?.showReasoning !== false
+      ),
+      message: loaderMessage,
+    };
 
     // Whether the turn *is* loading is the chat's answer, decided where the
     // messages and the tool registry are. Whether the loader is *visible* is
@@ -1086,8 +1100,7 @@ export function createChatMessagesComponent({
     // An inline loader needs an assistant message to live in; before the first
     // response part there is none, so it falls back to its own row.
     const isLoaderInline =
-      loaderPosition === 'message-inline' &&
-      context.lastMessage?.role === 'assistant';
+      loaderPosition === 'message-inline' && loaderMessage !== undefined;
     const loaderText =
       typeof translations.loaderText === 'function'
         ? translations.loaderText(loaderContext)
@@ -1298,6 +1311,21 @@ const focusAfterQueuedMessageRemoval = (button: HTMLElement) => {
     );
 
   target?.focus();
+};
+
+const getLoaderPhase = (
+  status: ChatStatus,
+  message: ChatMessageBase | undefined,
+  showReasoning: boolean
+): ChatLoaderPhase => {
+  if (status === 'submitted') return 'submitted';
+
+  const lastPart = findLastProgressPart(message?.parts);
+  if (!lastPart) return 'thinking';
+  if (isPartTool(lastPart)) return 'tool';
+  if (showReasoning && lastPart.type === 'reasoning') return 'reasoning';
+
+  return 'thinking';
 };
 
 /**

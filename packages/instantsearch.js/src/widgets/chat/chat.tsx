@@ -1016,7 +1016,7 @@ export type ChatTemplates<THit extends NonNullable<object> = BaseHit> =
 
     /**
      * Text to display in the loader. Pass a function to label the wait by what
-     * the turn is doing, e.g. `({ phase }) => phase === 'calling-tool' ? 'Searching…' : 'Thinking…'`.
+     * the turn is doing, e.g. `({ turnPhase }) => turnPhase === 'calling-tool' ? 'Searching…' : 'Thinking…'`.
      */
     loaderText: ChatMessagesTranslations['loaderText'];
 

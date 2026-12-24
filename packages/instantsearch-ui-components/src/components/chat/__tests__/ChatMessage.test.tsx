@@ -31,7 +31,7 @@ const createContext = <TMessage extends ChatMessageBase = ChatMessageBase>(
   lastMessage: overrides.messages?.[overrides.messages.length - 1],
   status: 'ready',
   isClearing: false,
-  phase: 'idle' as const,
+  turnPhase: 'idle' as const,
   hasActiveReasoning: false,
   isBusy: false,
   showLoader: false,

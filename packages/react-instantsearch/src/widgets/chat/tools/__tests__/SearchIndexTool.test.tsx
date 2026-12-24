@@ -18,7 +18,7 @@ const metadata: ChatComponentContext &
   Pick<ClientSideToolComponentProps['context'], 'parentMessage'> = {
   messages: [],
   status: 'ready',
-  phase: 'idle',
+  turnPhase: 'idle',
   hasActiveReasoning: false,
   isBusy: false,
   showLoader: false,

@@ -333,7 +333,7 @@ export function createResultCardComponent({
     const context: ChatComponentContext<TMessage> = {
       messages,
       status: CHAT_STATUS[status],
-      phase,
+      turnPhase: phase,
       isBusy,
       lastMessage,
       activePart:
@@ -468,7 +468,14 @@ export function createResultCardComponent({
               />
             ) : !hasVisibleAnswer && isToolRunning ? (
               // Text-free: the card has no tool layouts to name the step.
-              <ChatMessageLoader inline context={context} />
+              <ChatMessageLoader
+                inline
+                context={{
+                  ...context,
+                  phase: 'tool',
+                  message: lastAssistantMessage,
+                }}
+              />
             ) : !hasVisibleAnswer ? (
               // Skeleton only: the header already marks the card as AI, and
               // three lines match the clipped body height (see the theme).

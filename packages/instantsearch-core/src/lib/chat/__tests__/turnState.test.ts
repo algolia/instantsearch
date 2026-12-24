@@ -211,7 +211,7 @@ describe('getChatTurnState showLoader', () => {
       expect(shouldRender).toHaveBeenCalledWith(
         expect.objectContaining({
           status: 'streaming',
-          phase: 'calling-tool',
+          turnPhase: 'calling-tool',
           message: parts[0],
           parentMessage: instance.messages[0],
         })
@@ -336,7 +336,7 @@ describe('getChatTurnState', () => {
     const chat = createChat('streaming', [textPart]);
 
     expect(turnState(chat)).toEqual({
-      phase: chat.phase,
+      turnPhase: chat.phase,
       activePart: chat.activePart,
       hasActiveReasoning: chat.hasActiveReasoning,
       isBusy: chat.isBusy,
@@ -349,7 +349,7 @@ describe('getChatTurnState', () => {
     const chat = createChat('ready', [{ ...textPart, state: 'done' }]);
 
     expect(turnState(chat)).toEqual({
-      phase: 'idle',
+      turnPhase: 'idle',
       activePart: undefined,
       hasActiveReasoning: false,
       isBusy: false,

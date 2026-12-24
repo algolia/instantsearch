@@ -35,7 +35,7 @@ export function getChatTurnState<TUiMessage extends UIMessage>(
   const { chat } = options;
 
   return {
-    phase: chat.phase,
+    turnPhase: chat.phase,
     activePart: chat.activePart,
     hasActiveReasoning: chat.hasActiveReasoning,
     isBusy: chat.isBusy,
@@ -100,7 +100,7 @@ function getShowLoader<TUiMessage extends UIMessage>({
     const context: ClientSideToolShouldRenderContext<ChatMessageBase> = {
       messages: chat.messages,
       status: chat.status,
-      phase,
+      turnPhase: phase,
       error: chat.error,
       open,
       activePart: chat.activePart,

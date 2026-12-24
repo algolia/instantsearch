@@ -44,7 +44,7 @@ type DerivedKeys =
   | 'isBusy'
   | 'lastMessage'
   | 'parentMessage'
-  | 'phase'
+  | 'turnPhase'
   | 'showLoader';
 
 function toolProps(
@@ -67,7 +67,7 @@ function toolProps(
 
   return {
     context: {
-      phase: isBusy ? 'ran-tool' : 'idle',
+      turnPhase: isBusy ? 'ran-tool' : 'idle',
       hasActiveReasoning: false,
       showLoader: false,
       ...context,

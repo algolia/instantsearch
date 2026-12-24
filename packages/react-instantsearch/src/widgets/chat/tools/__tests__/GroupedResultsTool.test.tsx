@@ -22,7 +22,7 @@ const metadata: ChatComponentContext &
   status: 'ready',
   // Fixtures with a conversation point this at its message instead.
   parentMessage: { id: 'parent', role: 'assistant', parts: [] },
-  phase: 'idle',
+  turnPhase: 'idle',
   hasActiveReasoning: false,
   isBusy: false,
   showLoader: false,
