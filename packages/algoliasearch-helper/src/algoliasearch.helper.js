@@ -434,10 +434,8 @@ AlgoliaSearchHelper.prototype.searchForCompositionFacetValues = function (
   );
 };
 
-/**
- * Chainable state mutators: every method resets the page, runs the matching
- * SearchParameters method and emits the pending change.
- */
+// Chainable state mutators: every method resets the page, runs the matching
+// SearchParameters method and emits the pending change.
 var STATE_MUTATOR_METHODS = {
   setQuery: 0,
   clearRefinements: 0,
@@ -458,6 +456,473 @@ var STATE_MUTATOR_METHODS = {
   toggleFacetRefinement: 0,
   toggleTag: 'toggleTagRefinement',
 };
+
+/**
+ * Sets the text query used for the search.
+ *
+ * This method resets the current page to 0.
+ * @param  {string} q the user query
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#setQuery
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Remove all the types of refinements except tags. A string can be provided to remove
+ * only the refinements of a specific attribute. For more advanced use case, you can
+ * provide a function instead. This function should follow the
+ * [clearCallback definition](#SearchParameters.clearCallback).
+ *
+ * This method resets the current page to 0.
+ * @param {string} [name] optional name of the facet / attribute on which we want to remove all refinements
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @example
+ * // Removing all the refinements
+ * helper.clearRefinements().search();
+ * @example
+ * // Removing all the filters on a the category attribute.
+ * helper.clearRefinements('category').search();
+ * @example
+ * // Removing only the exclude filters on the category facet.
+ * helper.clearRefinements(function(value, attribute, type) {
+ *   return type === 'exclude' && attribute === 'category';
+ * }).search();
+ * @function
+ * @name AlgoliaSearchHelper#clearRefinements
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Remove all the tag filters.
+ *
+ * This method resets the current page to 0.
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#clearTags
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Adds a disjunctive filter to a faceted attribute with the `value` provided. If the
+ * filter is already set, it doesn't change the filters.
+ *
+ * This method resets the current page to 0.
+ * @param  {string} facet the facet to refine
+ * @param  {string} value the associated value (will be converted to string)
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#addDisjunctiveFacetRefinement
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Adds a refinement on a hierarchical facet. It will throw
+ * an exception if the facet is not defined or if the facet
+ * is already refined.
+ *
+ * This method resets the current page to 0.
+ * @param {string} facet the facet name
+ * @param {string} path the hierarchical facet path
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @throws Error if the facet is not defined or if the facet is refined
+ * @chainable
+ * @fires change
+ * @function
+ * @name AlgoliaSearchHelper#addHierarchicalFacetRefinement
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Adds a an numeric filter to an attribute with the `operator` and `value` provided. If the
+ * filter is already set, it doesn't change the filters.
+ *
+ * This method resets the current page to 0.
+ * @param  {string} attribute the attribute on which the numeric filter applies
+ * @param  {string} operator the operator of the filter
+ * @param  {number} value the value of the filter
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#addNumericRefinement
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Adds a filter to a faceted attribute with the `value` provided. If the
+ * filter is already set, it doesn't change the filters.
+ *
+ * This method resets the current page to 0.
+ * @param  {string} facet the facet to refine
+ * @param  {string} value the associated value (will be converted to string)
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#addFacetRefinement
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Adds a an exclusion filter to a faceted attribute with the `value` provided. If the
+ * filter is already set, it doesn't change the filters.
+ *
+ * This method resets the current page to 0.
+ * @param  {string} facet the facet to refine
+ * @param  {string} value the associated value (will be converted to string)
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#addFacetExclusion
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Adds a tag filter with the `tag` provided. If the
+ * filter is already set, it doesn't change the filters.
+ *
+ * This method resets the current page to 0.
+ * @param {string} tag the tag to add to the filter
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#addTag
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Adds a "frequently bought together" recommendation query.
+ *
+ * @param {FrequentlyBoughtTogetherQuery} params the parameters for the recommendation
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#addFrequentlyBoughtTogether
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Adds a "related products" recommendation query.
+ *
+ * @param {RelatedProductsQuery} params the parameters for the recommendation
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#addRelatedProducts
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Adds a "trending items" recommendation query.
+ *
+ * @param {TrendingItemsQuery} params the parameters for the recommendation
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#addTrendingItems
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Adds a "trending facets" recommendation query.
+ *
+ * @param {TrendingFacetsQuery} params the parameters for the recommendation
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#addTrendingFacets
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Adds a "looking similar" recommendation query.
+ *
+ * @param {LookingSimilarQuery} params the parameters for the recommendation
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#addLookingSimilar
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Adds a "recommended for you" recommendation query.
+ *
+ * @param {RecommendedForYouQuery} params the parameters for the recommendation
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#addRecommendedForYou
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Removes an numeric filter to an attribute with the `operator` and `value` provided. If the
+ * filter is not set, it doesn't change the filters.
+ *
+ * Some parameters are optional, triggering different behavior:
+ *  - if the value is not provided, then all the numeric value will be removed for the
+ *  specified attribute/operator couple.
+ *  - if the operator is not provided either, then all the numeric filter on this attribute
+ *  will be removed.
+ *
+ * This method resets the current page to 0.
+ * @param  {string} attribute the attribute on which the numeric filter applies
+ * @param  {string} [operator] the operator of the filter
+ * @param  {number} [value] the value of the filter
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#removeNumericRefinement
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Removes a disjunctive filter to a faceted attribute with the `value` provided. If the
+ * filter is not set, it doesn't change the filters.
+ *
+ * If the value is omitted, then this method will remove all the filters for the
+ * attribute.
+ *
+ * This method resets the current page to 0.
+ * @param  {string} facet the facet to refine
+ * @param  {string} [value] the associated value
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#removeDisjunctiveFacetRefinement
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Removes the refinement set on a hierarchical facet.
+ * @param {string} facet the facet name
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @throws Error if the facet is not defined or if the facet is not refined
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#removeHierarchicalFacetRefinement
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Removes a filter to a faceted attribute with the `value` provided. If the
+ * filter is not set, it doesn't change the filters.
+ *
+ * If the value is omitted, then this method will remove all the filters for the
+ * attribute.
+ *
+ * This method resets the current page to 0.
+ * @param  {string} facet the facet to refine
+ * @param  {string} [value] the associated value
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#removeFacetRefinement
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Removes an exclusion filter to a faceted attribute with the `value` provided. If the
+ * filter is not set, it doesn't change the filters.
+ *
+ * If the value is omitted, then this method will remove all the filters for the
+ * attribute.
+ *
+ * This method resets the current page to 0.
+ * @param  {string} facet the facet to refine
+ * @param  {string} [value] the associated value
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#removeFacetExclusion
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Removes a tag filter with the `tag` provided. If the
+ * filter is not set, it doesn't change the filters.
+ *
+ * This method resets the current page to 0.
+ * @param {string} tag tag to remove from the filter
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#removeTag
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Removes a "frequently bought together" recommendation query.
+ *
+ * @param {number} id identifier of the recommendation widget
+ * @returns {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#removeFrequentlyBoughtTogether
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Removes a "related products" recommendation query.
+ *
+ * @param {number} id identifier of the recommendation widget
+ * @returns {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#removeRelatedProducts
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Removes a "trending items" recommendation query.
+ *
+ * @param {number} id identifier of the recommendation widget
+ * @returns {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#removeTrendingItems
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Removes a "trending facets" recommendation query.
+ *
+ * @param {number} id identifier of the recommendation widget
+ * @returns {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#removeTrendingFacets
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Removes a "looking similar" recommendation query.
+ *
+ * @param {number} id identifier of the recommendation widget
+ * @returns {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#removeLookingSimilar
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Removes a "recommended for you" recommendation query.
+ *
+ * @param {number} id identifier of the recommendation widget
+ * @returns {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#removeRecommendedForYou
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Adds or removes an exclusion filter to a faceted attribute with the `value` provided. If
+ * the value is set then it removes it, otherwise it adds the filter.
+ *
+ * This method resets the current page to 0.
+ * @param  {string} facet the facet to refine
+ * @param  {string} value the associated value
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#toggleFacetExclusion
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Adds or removes a filter to a faceted attribute with the `value` provided. If
+ * the value is set then it removes it, otherwise it adds the filter.
+ *
+ * This method can be used for conjunctive, disjunctive and hierarchical filters.
+ *
+ * This method resets the current page to 0.
+ * @param  {string} facet the facet to refine
+ * @param  {string} value the associated value
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @throws Error will throw an error if the facet is not declared in the settings of the helper
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#toggleFacetRefinement
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
+
+/**
+ * Adds or removes a tag filter with the `value` provided. If
+ * the value is set then it removes it, otherwise it adds the filter.
+ *
+ * This method resets the current page to 0.
+ * @param {string} tag tag to remove or add
+ * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
+ * @fires change
+ * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#toggleTag
+ * @instance
+ * @memberof AlgoliaSearchHelper
+ */
 
 Object.keys(STATE_MUTATOR_METHODS).forEach(function (method) {
   AlgoliaSearchHelper.prototype[method] = function () {

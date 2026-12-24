@@ -169,6 +169,44 @@ describe('disjunctive facet', function () {
     expect(facetValues).toEqual(expected);
   });
 
+  test('uses the last occurrence when facetOrdering.order repeats a value', function () {
+    var data = require('./getFacetValues/disjunctive.json');
+    var order = {
+      renderingContent: {
+        facetOrdering: {
+          values: {
+            brand: {
+              order: ['Samsung', 'Apple', 'Samsung'],
+            },
+          },
+        },
+      },
+    };
+    var results = data.content.results.slice();
+    results[0] = Object.assign(order, results[0]);
+
+    var searchParams = new SearchParameters(data.state);
+    var result = new SearchResults(searchParams, results);
+
+    var facetValues = result.getFacetValues('brand');
+
+    expect(facetValues).toEqual([
+      { count: 386, isRefined: true, name: 'Apple', escapedValue: 'Apple' },
+      {
+        count: 511,
+        isRefined: false,
+        name: 'Samsung',
+        escapedValue: 'Samsung',
+      },
+      {
+        count: 551,
+        isRefined: false,
+        name: 'Insignia™',
+        escapedValue: 'Insignia™',
+      },
+    ]);
+  });
+
   test('sortBy overrides facetOrdering', function () {
     var data = require('./getFacetValues/disjunctive.json');
     var order = {

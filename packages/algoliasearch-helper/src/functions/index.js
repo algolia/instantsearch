@@ -267,7 +267,7 @@ function isValidUserToken(userToken) {
 }
 
 function sortAndMergeRecommendations(objectIDs, results, queryIDs) {
-  var indexTracker = {};
+  var indexTracker = Object.create(null);
 
   results.forEach(function (hits) {
     hits.forEach(function (hit, index) {
@@ -1235,6 +1235,18 @@ function findArray(array, searchedValue) {
  * @typedef {Object.<string, Array.<number|number[]>>} SearchParameters.OperatorList
  */
 
+var PARAM_DEFAULTS = {
+  facets: 1,
+  disjunctiveFacets: 1,
+  hierarchicalFacets: 1,
+  facetsRefinements: 0,
+  facetsExcludes: 0,
+  disjunctiveFacetsRefinements: 0,
+  numericRefinements: 0,
+  tagRefinements: 1,
+  hierarchicalFacetsRefinements: 0,
+};
+
 /**
  * SearchParameters is the data structure that contains all the information
  * usable for making a search to Algolia API. It doesn't do the search itself,
@@ -1270,18 +1282,6 @@ function findArray(array, searchedValue) {
   ]
 }
  */
-var PARAM_DEFAULTS = {
-  facets: 1,
-  disjunctiveFacets: 1,
-  hierarchicalFacets: 1,
-  facetsRefinements: 0,
-  facetsExcludes: 0,
-  disjunctiveFacetsRefinements: 0,
-  numericRefinements: 0,
-  tagRefinements: 1,
-  hierarchicalFacetsRefinements: 0,
-};
-
 function SearchParameters(newParameters) {
   var params = newParameters
     ? SearchParameters._parseNumbers(newParameters)
@@ -1293,11 +1293,108 @@ function SearchParameters(newParameters) {
       '[algoliasearch-helper] The `userToken` parameter is invalid. This can lead to wrong analytics.\n  - Format: [a-zA-Z0-9_-]{1,64}'
     );
   }
+  /**
+   * This attribute contains the list of all the conjunctive facets
+   * used. This list will be added to requested facets in the
+   * [facets attribute](https://www.algolia.com/doc/rest-api/search#param-facets) sent to algolia.
+   * @member {string[]}
+   */
+  this.facets = params.facets || [];
+  /**
+   * This attribute contains the list of all the disjunctive facets
+   * used. This list will be added to requested facets in the
+   * [facets attribute](https://www.algolia.com/doc/rest-api/search#param-facets) sent to algolia.
+   * @member {string[]}
+   */
+  this.disjunctiveFacets = params.disjunctiveFacets || [];
+  /**
+   * This attribute contains the list of all the hierarchical facets
+   * used. This list will be added to requested facets in the
+   * [facets attribute](https://www.algolia.com/doc/rest-api/search#param-facets) sent to algolia.
+   * Hierarchical facets are a sub type of disjunctive facets that
+   * let you filter faceted attributes hierarchically.
+   * @member {string[]|object[]}
+   */
+  this.hierarchicalFacets = params.hierarchicalFacets || [];
+
+  // Refinements
+  /**
+   * This attribute contains all the filters that need to be
+   * applied on the conjunctive facets. Each facet must be properly
+   * defined in the `facets` attribute.
+   *
+   * The key is the name of the facet, and the `FacetList` contains all
+   * filters selected for the associated facet name.
+   *
+   * When querying algolia, the values stored in this attribute will
+   * be translated into the `facetFilters` attribute.
+   * @member {Object.<string, SearchParameters.FacetList>}
+   */
+  this.facetsRefinements = params.facetsRefinements || {};
+  /**
+   * This attribute contains all the filters that need to be
+   * excluded from the conjunctive facets. Each facet must be properly
+   * defined in the `facets` attribute.
+   *
+   * The key is the name of the facet, and the `FacetList` contains all
+   * filters excluded for the associated facet name.
+   *
+   * When querying algolia, the values stored in this attribute will
+   * be translated into the `facetFilters` attribute.
+   * @member {Object.<string, SearchParameters.FacetList>}
+   */
+  this.facetsExcludes = params.facetsExcludes || {};
+  /**
+   * This attribute contains all the filters that need to be
+   * applied on the disjunctive facets. Each facet must be properly
+   * defined in the `disjunctiveFacets` attribute.
+   *
+   * The key is the name of the facet, and the `FacetList` contains all
+   * filters selected for the associated facet name.
+   *
+   * When querying algolia, the values stored in this attribute will
+   * be translated into the `facetFilters` attribute.
+   * @member {Object.<string, SearchParameters.FacetList>}
+   */
+  this.disjunctiveFacetsRefinements = params.disjunctiveFacetsRefinements || {};
+  /**
+   * This attribute contains all the filters that need to be
+   * applied on the numeric attributes.
+   *
+   * The key is the name of the attribute, and the value is the
+   * filters to apply to this attribute.
+   *
+   * When querying algolia, the values stored in this attribute will
+   * be translated into the `numericFilters` attribute.
+   * @member {Object.<string, SearchParameters.OperatorList>}
+   */
+  this.numericRefinements = params.numericRefinements || {};
+  /**
+   * This attribute contains all the tags used to refine the query.
+   *
+   * When querying algolia, the values stored in this attribute will
+   * be translated into the `tagFilters` attribute.
+   * @member {string[]}
+   */
+  this.tagRefinements = params.tagRefinements || [];
+  /**
+   * This attribute contains all the filters that need to be
+   * applied on the hierarchical facets. Each facet must be properly
+   * defined in the `hierarchicalFacets` attribute.
+   *
+   * The key is the name of the facet, and the `FacetList` contains all
+   * filters selected for the associated facet name. The FacetList values
+   * are structured as a string that contain the values for each level
+   * separated by the configured separator.
+   *
+   * When querying algolia, the values stored in this attribute will
+   * be translated into the `facetFilters` attribute.
+   * @member {Object.<string, SearchParameters.FacetList>}
+   */
+  this.hierarchicalFacetsRefinements =
+    params.hierarchicalFacetsRefinements || {};
   // eslint-disable-next-line consistent-this
   var self = this;
-  Object.keys(PARAM_DEFAULTS).forEach(function (key) {
-    self[key] = params[key] || (PARAM_DEFAULTS[key] ? [] : {});
-  });
 
   Object.keys(params).forEach(function (paramName) {
     if (
@@ -3367,13 +3464,17 @@ function sortViaFacetOrdering(facetValues, facetOrdering) {
   var remainingFacets = [];
   var hide = facetOrdering.hide || [];
   var order = facetOrdering.order || [];
+  var orderIndices = Object.create(null);
+  order.forEach(function (name, index) {
+    orderIndices[name] = index;
+  });
 
   facetValues.forEach(function (item) {
     // hierarchical facets get sorted using their raw name
     var name = item.path || item.name;
     if (hide.indexOf(name) > -1) return;
-    var orderIndex = order.lastIndexOf(name);
-    if (orderIndex === -1) {
+    var orderIndex = orderIndices[name];
+    if (orderIndex === undefined) {
       remainingFacets.push(item);
     } else {
       orderedFacets[orderIndex] = item;
