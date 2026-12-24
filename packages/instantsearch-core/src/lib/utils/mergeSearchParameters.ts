@@ -1,6 +1,8 @@
-import { SearchParameters } from 'algoliasearch-helper';
+import algoliasearchHelper from 'algoliasearch-helper';
 
 import { uniq } from './uniq';
+
+import type { SearchParameters } from 'algoliasearch-helper';
 
 function appendMissing<T>(left: T[], right: T[]): T[] {
   let merged: T[] | undefined;
@@ -105,7 +107,7 @@ export const mergeSearchParameters = (
         tagFilters?: string;
         numericFilters?: string;
       };
-      const error = SearchParameters.validate(
+      const error = algoliasearchHelper.SearchParameters.validate(
         {
           tagFilters: leftFilters.tagFilters,
           tagRefinements: tags,
