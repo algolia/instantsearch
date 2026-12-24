@@ -7113,6 +7113,54 @@ describe('AbstractChat sends made while a reply is in progress', () => {
     expect(outcome).toBe('settled');
   });
 
+  it('removes the stopped user message when request preparation is pending', async () => {
+    const preparation = deferred<ReadableStream<UIMessageChunk>>();
+    const setup = createTestSetup({
+      sendMessagesFactory: (index) =>
+        index === 0
+          ? preparation.promise
+          : Promise.resolve(
+              chunksToStream([startChunk('assistant-2'), finishChunk()])
+            ),
+    });
+    const first = setup.chat.sendMessage({ text: 'first' });
+    await waitFor(() => setup.state.status === 'submitted');
+    expect(transcript(setup.state)).toEqual(['user: first']);
+
+    await setup.chat.stop();
+    await expect(first).resolves.toBeUndefined();
+    expect(transcript(setup.state)).toEqual([]);
+
+    const second = setup.chat.sendMessage({ text: 'second' });
+    await second;
+    expect(setup.sendMessages).toHaveBeenCalledTimes(2);
+    expect(
+      setup.sendMessages.mock.calls[1][0].messages
+        .filter((message) => message.role === 'user')
+        .map((message) => (message.parts[0] as { text: string }).text)
+    ).toEqual(['second']);
+  });
+
+  it('keeps the user message when request preparation resolves and the reply runs', async () => {
+    const preparation = deferred<ReadableStream<UIMessageChunk>>();
+    const setup = createTestSetup({
+      sendMessagesFactory: () => preparation.promise,
+    });
+    const send = setup.chat.sendMessage({ text: 'first' });
+    await waitFor(() => setup.state.status === 'submitted');
+
+    preparation.resolve(
+      chunksToStream([startChunk('assistant-1'), finishChunk()])
+    );
+    await send;
+
+    expect(setup.sendMessages).toHaveBeenCalledTimes(1);
+    expect(transcript(setup.state)).toEqual([
+      'user: first',
+      'assistant: assistant-1',
+    ]);
+  });
+
   it('cancels a stream that arrives after Stop instead of processing it', async () => {
     let resolveStream!: () => void;
     const cancel = jest.fn();
@@ -8826,6 +8874,54 @@ describe('AbstractChat pending tool call occurrence tracking', () => {
           toolCallId: 'call-1',
           state: 'input-available',
           input: reusedInput,
+        }),
+      ];
+
+      await setup.chat['~addToolResultForMessage'](
+        messageById(setup.state, 'assistant-1'),
+        {
+          tool: 'search',
+          toolCallId: 'call-1',
+          output: { ok: true },
+        }
+      );
+
+      expect(sendAutomaticallyWhen).toHaveBeenCalledTimes(1);
+      expect(setup.sendMessages).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it.each([
+    [
+      'Maps',
+      () => new Map<string, number>([['a', 1]]),
+      () => new Map<string, number>([['b', 2]]),
+    ],
+    ['Sets', () => new Set([1]), () => new Set([2])],
+    ['plain objects', () => ({ a: 1 }), () => ({ b: 2 })],
+  ] as const)(
+    'keeps distinct %s distinct as tool inputs after Stop',
+    async (_name, createInput, createReusedInput) => {
+      const sendAutomaticallyWhen = jest.fn(() => true);
+      const setup = createTestSetup({
+        chunksByRequest: [[startChunk('assistant-next'), finishChunk()]],
+        sendAutomaticallyWhen,
+      });
+      setup.chat.messages = [
+        assistantMessage({
+          type: 'tool-search',
+          toolCallId: 'call-1',
+          state: 'input-available',
+          input: createInput(),
+        }),
+      ];
+      await setup.chat.stop();
+      setup.chat.messages = [
+        assistantMessage({
+          type: 'tool-search',
+          toolCallId: 'call-1',
+          state: 'input-available',
+          input: createReusedInput(),
         }),
       ];
 

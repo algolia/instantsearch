@@ -546,6 +546,91 @@ describe('connectChat queue for sends made while a reply runs', () => {
       expect(created.chat.status).toBe('streaming');
     });
 
+    it('omits the stopped user message from the chosen request when preparation is pending', async () => {
+      let prepareCalls = 0;
+      let releaseFirstPrepare: (() => void) | undefined;
+      const created = setup(
+        {},
+        {},
+        {
+          builtChat: true,
+          transport: {
+            prepareSendMessagesRequest: (params: {
+              id: string;
+              messageId?: string;
+              trigger: string;
+              messages: UIMessage[];
+              body?: Record<string, unknown>;
+            }) => {
+              prepareCalls += 1;
+              const prepared = {
+                body: {
+                  id: params.id,
+                  messageId: params.messageId,
+                  trigger: params.trigger,
+                  messages: params.messages,
+                  ...params.body,
+                },
+              };
+              if (prepareCalls === 1) {
+                return new Promise((resolve) => {
+                  releaseFirstPrepare = () => resolve(prepared);
+                });
+              }
+              return prepared;
+            },
+          },
+        }
+      );
+      created.getRenderState().sendMessage({ text: 'first' });
+      await waitFor(() => expect(prepareCalls).toBe(1));
+      expect(created.chat.status).toBe('submitted');
+      created.getRenderState().sendMessage({ text: 'second' });
+      const [second] = created.getRenderState().queuedMessages;
+
+      created.getRenderState().sendQueuedMessageNow(second.id);
+
+      await waitFor(() => expect(created.sentTexts()).toEqual(['second']));
+      expect(
+        created
+          .sentMessages(0)
+          .filter((message) => message.role === 'user')
+          .map((message) => (message.parts[0] as { text: string }).text)
+      ).toEqual(['second']);
+      expect(
+        created
+          .getRenderState()
+          .messages.some(
+            (message) =>
+              message.role === 'user' &&
+              (message.parts[0] as { text?: string }).text === 'first'
+          )
+      ).toBe(false);
+      expect(created.sendMessages).toHaveBeenCalledTimes(1);
+
+      releaseFirstPrepare!();
+      await tick();
+      expect(created.sendMessages).toHaveBeenCalledTimes(1);
+      expect(created.chat.status).toBe('streaming');
+    });
+
+    it('keeps the stopped user message in history when its reply was already streaming', async () => {
+      const { getRenderState, sentTexts, sentMessages, startFirstReply } =
+        setup();
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      const [second] = getRenderState().queuedMessages;
+
+      getRenderState().sendQueuedMessageNow(second.id);
+
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
+      expect(
+        sentMessages(1)
+          .filter((message) => message.role === 'user')
+          .map((message) => (message.parts[0] as { text: string }).text)
+      ).toEqual(['first', 'second']);
+    });
+
     it('does not fetch when request preparation resolves after Stop', async () => {
       let releasePrepare: (() => void) | undefined;
       const created = setup(
@@ -1604,6 +1689,95 @@ describe('connectChat queue for sends made while a reply runs', () => {
       );
       expect(sendMessages).toHaveBeenCalledTimes(3);
       expect(queuedTexts()).toEqual([]);
+
+      await finishReply(2);
+      await waitFor(() => expect(sendMessages).toHaveBeenCalledTimes(4));
+    });
+
+    it('queues a message-less send behind a paused queue and resumes it after Stop', async () => {
+      const {
+        getRenderState,
+        sentTexts,
+        queuedTexts,
+        sendMessages,
+        startFirstReply,
+        finishReply,
+      } = setup();
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      await getRenderState().stop();
+      await tick();
+      expect(queuedTexts()).toEqual(['second']);
+
+      getRenderState().sendMessage();
+
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
+      expect(sendMessages).toHaveBeenCalledTimes(2);
+      await finishReply(1);
+      await waitFor(() => expect(sendMessages).toHaveBeenCalledTimes(3));
+    });
+
+    it('queues a message-less send behind messages waiting during a reply', async () => {
+      const {
+        getRenderState,
+        sentTexts,
+        queuedTexts,
+        sendMessages,
+        startFirstReply,
+        finishReply,
+      } = setup();
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      getRenderState().sendMessage({ text: 'third' });
+      getRenderState().sendMessage();
+      await tick();
+      await tick();
+
+      expect(sendMessages).toHaveBeenCalledTimes(1);
+      expect(queuedTexts()).toEqual(['second', 'third']);
+
+      await finishReply(0);
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
+      expect(queuedTexts()).toEqual(['third']);
+
+      await finishReply(1);
+      await waitFor(() =>
+        expect(sentTexts()).toEqual(['first', 'second', 'third'])
+      );
+      expect(queuedTexts()).toEqual([]);
+
+      await finishReply(2);
+      await waitFor(() => expect(sendMessages).toHaveBeenCalledTimes(4));
+    });
+
+    it('queues a message-less send behind the remaining queue after Send now starts the chosen reply', async () => {
+      const {
+        getRenderState,
+        sentTexts,
+        queuedTexts,
+        sendMessages,
+        startFirstReply,
+        finishReply,
+      } = setup();
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      getRenderState().sendMessage({ text: 'third' });
+      const [second] = getRenderState().queuedMessages;
+
+      getRenderState().sendQueuedMessageNow(second.id);
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
+      expect(queuedTexts()).toEqual(['third']);
+
+      getRenderState().sendMessage();
+      await tick();
+      expect(sendMessages).toHaveBeenCalledTimes(2);
+      expect(queuedTexts()).toEqual(['third']);
+
+      await finishReply(1);
+      await waitFor(() =>
+        expect(sentTexts()).toEqual(['first', 'second', 'third'])
+      );
+      expect(sendMessages).toHaveBeenCalledTimes(3);
 
       await finishReply(2);
       await waitFor(() => expect(sendMessages).toHaveBeenCalledTimes(4));
@@ -6344,6 +6518,335 @@ describe('connectChat queue for sends made while a reply runs', () => {
       await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
       expect(userTexts(chat)).toEqual(['first', 'second']);
       expect(queuedTexts()).toEqual([]);
+    });
+  });
+
+  describe('a synchronous render throw while the queue changes', () => {
+    const throwingRender = (renderFn: jest.Mock) => {
+      let throwNext = false;
+      renderFn.mockImplementation(() => {
+        if (throwNext) {
+          throwNext = false;
+          throw new Error('render failed');
+        }
+      });
+      return {
+        throwNext: () => {
+          throwNext = true;
+        },
+      };
+    };
+
+    it('removes a rejected queued message so it cannot dispatch when the queue resumes', async () => {
+      const {
+        getRenderState,
+        renderFn,
+        sentTexts,
+        queuedTexts,
+        startFirstReply,
+        finishReply,
+      } = setup();
+      await startFirstReply('first');
+      const props = throwingRender(renderFn);
+
+      props.throwNext();
+      await expect(
+        getRenderState().sendMessage({ text: 'second' })
+      ).rejects.toThrow('render failed');
+      expect(queuedTexts()).toEqual([]);
+
+      await finishReply(0);
+      await tick();
+      expect(sentTexts()).toEqual(['first']);
+      expect(queuedTexts()).toEqual([]);
+    });
+
+    it('keeps a paused queue paused when the send render throws', async () => {
+      const {
+        getRenderState,
+        renderFn,
+        sentTexts,
+        queuedTexts,
+        startFirstReply,
+      } = setup();
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      getRenderState().sendMessage({ text: 'fourth' });
+      await getRenderState().stop();
+      await tick();
+      expect(queuedTexts()).toEqual(['second', 'fourth']);
+      const props = throwingRender(renderFn);
+
+      props.throwNext();
+      await expect(
+        getRenderState().sendMessage({ text: 'third' })
+      ).rejects.toThrow('render failed');
+      expect(queuedTexts()).toEqual(['second', 'fourth']);
+      const [second] = getRenderState().queuedMessages;
+      getRenderState().removeQueuedMessage(second.id);
+      await tick();
+      await tick();
+      await tick();
+
+      expect(queuedTexts()).toEqual(['fourth']);
+      expect(sentTexts()).toEqual(['first']);
+    });
+
+    it('restores released paused tool calls when the send render throws', async () => {
+      const {
+        chat,
+        getRenderState,
+        renderFn,
+        sentTexts,
+        queuedTexts,
+        startFirstReply,
+        replies,
+      } = setup({}, {}, { pendingReconnect: true });
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      replies[0].enqueue({
+        type: 'tool-input-available',
+        toolCallId: 'call-1',
+        toolName: 'demo',
+        input: {},
+      });
+      await waitFor(() =>
+        expect(
+          getRenderState().messages.some((message) =>
+            message.parts.some(
+              (part) => 'toolCallId' in part && part.toolCallId === 'call-1'
+            )
+          )
+        ).toBe(true)
+      );
+      const props = throwingRender(renderFn);
+
+      getRenderState().stop();
+      props.throwNext();
+      await expect(
+        getRenderState().sendMessage({ text: 'failed' })
+      ).rejects.toThrow('render failed');
+      await tick();
+      await tick();
+      await tick();
+      expect(queuedTexts()).toEqual(['second']);
+      expect(sentTexts()).toEqual(['first']);
+
+      const resumed = getRenderState().resumeStream();
+      await waitFor(() => expect(chat.status).toBe('submitted'));
+      getRenderState().sendMessage({ text: 'next' });
+      expect(queuedTexts()).toEqual(['second', 'next']);
+
+      await chat.stop();
+      await resumed;
+      await tick();
+      await tick();
+      await tick();
+
+      expect(queuedTexts()).toEqual(['second', 'next']);
+      expect(sentTexts()).toEqual(['first']);
+    });
+
+    it('keeps a message-less send from resuming a paused queue when its render throws', async () => {
+      const {
+        getRenderState,
+        renderFn,
+        sentTexts,
+        queuedTexts,
+        startFirstReply,
+      } = setup();
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      getRenderState().sendMessage({ text: 'fourth' });
+      await getRenderState().stop();
+      await tick();
+      expect(queuedTexts()).toEqual(['second', 'fourth']);
+      const props = throwingRender(renderFn);
+
+      props.throwNext();
+      await expect(getRenderState().sendMessage()).rejects.toThrow(
+        'render failed'
+      );
+      expect(queuedTexts()).toEqual(['second', 'fourth']);
+      const [second] = getRenderState().queuedMessages;
+      getRenderState().removeQueuedMessage(second.id);
+      await tick();
+      await tick();
+      await tick();
+
+      expect(queuedTexts()).toEqual(['fourth']);
+      expect(sentTexts()).toEqual(['first']);
+    });
+
+    it('restores released paused tool calls when a message-less send render throws', async () => {
+      const {
+        chat,
+        getRenderState,
+        renderFn,
+        sentTexts,
+        queuedTexts,
+        startFirstReply,
+        replies,
+      } = setup({}, {}, { pendingReconnect: true });
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      replies[0].enqueue({
+        type: 'tool-input-available',
+        toolCallId: 'call-1',
+        toolName: 'demo',
+        input: {},
+      });
+      await waitFor(() =>
+        expect(
+          getRenderState().messages.some((message) =>
+            message.parts.some(
+              (part) => 'toolCallId' in part && part.toolCallId === 'call-1'
+            )
+          )
+        ).toBe(true)
+      );
+      const props = throwingRender(renderFn);
+
+      getRenderState().stop();
+      props.throwNext();
+      await expect(getRenderState().sendMessage()).rejects.toThrow(
+        'render failed'
+      );
+      await tick();
+      await tick();
+      await tick();
+      expect(queuedTexts()).toEqual(['second']);
+      expect(sentTexts()).toEqual(['first']);
+
+      const resumed = getRenderState().resumeStream();
+      await waitFor(() => expect(chat.status).toBe('submitted'));
+      getRenderState().sendMessage({ text: 'next' });
+      expect(queuedTexts()).toEqual(['second', 'next']);
+
+      await chat.stop();
+      await resumed;
+      await tick();
+      await tick();
+      await tick();
+
+      expect(queuedTexts()).toEqual(['second', 'next']);
+      expect(sentTexts()).toEqual(['first']);
+    });
+
+    it('removes a rejected message-less send so it cannot dispatch after the chosen message', async () => {
+      const {
+        getRenderState,
+        renderFn,
+        sendMessages,
+        sentTexts,
+        queuedTexts,
+        startFirstReply,
+        finishReply,
+      } = setup();
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      getRenderState().sendMessage({ text: 'third' });
+      const [second] = getRenderState().queuedMessages;
+      const props = throwingRender(renderFn);
+
+      getRenderState().sendQueuedMessageNow(second.id);
+      expect(queuedTexts()).toEqual(['third']);
+      props.throwNext();
+      await expect(getRenderState().sendMessage()).rejects.toThrow(
+        'render failed'
+      );
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'second']));
+      expect(queuedTexts()).toEqual(['third']);
+
+      await finishReply(1);
+      await waitFor(() =>
+        expect(sentTexts()).toEqual(['first', 'second', 'third'])
+      );
+      await finishReply(2);
+      await tick();
+      await tick();
+      expect(sendMessages).toHaveBeenCalledTimes(3);
+      expect(queuedTexts()).toEqual([]);
+    });
+
+    it('removes a queued handoff whose render throws so it does not adopt later', async () => {
+      const {
+        getRenderState,
+        renderFn,
+        sentTexts,
+        startFirstReply,
+        finishReply,
+      } = setup();
+      await startFirstReply('first');
+      const props = throwingRender(renderFn);
+
+      props.throwNext();
+      expect(() =>
+        getRenderState().adoptConversation({
+          id: 'card-conversation',
+          source: 'resultCard',
+          messages: [
+            {
+              id: 'card-question',
+              role: 'user',
+              parts: [{ type: 'text', text: 'card question' }],
+            },
+            {
+              id: 'card-answer',
+              role: 'assistant',
+              parts: [{ type: 'text', text: 'card answer' }],
+            },
+          ],
+        })
+      ).toThrow('render failed');
+
+      await finishReply(0);
+      await tick();
+      expect(
+        getRenderState().messages.map((message) => message.id)
+      ).not.toContain('card-answer');
+      expect(sentTexts()).toEqual(['first']);
+    });
+
+    it('restores the queue and chosen message when the Send now render throws', async () => {
+      const {
+        getRenderState,
+        renderFn,
+        sentTexts,
+        queuedTexts,
+        startFirstReply,
+      } = setup();
+      await startFirstReply('first');
+      getRenderState().sendMessage({ text: 'second' });
+      getRenderState().sendMessage({ text: 'third' });
+      getRenderState().sendMessage({ text: 'fourth' });
+      const [, third] = getRenderState().queuedMessages;
+      let throwOnMissing = third.id;
+      renderFn.mockImplementation(
+        (renderState: { queuedMessages: Array<{ id: string }> }) => {
+          if (
+            throwOnMissing &&
+            !renderState.queuedMessages.some(
+              (message) => message.id === throwOnMissing
+            )
+          ) {
+            throwOnMissing = '';
+            throw new Error('render failed');
+          }
+        }
+      );
+
+      expect(() => getRenderState().sendQueuedMessageNow(third.id)).toThrow(
+        'render failed'
+      );
+      expect(queuedTexts()).toEqual(['second', 'third', 'fourth']);
+      await tick();
+      await tick();
+      expect(sentTexts()).toEqual(['first']);
+
+      getRenderState().sendQueuedMessageNow(third.id);
+      await waitFor(() => expect(sentTexts()).toEqual(['first', 'third']));
+      expect(queuedTexts()).toEqual(['second', 'fourth']);
     });
   });
 });

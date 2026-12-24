@@ -1146,6 +1146,7 @@ export function createChatMessagesComponent({
         composer?.isConnected &&
         document.activeElement === document.body
       ) {
+        suppressRepeatedEnterOnComposer(composer);
         composer.focus();
       }
     });

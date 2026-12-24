@@ -375,6 +375,89 @@ function unboxBoxedPrimitive(value: object): { value: unknown } | undefined {
   return undefined;
 }
 
+function serializeMapEntries(
+  value: object,
+  seen: Set<object>,
+  converting: Set<unknown>
+): string | undefined {
+  const entries: string[] = [];
+  let isMap = true;
+  try {
+    Map.prototype.forEach.call(
+      value as Map<unknown, unknown>,
+      (entryValue: unknown, entryKey: unknown) => {
+        const serializedKey =
+          serializeJsonValue(entryKey, 'key', seen, converting) ?? 'undefined';
+        const serializedValue =
+          serializeJsonValue(entryValue, 'value', seen, converting) ??
+          'undefined';
+        entries.push(`${serializedKey}=>${serializedValue}`);
+      }
+    );
+  } catch {
+    isMap = false;
+  }
+  if (!isMap) return undefined;
+  entries.sort();
+  return `~map~[${entries.join(',')}]`;
+}
+
+function serializeSetEntries(
+  value: object,
+  seen: Set<object>,
+  converting: Set<unknown>
+): string | undefined {
+  const values: string[] = [];
+  let isSet = true;
+  try {
+    Set.prototype.forEach.call(value as Set<unknown>, (entryValue: unknown) => {
+      values.push(
+        serializeJsonValue(entryValue, 'value', seen, converting) ?? 'undefined'
+      );
+    });
+  } catch {
+    isSet = false;
+  }
+  if (!isSet) return undefined;
+  values.sort();
+  return `~set~[${values.join(',')}]`;
+}
+
+function getContainerPrefix(value: Record<string, unknown>): string {
+  try {
+    if (isOrdinaryJsonContainer(value)) return '';
+    const tag = Object.prototype.toString.call(value);
+    if (tag === '[object Object]' || tag === '[object Array]') return '';
+    if (tag === '[object RegExp]') {
+      let source = '';
+      let flags = '';
+      try {
+        source = String((value as unknown as RegExp).source);
+        flags = String((value as unknown as RegExp).flags);
+      } catch {
+        source = '';
+        flags = '';
+      }
+      return `~${tag}~[${JSON.stringify(source)},${JSON.stringify(flags)}]`;
+    }
+    if (tag === '[object Error]') {
+      let name = '';
+      let message = '';
+      try {
+        name = String((value as unknown as Error).name);
+        message = String((value as unknown as Error).message);
+      } catch {
+        name = '';
+        message = '';
+      }
+      return `~${tag}~[${JSON.stringify(name)},${JSON.stringify(message)}]`;
+    }
+    return `~${tag}~`;
+  } catch {
+    return '';
+  }
+}
+
 function serializeConvertedValue(
   value: unknown,
   seen: Set<object>,
@@ -409,6 +492,14 @@ function serializeConvertedValue(
   const record = value as Record<string, unknown>;
   seen.add(record);
   try {
+    const mapEntries = serializeMapEntries(record, seen, converting);
+    if (mapEntries !== undefined) {
+      return mapEntries;
+    }
+    const setEntries = serializeSetEntries(record, seen, converting);
+    if (setEntries !== undefined) {
+      return setEntries;
+    }
     let isArray = false;
     try {
       isArray = Array.isArray(value);
@@ -467,7 +558,7 @@ function serializeConvertedValue(
         entries.push(`${JSON.stringify(propertyKey)}:${serialized}`);
       }
     });
-    return `{${entries.join(',')}}`;
+    return `${getContainerPrefix(record)}{${entries.join(',')}}`;
   } finally {
     seen.delete(record);
   }
@@ -1837,13 +1928,14 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
         Object.defineProperty(request, '~continuation', { value: true });
       }
       return this.transport!.sendMessages(request);
-    });
+    }, onCancelledBeforeDispatch);
   }
 
   private consume(
     createStream: (
       abortSignal: AbortSignal
-    ) => Promise<ReadableStream<InferUIMessageChunk<TUIMessage>> | null>
+    ) => Promise<ReadableStream<InferUIMessageChunk<TUIMessage>> | null>,
+    onAbortedBeforeStream?: () => void
   ): Promise<void> {
     if (this.activeResponse) {
       this.activeResponse.outcome = 'aborted';
@@ -1904,13 +1996,21 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       (stream) => {
         if (this.activeResponse === response) {
           if (stream) return this.processStream(stream, response);
+          if (response.outcome === 'aborted') {
+            onAbortedBeforeStream?.();
+            return undefined;
+          }
           if (response.outcome === 'active') {
             response.outcome = 'succeeded';
             this.activeResponse = null;
             this.setStatus({ status: 'ready' });
           }
         } else {
-          stream?.cancel().catch(() => undefined);
+          if (stream) {
+            stream.cancel().catch(() => undefined);
+          } else if (response.outcome === 'aborted') {
+            onAbortedBeforeStream?.();
+          }
         }
         return undefined;
       },

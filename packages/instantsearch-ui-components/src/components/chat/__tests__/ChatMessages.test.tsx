@@ -3475,6 +3475,61 @@ describe('ChatMessages', () => {
       expect(document.querySelector('.ais-ChatPrompt-textarea')).toHaveFocus();
     });
 
+    test('ignores a held Enter on the composer after a drain removes the focused queued control', () => {
+      const onSubmit = jest.fn();
+      const renderView = (
+        queuedMessages: Array<{ id: string; text: string }>
+      ) => (
+        <div className="ais-Chat">
+          <ChatMessages
+            {...baseProps}
+            queuedMessages={queuedMessages}
+            onSendQueuedMessageNow={jest.fn()}
+          />
+          <textarea
+            className="ais-ChatPrompt-textarea"
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                onSubmit(event);
+              }
+            }}
+          />
+        </div>
+      );
+
+      const { rerender } = render(
+        renderView([
+          { id: 'q1', text: 'second' },
+          { id: 'q2', text: 'third' },
+        ])
+      );
+      const third = screen.getByRole('button', {
+        name: 'Send queued message now: third',
+      });
+      third.focus();
+
+      rerender(renderView([{ id: 'q1', text: 'second' }]));
+
+      expect(third.isConnected).toBe(false);
+      const textarea = document.querySelector(
+        '.ais-ChatPrompt-textarea'
+      ) as HTMLTextAreaElement;
+      expect(textarea).toHaveFocus();
+
+      const repeated = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        repeat: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        textarea.dispatchEvent(repeated);
+      });
+
+      expect(repeated.defaultPrevented).toBe(true);
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
     test('moves focus to the composer of the chat that owned a removed queued control', async () => {
       const renderTwoChats = (secondQueued: boolean) => (
         <div>

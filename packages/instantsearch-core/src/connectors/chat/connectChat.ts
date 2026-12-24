@@ -679,6 +679,23 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     let drainTimer: ReturnType<typeof setTimeout> | undefined;
     let renderQueue: () => void = noop;
 
+    // A render that throws must not leave the entry it was showing queued.
+    const pushQueued = (entry: (typeof queue)[number]) => {
+      queue.push(entry);
+      try {
+        renderQueue();
+      } catch (error) {
+        const index = queue.indexOf(entry);
+        if (index !== -1) {
+          queue.splice(index, 1);
+        }
+        if (queuedNext === entry) {
+          queuedNext = undefined;
+        }
+        throw error;
+      }
+    };
+
     const isReplyRunning = () =>
       pendingTurns > 0 ||
       _chatInstance.status === 'submitted' ||
@@ -813,21 +830,46 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     const sendMessageNow: Chat<TUiMessage>['sendMessage'] = (...args) => {
       const [message] = args;
       if (!message) {
-        if (sendQueuedNowStopDepth > 0 || queuedNext) {
+        if (
+          sendQueuedNowStopDepth > 0 ||
+          queuedNext ||
+          isReplyRunning() ||
+          queue.length > 0 ||
+          isQueuePaused
+        ) {
+          const resumesQueue = isQueuePaused;
+          isQueuePaused = false;
+          const previousReleasedToolCallIds = releasedToolCallIds;
+          const releasedPausedToolCalls = resumesQueue && isPausedTurnSettling;
+          if (releasedPausedToolCalls) {
+            releasedToolCallIds = pausedToolCallIds;
+          }
           return new Promise<void>((resolve, reject) => {
             const replayOperation = replayingDeferredSend;
-            queue.push({
-              id: `queued-${nextQueuedId++}`,
-              isMessage: true,
-              hidden: true,
-              run: () => {
-                if (replayOperation) replayOperation.dispatched = true;
-                return dispatchSend(...args);
-              },
-              resolve,
-              reject,
-            });
-            renderQueue();
+            try {
+              pushQueued({
+                id: `queued-${nextQueuedId++}`,
+                isMessage: true,
+                hidden: true,
+                run: () => {
+                  if (replayOperation) replayOperation.dispatched = true;
+                  return dispatchSend(...args);
+                },
+                resolve,
+                reject,
+              });
+            } catch (error) {
+              if (resumesQueue) {
+                isQueuePaused = true;
+              }
+              if (releasedPausedToolCalls) {
+                releasedToolCallIds = previousReleasedToolCallIds;
+              }
+              throw error;
+            }
+            if (sendQueuedNowStopDepth === 0) {
+              drainQueue(true);
+            }
           });
         }
         markReplayingSendDispatched();
@@ -841,7 +883,9 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         markReplayingSendDispatched();
         return dispatchSend(...args);
       }
-      if (resumesQueue && isPausedTurnSettling) {
+      const previousReleasedToolCallIds = releasedToolCallIds;
+      const releasedPausedToolCalls = resumesQueue && isPausedTurnSettling;
+      if (releasedPausedToolCalls) {
         releasedToolCallIds = pausedToolCallIds;
       }
 
@@ -859,18 +903,27 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
               .join('');
       return new Promise<void>((resolve, reject) => {
         const replayOperation = replayingDeferredSend;
-        queue.push({
-          id: `queued-${nextQueuedId++}`,
-          isMessage: true,
-          text: isPromptShortcut ? undefined : text,
-          run: () => {
-            if (replayOperation) replayOperation.dispatched = true;
-            return dispatchSend(...args);
-          },
-          resolve,
-          reject,
-        });
-        renderQueue();
+        try {
+          pushQueued({
+            id: `queued-${nextQueuedId++}`,
+            isMessage: true,
+            text: isPromptShortcut ? undefined : text,
+            run: () => {
+              if (replayOperation) replayOperation.dispatched = true;
+              return dispatchSend(...args);
+            },
+            resolve,
+            reject,
+          });
+        } catch (error) {
+          if (resumesQueue) {
+            isQueuePaused = true;
+          }
+          if (releasedPausedToolCalls) {
+            releasedToolCallIds = previousReleasedToolCallIds;
+          }
+          throw error;
+        }
         if (sendQueuedNowStopDepth === 0) {
           drainQueue(true);
         }
@@ -949,6 +1002,12 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         if (index === -1) {
           return;
         }
+        const previousQueue = queue.slice();
+        const previousQueuedNext = queuedNext;
+        const previousBypass = previousQueue.map(
+          (queued) => queued.userSendBypass
+        );
+        const previousQueuedNextBypass = queuedNext?.userSendBypass;
         if (queuedNext) queuedNext.userSendBypass = false;
         queue.forEach((queued) => {
           queued.userSendBypass = false;
@@ -978,7 +1037,19 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         }
         const selectedNext = queuedNext;
 
-        renderQueue();
+        try {
+          renderQueue();
+        } catch (error) {
+          queue.splice(0, queue.length, ...previousQueue);
+          queuedNext = previousQueuedNext;
+          previousQueue.forEach((queued, queuedIndex) => {
+            queued.userSendBypass = previousBypass[queuedIndex];
+          });
+          if (previousQueuedNext) {
+            previousQueuedNext.userSendBypass = previousQueuedNextBypass;
+          }
+          throw error;
+        }
         if (
           queueSelection !== selection ||
           queuedNext !== selectedNext ||
@@ -1128,7 +1199,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         // status alone: a turn still deciding whether to continue reads as
         // `ready`, and the handoff has to wait for it too.
         if (isReplyRunning()) {
-          queue.push({
+          pushQueued({
             id: `queued-${nextQueuedId++}`,
             isMessage: false,
             run: () => {
@@ -1146,7 +1217,6 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
               return Promise.resolve();
             },
           });
-          renderQueue();
           return;
         }
 
