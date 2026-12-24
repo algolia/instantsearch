@@ -1,21 +1,6 @@
-import algoliasearchHelper from 'algoliasearch-helper';
-
 import { uniq } from './uniq';
 
 import type { SearchParameters } from 'algoliasearch-helper';
-
-function appendMissing<T>(left: T[], right: T[]): T[] {
-  let merged: T[] | undefined;
-
-  right.forEach((item) => {
-    if (!(merged ?? left).includes(item)) {
-      merged ??= left.slice();
-      merged.push(item);
-    }
-  });
-
-  return merged ?? left;
-}
 
 export const mergeSearchParameters = (
   ...parameters: SearchParameters[]
@@ -35,7 +20,7 @@ export const mergeSearchParameters = (
       ...rest
     } = right;
 
-    const tags = appendMissing(left.tagRefinements || [], tagRefinements || []);
+    const tags = uniq((left.tagRefinements || []).concat(tagRefinements || []));
 
     const hierarchicalFacetsMerged = hierarchicalFacets.reduce(
       (mergedFacets, facet) => {
@@ -53,10 +38,7 @@ export const mergeSearchParameters = (
     );
 
     const ruleContextsMerged: string[] = uniq(
-      ([] as any)
-        .concat(left.ruleContexts)
-        .concat(ruleContexts)
-        .filter(Boolean) as string[]
+      ([] as any).concat(left.ruleContexts, ruleContexts).filter(Boolean)
     );
 
     const numericRefinementsMerged = {
@@ -70,7 +52,7 @@ export const mergeSearchParameters = (
         ...hierarchicalFacetsRefinements,
       },
       hierarchicalFacets: hierarchicalFacetsMerged,
-      ...(tags !== left.tagRefinements ? { tagRefinements: tags } : {}),
+      tagRefinements: tags,
       numericRefinements: numericRefinementsMerged,
       disjunctiveFacetsRefinements: {
         ...left.disjunctiveFacetsRefinements,
@@ -84,42 +66,22 @@ export const mergeSearchParameters = (
         ...left.facetsRefinements,
         ...facetsRefinements,
       },
-      disjunctiveFacets: appendMissing(
-        left.disjunctiveFacets || [],
-        disjunctiveFacets || []
+      disjunctiveFacets: uniq(
+        (left.disjunctiveFacets || []).concat(disjunctiveFacets || [])
       ),
       ...(ruleContextsMerged.length > 0
         ? { ruleContexts: ruleContextsMerged }
         : {}),
-      facets: appendMissing(left.facets || [], facets || []),
-      ...rest,
+      facets: uniq((left.facets || []).concat(facets || [])),
     };
 
-    // Merging the managed refinements first can create a conflict with the
-    // raw filters carried by `right` that validating against `left` alone
-    // would miss.
     const rawFilters = rest as {
       tagFilters?: string;
       numericFilters?: string;
     };
     if (rawFilters.tagFilters || rawFilters.numericFilters) {
-      const leftFilters = left as unknown as {
-        tagFilters?: string;
-        numericFilters?: string;
-      };
-      const error = algoliasearchHelper.SearchParameters.validate(
-        {
-          tagFilters: leftFilters.tagFilters,
-          tagRefinements: tags,
-          numericFilters: leftFilters.numericFilters,
-          numericRefinements: numericRefinementsMerged,
-        } as SearchParameters,
-        nextParameters
-      );
-      if (error) {
-        throw error;
-      }
+      return left.setQueryParameters(nextParameters).setQueryParameters(rest);
     }
 
-    return left.setQueryParameters(nextParameters);
+    return left.setQueryParameters({ ...nextParameters, ...rest });
   });
