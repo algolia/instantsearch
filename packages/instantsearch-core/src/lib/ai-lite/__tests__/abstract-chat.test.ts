@@ -1658,6 +1658,55 @@ describe('AbstractChat.processStreamWithCallbacks', () => {
       });
     });
 
+    it('keeps an active response when restored messages drop undefined properties', async () => {
+      let controller!: ReadableStreamDefaultController<UIMessageChunk>;
+      const setup = createTestSetup({
+        state: new RuntimeChatState<UIMessage>('test-chat', [], false),
+        streamFactory: () =>
+          new ReadableStream<UIMessageChunk>({
+            start(streamController) {
+              controller = streamController;
+              streamController.enqueue(startChunk('assistant-1'));
+              streamController.enqueue({ type: 'text-start', id: 'text-1' });
+              streamController.enqueue({
+                type: 'text-delta',
+                id: 'text-1',
+                delta: 'Hello',
+              });
+            },
+          }),
+        sendAutomaticallyWhen: () => false,
+      });
+
+      const send = setup.chat.sendMessage({ text: 'hi' });
+      let guard = 0;
+      while (
+        !messageById(setup.state, 'assistant-1')?.parts.some(
+          (part) => part.type === 'text' && part.text === 'Hello'
+        ) &&
+        guard++ < 500
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+
+      setup.chat.messages = JSON.parse(
+        JSON.stringify(setup.chat.messages)
+      ) as UIMessage[];
+
+      controller.enqueue({
+        type: 'text-delta',
+        id: 'text-1',
+        delta: ' world',
+      });
+      controller.enqueue(finishChunk());
+      controller.close();
+      await send;
+
+      expect(messageById(setup.state, 'assistant-1').parts).toEqual([
+        expect.objectContaining({ type: 'text', text: 'Hello world' }),
+      ]);
+    });
+
     it('does not let an old response retirement disturb a newer active response', async () => {
       let chat!: TestChat;
       let secondController!: ReadableStreamDefaultController<UIMessageChunk>;

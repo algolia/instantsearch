@@ -299,6 +299,8 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
         messagesById.set(message.id, [message]);
       }
     });
+    const normalizeForComparison = (value: unknown) =>
+      JSON.parse(JSON.stringify(value));
     const rehydrationCache = new WeakMap<TUIMessage, boolean>();
     const isEquivalentRehydration = (message: TUIMessage): boolean => {
       const cached = rehydrationCache.get(message);
@@ -311,8 +313,14 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
         const replacementToolOccurrences = getToolOccurrences(replacements[0]);
         equivalent =
           toolOccurrences.length > 0 || replacementToolOccurrences.length > 0
-            ? isEqual(toolOccurrences, replacementToolOccurrences)
-            : isEqual(message.parts, replacements[0].parts);
+            ? isEqual(
+                normalizeForComparison(toolOccurrences),
+                normalizeForComparison(replacementToolOccurrences)
+              )
+            : isEqual(
+                normalizeForComparison(message.parts),
+                normalizeForComparison(replacements[0].parts)
+              );
       }
 
       rehydrationCache.set(message, equivalent);

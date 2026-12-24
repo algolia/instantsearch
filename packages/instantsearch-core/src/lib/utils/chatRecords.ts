@@ -182,18 +182,18 @@ export function collectChatRecords(
 
   const affected = new Set<string>();
 
-  for (let index = firstChanged; index < state.entries.length; index += 1) {
+  for (
+    let index = state.entries.length - 1;
+    index >= firstChanged;
+    index -= 1
+  ) {
     state.entries[index].forEach((_record, objectID) => {
       affected.add(objectID);
       const occurrences = state.occurrences.get(objectID);
       if (!occurrences) return;
-      const remaining = occurrences.filter(
-        (occurrence) => occurrence.index !== index
-      );
-      if (remaining.length === 0) {
+      occurrences.pop();
+      if (occurrences.length === 0) {
         state.occurrences.delete(objectID);
-      } else {
-        state.occurrences.set(objectID, remaining);
       }
     });
   }
