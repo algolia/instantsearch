@@ -349,6 +349,56 @@ describe('collectChatRecords', () => {
     expect(store.get('1')).toEqual({ objectID: '1', name: 'Newer' });
   });
 
+  test('restores an earlier record when a later output is replaced', () => {
+    const store = createChatRecordsStore();
+    const older = assistantMessage('1', [
+      searchPart('search-1', [{ objectID: '1', name: 'Older' }]),
+    ]);
+
+    collectChatRecords(
+      [
+        older,
+        assistantMessage('2', [
+          searchPart('search-2', [{ objectID: '1', name: 'Newer' }]),
+        ]),
+      ],
+      store
+    );
+    collectChatRecords(
+      [older, assistantMessage('2', [{ type: 'text', text: 'Redone' }])],
+      store
+    );
+
+    expect(store.get('1')).toEqual({ objectID: '1', name: 'Older' });
+  });
+
+  test('retains records absent from a shortened transcript', () => {
+    const store = createChatRecordsStore();
+    const first = assistantMessage('1', [
+      searchPart('search-1', [{ objectID: '1', name: 'Older' }]),
+    ]);
+
+    collectChatRecords(
+      [
+        first,
+        assistantMessage('2', [
+          searchPart('search-2', [
+            { objectID: '1', name: 'Newer' },
+            { objectID: '2', name: 'Only in removed message' },
+          ]),
+        ]),
+      ],
+      store
+    );
+    collectChatRecords([first], store);
+
+    expect(store.get('1')).toEqual({ objectID: '1', name: 'Older' });
+    expect(store.get('2')).toEqual({
+      objectID: '2',
+      name: 'Only in removed message',
+    });
+  });
+
   test('keeps records of a message that is no longer in the conversation', () => {
     // A regenerated turn drops its search call, but the record stays resolvable
     // until a newer call replaces it.

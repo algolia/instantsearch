@@ -1405,11 +1405,15 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                 break;
               }
 
+              const toolInput =
+                chunk.input === undefined
+                  ? undefined
+                  : this.state.snapshot(chunk.input);
               const toolPart = {
                 type: `tool-${chunk.toolName}` as const,
                 toolCallId: chunk.toolCallId,
                 state: 'input-available' as const,
-                input: chunk.input,
+                input: toolInput,
                 callProviderMetadata: chunk.callProviderMetadata,
                 providerExecuted: chunk.providerExecuted,
               };
@@ -1472,7 +1476,10 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                       toolCall: {
                         toolName: chunk.toolName,
                         toolCallId: chunk.toolCallId,
-                        input: chunk.input,
+                        input:
+                          toolInput === undefined
+                            ? undefined
+                            : this.state.snapshot(toolInput),
                         dynamic: (chunk as any).dynamic,
                       } as InferUIMessageToolCall<TUIMessage>,
                       signal: response.abortController.signal,

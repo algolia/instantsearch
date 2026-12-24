@@ -2717,6 +2717,34 @@ describe('AbstractChat.processStreamWithCallbacks', () => {
       });
     });
 
+    it('isolates tool input from mutations in onToolCall', async () => {
+      const toolInput = { q: 'phone' };
+      const setup = createTestSetup({
+        state: new RuntimeChatState<UIMessage>('test-chat', [], false),
+        chunks: [
+          startChunk('assistant-1'),
+          {
+            type: 'tool-input-available',
+            toolName: 'search',
+            toolCallId: 'call-1',
+            input: toolInput,
+          },
+          finishChunk(),
+        ],
+        onToolCall: ({ toolCall }) => {
+          (toolCall.input as { q: string }).q = 'Mutated';
+        },
+        sendAutomaticallyWhen: () => false,
+      });
+
+      await setup.chat.sendMessage({ text: 'search' });
+
+      expect(assistantToolPart(setup.state, 'call-1')).toMatchObject({
+        state: 'input-available',
+        input: { q: 'phone' },
+      });
+    });
+
     it('isolates addToolResult output from later caller mutations', async () => {
       const setup = createTestSetup({
         state: new RuntimeChatState<UIMessage>('test-chat', [], false),

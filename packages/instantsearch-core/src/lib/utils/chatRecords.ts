@@ -106,15 +106,27 @@ function selectedRecords(message: ChatMessageBase): ChatRecord[] {
 type CollectState = {
   records: ChatRecords;
   messages: ChatMessageBase[];
+  entries: Array<Map<string, ChatRecord>>;
+  occurrences: Map<string, Array<{ index: number; record: ChatRecord }>>;
 };
 
 const collectStates = new WeakMap<ChatRecordsStore, CollectState>();
 
-function collectMessageRecords(
-  message: ChatMessageBase,
-  store: ChatRecordsStore
-): void {
-  store.merge(selectedRecords(message));
+function getMessageRecords(message: ChatMessageBase): Map<string, ChatRecord> {
+  const records = new Map<string, ChatRecord>();
+  const addRecords = (candidates: Array<ChatRecord | null | undefined>) => {
+    candidates.forEach((record) => {
+      if (
+        record &&
+        typeof record.objectID === 'string' &&
+        record.objectID !== ''
+      ) {
+        records.set(record.objectID, record);
+      }
+    });
+  };
+
+  addRecords(selectedRecords(message));
 
   message.parts.forEach((part) => {
     if (!isPartTool(part) || part.state !== 'output-available') {
@@ -124,9 +136,11 @@ function collectMessageRecords(
     const { hits } = (part.output ?? {}) as { hits?: ChatRecord[] };
 
     if (Array.isArray(hits)) {
-      store.merge(hits);
+      addRecords(hits);
     }
   });
+
+  return records;
 }
 
 export function collectChatRecords(
@@ -140,7 +154,12 @@ export function collectChatRecords(
   const currentRecords = store.getAll();
   let state = collectStates.get(store);
   if (!state || state.records !== currentRecords) {
-    state = { records: currentRecords, messages: [] };
+    state = {
+      records: currentRecords,
+      messages: [],
+      entries: [],
+      occurrences: new Map(),
+    };
     collectStates.set(store, state);
   }
 
@@ -161,12 +180,53 @@ export function collectChatRecords(
     return store;
   }
 
-  // Replay every message from the first changed one so later messages keep
-  // precedence after an earlier message is replaced.
-  for (let index = firstChanged; index < messages.length; index += 1) {
-    collectMessageRecords(messages[index], store);
+  const affected = new Set<string>();
+
+  for (let index = firstChanged; index < state.entries.length; index += 1) {
+    state.entries[index].forEach((_record, objectID) => {
+      affected.add(objectID);
+      const occurrences = state.occurrences.get(objectID);
+      if (!occurrences) return;
+      const remaining = occurrences.filter(
+        (occurrence) => occurrence.index !== index
+      );
+      if (remaining.length === 0) {
+        state.occurrences.delete(objectID);
+      } else {
+        state.occurrences.set(objectID, remaining);
+      }
+    });
   }
+
+  const entries = state.entries.slice(0, firstChanged);
+  for (let index = firstChanged; index < messages.length; index += 1) {
+    const records = getMessageRecords(messages[index]);
+    entries.push(records);
+    records.forEach((record, objectID) => {
+      affected.add(objectID);
+      const occurrences = state.occurrences.get(objectID) ?? [];
+      occurrences.push({ index, record });
+      state.occurrences.set(objectID, occurrences);
+    });
+  }
+
   state.messages = messages.slice();
+  state.entries = entries;
+
+  const recordsToMerge: ChatRecord[] = [];
+  affected.forEach((objectID) => {
+    const occurrences = state.occurrences.get(objectID);
+    if (!occurrences || occurrences.length === 0) {
+      return;
+    }
+    const lastRecord = occurrences[occurrences.length - 1].record;
+    if (store.get(objectID) !== lastRecord) {
+      recordsToMerge.push(lastRecord);
+    }
+  });
+  if (recordsToMerge.length > 0) {
+    store.merge(recordsToMerge);
+  }
 
   return store;
 }
