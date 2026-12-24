@@ -394,9 +394,6 @@ function ChatInner<
   const chatProps = {
     ...props,
     tools,
-    // The connector decides the loader, which an open, streaming reasoning
-    // disclosure replaces. Reasoning renders unless turned off.
-    showReasoning: showReasoning !== false,
     disableTriggerValidation: effectiveDisableTriggerValidation,
     '~skipChangedFunctionsWarning': true,
   };

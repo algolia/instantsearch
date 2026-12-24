@@ -12,7 +12,6 @@ import type { ChatMessageBase, ChatToolMessage } from '../utils/chatMessage';
 type ChatTurnStateOptions<TUiMessage extends UIMessage> = {
   chat: AbstractChat<TUiMessage>;
   tools: ClientSideTools;
-  showReasoning: boolean;
   onReload: (messageId?: string) => void;
   onClose: () => void;
   onNewConversation?: () => void;
@@ -47,17 +46,17 @@ export function getChatTurnState<TUiMessage extends UIMessage>(
 /**
  * Whether the progress loader should be shown below the transcript.
  *
- * The turn's own account of its progress — `phase`, `hasActiveReasoning` —
- * comes from the chat instance. On top of that sit exactly two overrides that
- * are not derivable from the messages:
+ * The turn's own account of its progress, `phase`, comes from the chat
+ * instance. On top of that sits what only the tool registry knows: whether a
+ * tool renders its input as it streams, or declines to render for the turn.
  *
- * - a visible, streaming reasoning disclosure already shows progress, and
- * - a tool may decline to render for the turn, which leaves nothing on screen.
+ * Streaming reasoning keeps the loader up, whether or not it is rendered: its
+ * collapsed disclosure is a single line of text, and the answer has not
+ * started, so taking the loader away reads as the turn having stalled.
  */
 function getShowLoader<TUiMessage extends UIMessage>({
   chat,
   tools,
-  showReasoning,
   onReload,
   onClose,
   onNewConversation,
@@ -73,12 +72,6 @@ function getShowLoader<TUiMessage extends UIMessage>({
     return true;
   }
 
-  // An active disclosure carries its own progress affordance, so the loader
-  // would double it. Settled reasoning still shows it: the answer has not
-  // started.
-  if (showReasoning && chat.hasActiveReasoning) {
-    return false;
-  }
   if (phase === 'answering') {
     return false;
   }

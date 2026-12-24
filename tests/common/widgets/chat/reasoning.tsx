@@ -237,6 +237,55 @@ export function createReasoningTests(
       ).toEqual(['Check the catalog.', 'Compare release dates.']);
     });
 
+    test('keeps the loader below a streaming reasoning disclosure', async () => {
+      const chat = new Chat({
+        messages: [
+          {
+            id: 'assistant-1',
+            role: 'assistant',
+            parts: [
+              {
+                type: 'reasoning',
+                text: 'Checking the catalog',
+                state: 'streaming',
+              },
+            ],
+          },
+        ],
+      });
+      chat._state.status = 'streaming';
+
+      await setup({
+        instantSearchOptions: {
+          indexName: 'indexName',
+          searchClient: createSearchClient(),
+        },
+        widgetParams: {
+          javascript: {
+            ...createDefaultWidgetParams(chat),
+            showReasoning: true,
+          },
+          react: {
+            ...createDefaultWidgetParams(chat),
+            showReasoning: true,
+          },
+          vue: {
+            ...createDefaultWidgetParams(chat),
+            showReasoning: true,
+          },
+        },
+      });
+
+      await openChat(act);
+
+      expect(
+        within(document.body).getByRole('group', { name: 'Reasoning' })
+      ).toHaveAttribute('aria-busy', 'true');
+      expect(
+        document.querySelector('.ais-ChatMessageLoader')
+      ).toBeInTheDocument();
+    });
+
     test('keeps an active reasoning disclosure collapsed until the reader opens it', async () => {
       const searchClient = createSearchClient();
       const activeMessage: UIMessage = {

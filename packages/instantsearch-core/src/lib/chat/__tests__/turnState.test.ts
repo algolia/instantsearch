@@ -54,15 +54,11 @@ function createTool(overrides: Partial<ClientSideTool> = {}): ClientSideTool {
 
 function turnState(
   chat: ReturnType<typeof createChat>,
-  {
-    tools = {},
-    showReasoning = false,
-  }: { tools?: Record<string, ClientSideTool>; showReasoning?: boolean } = {}
+  { tools = {} }: { tools?: Record<string, ClientSideTool> } = {}
 ) {
   return getChatTurnState({
     chat,
     tools,
-    showReasoning,
     onReload: jest.fn(),
     onClose: jest.fn(),
     onNewConversation: jest.fn(),
@@ -115,38 +111,18 @@ describe('getChatTurnState showLoader', () => {
     ).toBe(true);
   });
 
-  describe('reasoning disclosure', () => {
-    const streamingReasoning: UIMessage['parts'] = [
-      { type: 'reasoning', text: 'Thinking', state: 'streaming' },
-    ];
-
-    it('stands down for a visible, streaming disclosure', () => {
-      expect(
-        run(createChat('streaming', streamingReasoning), {
-          showReasoning: true,
-        })
-      ).toBe(false);
-    });
-
-    it('stays up when the disclosure is not rendered', () => {
-      expect(
-        run(createChat('streaming', streamingReasoning), {
-          showReasoning: false,
-        })
-      ).toBe(true);
-    });
-
-    it('stays up once the reasoning settles', () => {
+  it.each([['streaming'], ['done']] as const)(
+    'shows the loader while the last part is reasoning (%s)',
+    (state) => {
       expect(
         run(
           createChat('streaming', [
-            { type: 'reasoning', text: 'Thought', state: 'done' },
-          ]),
-          { showReasoning: true }
+            { type: 'reasoning', text: 'Thinking', state },
+          ])
         )
       ).toBe(true);
-    });
-  });
+    }
+  );
 
   describe('a tool streaming its input', () => {
     it('stands the loader down, since the tool renders as input arrives', () => {
