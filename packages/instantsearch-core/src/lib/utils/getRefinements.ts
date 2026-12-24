@@ -74,18 +74,13 @@ function getRefinement(
     const facetDeclaration = state.getHierarchicalFacetByName(attribute);
     const nameParts = name.split(facetDeclaration.separator);
 
-    const getFacetRefinement =
-      (facetData: any): ((refinementKey: string) => any) =>
-      (refinementKey: string): any =>
-        facetData[refinementKey];
-
     for (let i = 0; facet !== undefined && i < nameParts.length; ++i) {
       facet =
         facet &&
         facet.data &&
-        Object.keys(facet.data)
-          .map(getFacetRefinement(facet.data))
-          .find((refinement) => refinement.name === nameParts[i]);
+        Object.values(facet.data).find(
+          (refinement: any) => refinement.name === nameParts[i]
+        );
     }
 
     count = facet && facet.count;

@@ -58,3 +58,4 @@ export * from './typedObject';
 export * from './uniq';
 export * from './uuid';
 export * from './walkIndex';
+export * from './removeEmptyRefinementsFromUiState';

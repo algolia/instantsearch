@@ -1,4 +1,5 @@
 import {
+  removeEmptyRefinementsFromUiState,
   checkRendering,
   warning,
   createDocumentationMessageGenerator,
@@ -11,7 +12,6 @@ import type {
   TransformItems,
   CreateURL,
   WidgetRenderState,
-  IndexUiState,
 } from '../../types';
 import type { SearchParameters, SearchResults } from 'algoliasearch-helper';
 
@@ -19,6 +19,9 @@ const withUsage = createDocumentationMessageGenerator({
   name: 'breadcrumb',
   connector: true,
 });
+function isEmptyArray(value: unknown): boolean {
+  return !(value as unknown[] | undefined)?.length;
+}
 
 export type BreadcrumbConnectorParamsItem = {
   /**
@@ -250,7 +253,9 @@ const connectBreadcrumb: BreadcrumbConnector = function connectBreadcrumb(
               [hierarchicalFacetName]: path,
             },
           },
-          hierarchicalFacetName
+          hierarchicalFacetName,
+          'hierarchicalMenu',
+          isEmptyArray
         );
       },
 
@@ -334,28 +339,6 @@ function shiftItemsValues(array: BreadcrumbConnectorParamsItem[]) {
     label: x.label,
     value: idx + 1 === array.length ? null : array[idx + 1].value,
   }));
-}
-
-function removeEmptyRefinementsFromUiState(
-  indexUiState: IndexUiState,
-  attribute: string
-): IndexUiState {
-  if (!indexUiState.hierarchicalMenu) {
-    return indexUiState;
-  }
-
-  if (
-    !indexUiState.hierarchicalMenu[attribute] ||
-    !indexUiState.hierarchicalMenu[attribute].length
-  ) {
-    delete indexUiState.hierarchicalMenu[attribute];
-  }
-
-  if (Object.keys(indexUiState.hierarchicalMenu).length === 0) {
-    delete indexUiState.hierarchicalMenu;
-  }
-
-  return indexUiState;
 }
 
 export default connectBreadcrumb;
