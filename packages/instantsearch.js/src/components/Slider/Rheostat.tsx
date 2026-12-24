@@ -219,6 +219,8 @@ class Rheostat extends Component<Props, State> {
   };
 
   private getSnapPosition = (positionPercent: number) => {
+    if (!this.props.snap) return positionPercent;
+
     const { max, min } = this.props as Required<Props>;
     const value = getValue(positionPercent, min, max);
 
@@ -228,7 +230,7 @@ class Rheostat extends Component<Props, State> {
   private getNextPositionForKey = (idx: number, keyCode: number) => {
     const { handlePos, values } = this.state;
     const { max, min, snapPoints } = this.props as Required<Props>;
-    const shouldSnap = snapPoints.length > 0;
+    const shouldSnap = Boolean(this.props.snap && snapPoints.length);
 
     let proposedValue = values[idx];
     let proposedPercentage = handlePos[idx];
@@ -260,7 +262,7 @@ class Rheostat extends Component<Props, State> {
       proposedPercentage += stepMultiplier[keyCode](stepValue);
 
       if (shouldSnap) {
-        if (currentIndex) {
+        if (currentIndex !== null) {
           if (proposedPercentage > originalPercentage) {
             if (currentIndex < snapPoints.length - 1) {
               proposedValue = snapPoints[currentIndex + 1];
