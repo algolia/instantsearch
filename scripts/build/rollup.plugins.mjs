@@ -6,8 +6,10 @@ import commonjs from '@rollup/plugin-commonjs';
 import { nodeResolve } from '@rollup/plugin-node-resolve';
 import replace from '@rollup/plugin-replace';
 import terser from '@rollup/plugin-terser';
+import { minify as swcMinify } from '@swc/core';
 import MagicString from 'magic-string';
 import swc from 'rollup-plugin-swc3';
+import { minify as terserMinify } from 'terser';
 
 /**
  * Default extensions to resolve
@@ -66,19 +68,14 @@ export function createSwcPlugin(options = {}) {
           pragmaFrag: 'React.Fragment',
         },
       },
+      // ES2020 is supported by the minimum browser targets (Chrome 87,
+      // Firefox 78, Safari 14) and avoids lowering features those browsers
+      // already implement (default parameters, parameter destructuring).
+      ...(Object.keys(envOverrides).length > 0 ? {} : { target: 'es2020' }),
       externalHelpers: true,
       ...jscOverrides,
     },
-    env: {
-      targets: [
-        'chrome >= 87',
-        'firefox >= 78',
-        'safari >= 14',
-        'not op_mini all',
-      ],
-      // Don't inject polyfills - let consumers handle that
-      ...envOverrides,
-    },
+    ...(Object.keys(envOverrides).length > 0 ? { env: envOverrides } : {}),
     ...restOptions,
   });
 }
@@ -300,6 +297,55 @@ export function createReplacePlugin({ mode, additional = {} }) {
     ),
     ...additional,
   });
+}
+
+/**
+ * Creates a pre-pass minifier using SWC before Terser. SWC produces a more
+ * compact intermediate output, which Terser then tunes further.
+ * @param {Object} [options]
+ * @param {string} [options.banner] - License banner to keep at the top
+ * @returns Rollup plugin
+ */
+export function createSwcMinifyPlugin({ banner } = {}) {
+  return {
+    name: 'swc-minify',
+    async renderChunk(code) {
+      const result = await swcMinify(code, {
+        compress: true,
+        mangle: true,
+        format: { comments: false },
+      });
+      return {
+        code: banner ? `${banner}\n${result.code}` : result.code,
+        map: null,
+      };
+    },
+  };
+}
+
+/**
+ * Strips comments from development bundles while keeping readable formatting.
+ * Comments are not part of runtime behavior; removing them shrinks shipped
+ * development artifacts without changing line semantics.
+ * @param {Object} [options]
+ * @param {string} [options.banner] - License banner to keep at the top
+ * @returns Rollup plugin
+ */
+export function createStripCommentsPlugin({ banner } = {}) {
+  return {
+    name: 'strip-comments',
+    async renderChunk(code) {
+      const result = await terserMinify(code, {
+        compress: false,
+        mangle: false,
+        format: { comments: false, beautify: true },
+      });
+      return {
+        code: banner ? `${banner}\n${result.code}` : result.code,
+        map: null,
+      };
+    },
+  };
 }
 
 /**
