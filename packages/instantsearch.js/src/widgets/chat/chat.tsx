@@ -1412,7 +1412,6 @@ export default (function chat<
   const widget = makeWidget({
     resume,
     tools,
-    showReasoning,
     disableTriggerValidation: effectiveDisableTriggerValidation,
     ...options,
   });

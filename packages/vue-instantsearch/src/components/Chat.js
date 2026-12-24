@@ -294,9 +294,6 @@ export default {
       // absent for some options.
       const params = {
         tools,
-        // The connector decides the loader, which an open, streaming reasoning
-        // disclosure replaces. Reasoning renders unless turned off.
-        showReasoning: this.showReasoning !== false,
         disableTriggerValidation:
           this.disableTriggerValidation || this.isInlineLayout,
       };

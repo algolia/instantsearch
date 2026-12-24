@@ -314,7 +314,7 @@ describe('ChatMessages', () => {
     expect(container.querySelector('.ais-ChatMessageLoader')).not.toBeNull();
   });
 
-  test('does not show the loader below visible streaming reasoning', () => {
+  test('shows the loader below visible streaming reasoning', () => {
     const { container } = render(
       <ChatMessages
         messages={[
@@ -333,7 +333,6 @@ describe('ChatMessages', () => {
         indexUiState={{}}
         setIndexUiState={jest.fn()}
         status="streaming"
-        turnState={{ turnPhase: 'ran-tool', showLoader: false }}
         assistantMessageProps={{ showReasoning: true }}
         tools={{}}
         onReload={jest.fn()}
@@ -344,7 +343,7 @@ describe('ChatMessages', () => {
     expect(
       screen.getByRole('group', { name: 'Reasoning' })
     ).toBeInTheDocument();
-    expect(container.querySelector('.ais-ChatMessageLoader')).toBeNull();
+    expect(container.querySelector('.ais-ChatMessageLoader')).not.toBeNull();
   });
 
   test('shows the loader after empty reasoning finishes while the response continues', () => {
@@ -410,44 +409,6 @@ describe('ChatMessages', () => {
       screen.getByRole('group', { name: 'Reasoning' })
     ).toBeInTheDocument();
     expect(container.querySelector('.ais-ChatMessageLoader')).not.toBeNull();
-  });
-
-  test('does not show the loader while an earlier reasoning part is still active', () => {
-    const { container } = render(
-      <ChatMessages
-        messages={[
-          {
-            role: 'assistant',
-            id: '1',
-            parts: [
-              {
-                type: 'reasoning',
-                text: 'Checking the catalog.',
-                state: 'streaming',
-              },
-              {
-                type: 'reasoning',
-                text: 'Comparing the results.',
-                state: 'done',
-              },
-            ],
-          },
-        ]}
-        indexUiState={{}}
-        setIndexUiState={jest.fn()}
-        status="streaming"
-        turnState={{ turnPhase: 'ran-tool', showLoader: false }}
-        assistantMessageProps={{ showReasoning: true }}
-        tools={{}}
-        onReload={jest.fn()}
-        onClose={jest.fn()}
-      />
-    );
-
-    expect(
-      screen.getAllByRole('group', { name: 'Reasoning' })[0]
-    ).toHaveAttribute('aria-busy', 'true');
-    expect(container.querySelector('.ais-ChatMessageLoader')).toBeNull();
   });
 
   describe('tools opting out of rendering', () => {

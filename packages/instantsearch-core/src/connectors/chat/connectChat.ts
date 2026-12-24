@@ -299,13 +299,6 @@ export type ChatConnectorParams<TUiMessage extends UIMessage = UIMessage> = (
    */
   disableTriggerValidation?: boolean;
   /**
-   * Whether reasoning parts are rendered as a disclosure.
-   *
-   * The connector only reads it to decide the loader: an open, streaming
-   * disclosure already shows progress, so the loader would double it.
-   */
-  showReasoning?: boolean;
-  /**
    * Whether to resume an ongoing chat generation stream.
    * This option has no effect during server rendering.
    */
@@ -464,7 +457,6 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       initialUserMessage,
       initialMessages,
       disableTriggerValidation = false,
-      showReasoning = false,
       sendAutomaticallyWhen = lastAssistantMessageIsCompleteWithToolCalls,
       requiresSearch = true,
       ...options
@@ -1672,7 +1664,6 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         const turnState = getChatTurnState({
           chat: _chatInstance,
           tools: toolsWithAddToolResult,
-          showReasoning,
           open,
           setInput,
           onReload: (messageId?: string) =>
