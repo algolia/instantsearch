@@ -67,43 +67,127 @@ function getDefaultInitialMessages<TUIMessage extends UIMessage>(
   }
 }
 
+export interface ChatState<TUiMessage extends UIMessage> {
+  _messages: TUiMessage[];
+  _status: ChatStatus;
+  _error: Error | undefined;
+
+  _messagesCallbacks: Set<() => void>;
+  _statusCallbacks: Set<() => void>;
+  _errorCallbacks: Set<() => void>;
+  restoredConversationId: string | undefined;
+
+  pushMessage: (message: TUiMessage) => void;
+  popMessage: () => void;
+  replaceMessage: (
+    index: number,
+    message: TUiMessage,
+    skipSnapshot?: boolean
+  ) => void;
+  snapshot: <T>(thing: T) => T;
+  '~persistMessages': () => void;
+  '~persistConversationId': (conversationId: string) => void;
+  '~registerMessagesCallback': (onChange: () => void) => () => void;
+  '~registerStatusCallback': (onChange: () => void) => () => void;
+  '~registerErrorCallback': (onChange: () => void) => () => void;
+  _callMessagesCallbacks: () => void;
+  _callStatusCallbacks: () => void;
+  _callErrorCallbacks: () => void;
+}
+
 export class ChatState<
   TUiMessage extends UIMessage,
 > implements BaseChatState<TUiMessage> {
-  _messages: TUiMessage[];
-  _status: ChatStatus = 'ready';
-  _error: Error | undefined = undefined;
-
-  _messagesCallbacks = new Set<() => void>();
-  _statusCallbacks = new Set<() => void>();
-  _errorCallbacks = new Set<() => void>();
-  private persistenceKey: string | undefined;
-  private conversationIdKey: string | undefined;
-  restoredConversationId: string | undefined;
-
   constructor(
     id: string | undefined = undefined,
     initialMessages: TUiMessage[] | undefined = undefined,
     persistence = true
   ) {
-    if (initialMessages !== undefined) {
-      this._messages = initialMessages;
-    } else if (persistence) {
-      this._messages = getDefaultInitialMessages<TUiMessage>(id);
-    } else {
-      this._messages = [];
-    }
+    let persistenceKey: string | undefined;
+    let conversationIdKey: string | undefined;
+    this._messages =
+      initialMessages !== undefined
+        ? initialMessages
+        : persistence
+          ? getDefaultInitialMessages<TUiMessage>(id)
+          : [];
+    this._status = 'ready';
+    this._error = undefined;
+    this._messagesCallbacks = new Set();
+    this._statusCallbacks = new Set();
+    this._errorCallbacks = new Set();
+    this.restoredConversationId = undefined;
+
+    this.pushMessage = (message) => {
+      this._messages = this._messages.concat(message);
+      this._callMessagesCallbacks();
+    };
+    this.popMessage = () => {
+      this._messages = this._messages.slice(0, -1);
+      this._callMessagesCallbacks();
+    };
+    this.replaceMessage = (index, message, skipSnapshot = false) => {
+      this._messages = [
+        ...this._messages.slice(0, index),
+        // Clone external messages so React Compiler (currently in RC) sees deeply
+        // nested parts/metadata changes. AbstractChat already builds fresh
+        // immutable message/parts objects for every update and opts out.
+        skipSnapshot ? message : this.snapshot(message),
+        ...this._messages.slice(index + 1),
+      ];
+      this._callMessagesCallbacks();
+    };
+    this.snapshot = <T>(thing: T): T => {
+      return JSON.parse(JSON.stringify(thing)) as T;
+    };
+    this['~persistMessages'] = (): void => {
+      if (!persistenceKey) return;
+
+      writeToSessionStorage(persistenceKey, JSON.stringify(this.messages));
+    };
+    this['~persistConversationId'] = (conversationId): void => {
+      if (!conversationIdKey) return;
+
+      writeToSessionStorage(conversationIdKey, conversationId);
+    };
+    this['~registerMessagesCallback'] = (onChange) => {
+      this._messagesCallbacks.add(onChange);
+      return () => {
+        this._messagesCallbacks.delete(onChange);
+      };
+    };
+    this['~registerStatusCallback'] = (onChange) => {
+      this._statusCallbacks.add(onChange);
+      return () => {
+        this._statusCallbacks.delete(onChange);
+      };
+    };
+    this['~registerErrorCallback'] = (onChange) => {
+      this._errorCallbacks.add(onChange);
+      return () => {
+        this._errorCallbacks.delete(onChange);
+      };
+    };
+    this._callMessagesCallbacks = () => {
+      this._messagesCallbacks.forEach((callback) => callback());
+    };
+    this._callStatusCallbacks = () => {
+      this._statusCallbacks.forEach((callback) => callback());
+    };
+    this._callErrorCallbacks = () => {
+      this._errorCallbacks.forEach((callback) => callback());
+    };
 
     if (!persistence) {
       return;
     }
 
     const suffix = id ? `-${id}` : '';
-    this.persistenceKey = CACHE_KEY + suffix;
-    this.conversationIdKey = CONVERSATION_ID_CACHE_KEY + suffix;
+    persistenceKey = CACHE_KEY + suffix;
+    conversationIdKey = CONVERSATION_ID_CACHE_KEY + suffix;
     if (initialMessages === undefined) {
       this.restoredConversationId =
-        readFromSessionStorage(this.conversationIdKey) || undefined;
+        readFromSessionStorage(conversationIdKey) || undefined;
     }
     const saveMessagesInSessionStorage = () => {
       if (this.status === 'ready') {
@@ -140,85 +224,19 @@ export class ChatState<
     this._messages = [...newMessages];
     this._callMessagesCallbacks();
   }
+}
 
-  pushMessage = (message: TUiMessage) => {
-    this._messages = this._messages.concat(message);
-    this._callMessagesCallbacks();
-  };
-
-  popMessage = () => {
-    this._messages = this._messages.slice(0, -1);
-    this._callMessagesCallbacks();
-  };
-
-  replaceMessage = (index: number, message: TUiMessage) => {
-    this._messages = [
-      ...this._messages.slice(0, index),
-      // We deep clone the message here to ensure the new React Compiler (currently in RC) detects deeply nested parts/metadata changes:
-      this.snapshot(message),
-      ...this._messages.slice(index + 1),
-    ];
-    this._callMessagesCallbacks();
-  };
-
-  snapshot = <T>(thing: T): T => {
-    return JSON.parse(JSON.stringify(thing)) as T;
-  };
-
-  '~persistMessages' = (): void => {
-    const persistenceKey = this.persistenceKey;
-    if (!persistenceKey) return;
-
-    writeToSessionStorage(persistenceKey, JSON.stringify(this.messages));
-  };
-
-  '~persistConversationId' = (conversationId: string): void => {
-    if (!this.conversationIdKey) return;
-
-    writeToSessionStorage(this.conversationIdKey, conversationId);
-  };
-
-  '~registerMessagesCallback' = (onChange: () => void): (() => void) => {
-    const callback = onChange;
-    this._messagesCallbacks.add(callback);
-    return () => {
-      this._messagesCallbacks.delete(callback);
-    };
-  };
-
-  '~registerStatusCallback' = (onChange: () => void): (() => void) => {
-    this._statusCallbacks.add(onChange);
-    return () => {
-      this._statusCallbacks.delete(onChange);
-    };
-  };
-
-  '~registerErrorCallback' = (onChange: () => void): (() => void) => {
-    this._errorCallbacks.add(onChange);
-    return () => {
-      this._errorCallbacks.delete(onChange);
-    };
-  };
-
-  _callMessagesCallbacks = () => {
-    this._messagesCallbacks.forEach((callback) => callback());
-  };
-
-  _callStatusCallbacks = () => {
-    this._statusCallbacks.forEach((callback) => callback());
-  };
-
-  _callErrorCallbacks = () => {
-    this._errorCallbacks.forEach((callback) => callback());
-  };
+export interface Chat<TUiMessage extends UIMessage> {
+  _state: ChatState<TUiMessage>;
+  '~repairRestoredPendingToolParts': () => void;
+  '~registerMessagesCallback': (onChange: () => void) => () => void;
+  '~registerStatusCallback': (onChange: () => void) => () => void;
+  '~registerErrorCallback': (onChange: () => void) => () => void;
 }
 
 export class Chat<
   TUiMessage extends UIMessage,
 > extends AbstractChat<TUiMessage> {
-  _state: ChatState<TUiMessage>;
-  private hasRestoredMessages = false;
-
   constructor({
     messages,
     agentId,
@@ -227,12 +245,27 @@ export class Chat<
   }: ChatInit<TUiMessage>) {
     const state = new ChatState(agentId, messages, persistence);
     super({ ...init, id: init.id ?? state.restoredConversationId, state });
+    let hasRestoredMessages = false;
     this._state = state;
+    this['~repairRestoredPendingToolParts'] = (): void => {
+      if (!hasRestoredMessages) return;
+
+      hasRestoredMessages = false;
+      this.repairRestoredPendingToolParts();
+      this.clearRestoredToolCalls();
+      this._state['~persistMessages']();
+    };
+    this['~registerMessagesCallback'] = (onChange) =>
+      this._state['~registerMessagesCallback'](onChange);
+    this['~registerStatusCallback'] = (onChange) =>
+      this._state['~registerStatusCallback'](onChange);
+    this['~registerErrorCallback'] = (onChange) =>
+      this._state['~registerErrorCallback'](onChange);
     if (init.id === undefined && messages === undefined) {
       state['~persistConversationId'](this.id);
     }
     if (messages === undefined && persistence) {
-      this.hasRestoredMessages = true;
+      hasRestoredMessages = true;
       this.captureRestoredToolCalls();
       this.repairRestoredPendingToolParts();
     }
@@ -247,22 +280,4 @@ export class Chat<
     super.setConversationId(id);
     this._state['~persistConversationId'](this.id);
   }
-
-  '~repairRestoredPendingToolParts' = (): void => {
-    if (!this.hasRestoredMessages) return;
-
-    this.hasRestoredMessages = false;
-    this.repairRestoredPendingToolParts();
-    this.clearRestoredToolCalls();
-    this._state['~persistMessages']();
-  };
-
-  '~registerMessagesCallback' = (onChange: () => void): (() => void) =>
-    this._state['~registerMessagesCallback'](onChange);
-
-  '~registerStatusCallback' = (onChange: () => void): (() => void) =>
-    this._state['~registerStatusCallback'](onChange);
-
-  '~registerErrorCallback' = (onChange: () => void): (() => void) =>
-    this._state['~registerErrorCallback'](onChange);
 }

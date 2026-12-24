@@ -103,11 +103,28 @@ function selectedRecords(message: ChatMessageBase): ChatRecord[] {
  * Later messages win per `objectID`, so a record the agent re-fetched after the
  * selection replaces the selected copy.
  */
+type CollectState = { records: ChatRecords; seen: WeakSet<ChatMessageBase> };
+
+const collectStates = new WeakMap<ChatRecordsStore, CollectState>();
+
 export function collectChatRecords(
   messages: ChatMessageBase[] | undefined,
   store: ChatRecordsStore = createChatRecordsStore()
 ): ChatRecordsStore {
+  const currentRecords = store.getAll();
+  let state = collectStates.get(store);
+  if (!state || state.records !== currentRecords) {
+    state = { records: currentRecords, seen: new WeakSet() };
+    collectStates.set(store, state);
+  }
+  const { seen } = state;
+
   messages?.forEach((message) => {
+    if (seen.has(message)) {
+      return;
+    }
+    seen.add(message);
+
     store.merge(selectedRecords(message));
 
     message.parts.forEach((part) => {

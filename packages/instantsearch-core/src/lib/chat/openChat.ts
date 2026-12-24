@@ -1,6 +1,18 @@
 import { warning } from '../utils';
 
 import type { ChatRenderState } from '../../connectors/chat/connectChat';
+import type { InitOptions, RenderOptions } from '../../types';
+
+// Reads the sibling chat widget's render state from the live cross-index
+// `instantSearchInstance.renderState` map. Resolved at call time so callers
+// always see the latest `open`/`setOpen` values.
+export function getChatRenderState(
+  options: InitOptions | RenderOptions
+): ChatRenderState | undefined {
+  const indexId = options.parent?.getIndexId();
+  if (!indexId) return undefined;
+  return options.instantSearchInstance.renderState[indexId]?.chat;
+}
 
 /**
  * Identifies which entry point triggered the chat completion request.
@@ -115,15 +127,20 @@ export function openChat(
   // Marking a sentinel as a pending prompt shortcut keeps its bubble hidden
   // until the server echoes the text to show (see `applyPromptShortcutEcho`
   // in `connectChat`) — or for good, when the shortcut is silent.
-  const metadata = {
-    ...(turnContext ? { turnContext } : {}),
-    ...(isPromptShortcut ? { promptShortcut: { sentinel: trimmed } } : {}),
-  };
+  const metadata =
+    turnContext || isPromptShortcut
+      ? {
+          ...(turnContext ? { turnContext } : {}),
+          ...(isPromptShortcut
+            ? { promptShortcut: { sentinel: trimmed } }
+            : {}),
+        }
+      : undefined;
 
   chatRenderState.sendMessage(
     {
       text: trimmed,
-      ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
+      ...(metadata ? { metadata } : {}),
     } as Parameters<NonNullable<typeof chatRenderState.sendMessage>>[0],
     referer ? { headers: { 'x-algolia-referer': referer } } : undefined
   );

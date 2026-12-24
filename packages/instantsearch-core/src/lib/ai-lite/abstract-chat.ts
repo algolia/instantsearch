@@ -40,13 +40,13 @@ type ResponseRecord = {
   abortController: AbortController;
   messageId?: string;
   outcome: ResponseOutcome;
-  isRetired: boolean;
-  requiredToolCallIds: Set<string>;
-  resolvedToolCallIds: Set<string>;
-  returnedToolCallbacks: Array<Promise<void>>;
-  pendingToolCallbacks: number;
-  didNotifyFinish: boolean;
-  didEvaluateContinuation: boolean;
+  retired: boolean;
+  requiredIds: Set<string>;
+  resolvedIds: Set<string>;
+  returnedCallbacks: Array<Promise<void>>;
+  pendingCallbacks: number;
+  notifiedFinish: boolean;
+  evaluatedContinuation: boolean;
 };
 
 const defaultGuardrailFallbackResponse =
@@ -105,17 +105,17 @@ function warnInvalidGlobalToolResult(toolCallId: string): void {
 
 // A tool call awaiting an output that the client owns. Provider-executed calls
 // are resolved server-side, so they are left alone.
-function isPendingToolPart<TPart>(part: TPart): part is TPart & {
-  toolCallId: string;
-  state: 'input-streaming' | 'input-available';
-} {
-  const candidate = part as {
+function isPendingToolPart<TPart>(
+  candidate: TPart & {
     type?: unknown;
     toolCallId?: unknown;
     state?: unknown;
     providerExecuted?: unknown;
-  };
-
+  }
+): candidate is TPart & {
+  toolCallId: string;
+  state: 'input-streaming' | 'input-available';
+} {
   return (
     typeof candidate.type === 'string' &&
     typeof candidate.toolCallId === 'string' &&
@@ -250,7 +250,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     if (
       this.responsesByToolCallId.size > 0 ||
       this.messages.some((message) =>
-        message.parts?.some((part) => 'toolCallId' in part)
+        message.parts?.some((part) => (part as any).toolCallId !== undefined)
       )
     ) {
       this.acceptsIdentifierOnlyToolResults = false;
@@ -277,33 +277,51 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
           (
             part
           ): part is TUIMessage['parts'][number] & { toolCallId: string } =>
-            'toolCallId' in part
+            (part as any).toolCallId !== undefined
         )
-        .map((part) => ({
+        .map((part: any) => ({
           type: part.type,
           toolCallId: part.toolCallId,
-          state: 'state' in part ? part.state : undefined,
-          input: 'input' in part ? part.input : undefined,
-          output: 'output' in part ? part.output : undefined,
-          errorText: 'errorText' in part ? part.errorText : undefined,
-          providerExecuted:
-            'providerExecuted' in part ? part.providerExecuted : undefined,
+          state: part.state,
+          input: part.input,
+          output: part.output,
+          errorText: part.errorText,
+          providerExecuted: part.providerExecuted,
         }));
-    const isEquivalentRehydration = (message: TUIMessage): boolean => {
-      const replacements = messages.filter(
-        (candidate) => candidate.id === message.id
-      );
-      if (replacements.length !== 1) return false;
 
-      const toolOccurrences = getToolOccurrences(message);
-      const replacementToolOccurrences = getToolOccurrences(replacements[0]);
-      return toolOccurrences.length > 0 || replacementToolOccurrences.length > 0
-        ? isEqual(toolOccurrences, replacementToolOccurrences)
-        : isEqual(message.parts, replacements[0].parts);
+    const messagesSet = new Set(messages);
+    const messagesById = new Map<string, TUIMessage[]>();
+    messages.forEach((message) => {
+      const existing = messagesById.get(message.id);
+      if (existing) {
+        existing.push(message);
+      } else {
+        messagesById.set(message.id, [message]);
+      }
+    });
+    const rehydrationCache = new WeakMap<TUIMessage, boolean>();
+    const isEquivalentRehydration = (message: TUIMessage): boolean => {
+      const cached = rehydrationCache.get(message);
+      if (cached !== undefined) return cached;
+
+      const replacements = messagesById.get(message.id);
+      let equivalent = false;
+      if (replacements && replacements.length === 1) {
+        const toolOccurrences = getToolOccurrences(message);
+        const replacementToolOccurrences = getToolOccurrences(replacements[0]);
+        equivalent =
+          toolOccurrences.length > 0 || replacementToolOccurrences.length > 0
+            ? isEqual(toolOccurrences, replacementToolOccurrences)
+            : isEqual(message.parts, replacements[0].parts);
+      }
+
+      rehydrationCache.set(message, equivalent);
+      return equivalent;
     };
+
     const detachedResponses = new Set<ResponseRecord>();
     this.state.messages.forEach((message) => {
-      if (!messages.includes(message)) {
+      if (!messagesSet.has(message)) {
         const response = this.responseByMessage.get(message);
         if (response && !isEquivalentRehydration(message)) {
           detachedResponses.add(response);
@@ -312,8 +330,8 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     });
     const removedToolOwner = this.state.messages.some(
       (message) =>
-        message.parts?.some((part) => 'toolCallId' in part) &&
-        !messages.includes(message) &&
+        message.parts?.some((part) => (part as any).toolCallId !== undefined) &&
+        !messagesSet.has(message) &&
         !isEquivalentRehydration(message)
     );
     const toolCallIds = new Set<string>();
@@ -334,7 +352,6 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       this.acceptsIdentifierOnlyToolResults = false;
     }
     this.state.messages = messages;
-    const retainedMessageIds = new Set(messages.map((message) => message.id));
     const responses = new Set<ResponseRecord>();
     this.responsesByToolCallId.forEach((owners) => {
       owners.forEach((response) => responses.add(response));
@@ -348,16 +365,16 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     });
     responses.forEach((response) => {
       const message = response.messageId
-        ? messages.find((candidate) => candidate.id === response.messageId)
+        ? messagesById.get(response.messageId)?.[0]
         : undefined;
-      if (message && !response.isRetired && !detachedResponses.has(response)) {
+      if (message && !response.retired && !detachedResponses.has(response)) {
         this.responseByMessage.set(message, response);
       }
     });
     responses.forEach((response) => {
       if (
         detachedResponses.has(response) ||
-        (response.messageId && !retainedMessageIds.has(response.messageId))
+        (response.messageId && !messagesById.has(response.messageId))
       ) {
         this.pruneDetachedResponse(response);
       }
@@ -401,32 +418,32 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       if (message) {
         const messageId = message.messageId || this.generateId();
 
-        if ('parts' in message && message.parts) {
+        if ((message as any).parts) {
           // Full message with parts provided
           userMessagePromise = Promise.resolve({
             id: messageId,
             role: 'user',
             ...message,
           } as TUIMessage);
-        } else if ('text' in message && message.text) {
+        } else if ((message as any).text) {
           // Build from text
           const parts: TUIMessage['parts'] = [
-            { type: 'text', text: message.text },
+            { type: 'text', text: (message as any).text },
           ];
 
           // Add file parts if provided
-          if (message.files) {
-            userMessagePromise = this.convertFilesToParts(message.files).then(
-              (fileParts) => {
-                parts.push(...fileParts);
-                return {
-                  id: messageId,
-                  role: 'user',
-                  parts,
-                  metadata: message.metadata,
-                } as TUIMessage;
-              }
-            );
+          if ((message as any).files) {
+            userMessagePromise = this.convertFilesToParts(
+              (message as any).files
+            ).then((fileParts) => {
+              parts.push(...fileParts);
+              return {
+                id: messageId,
+                role: 'user',
+                parts,
+                metadata: message.metadata,
+              } as TUIMessage;
+            });
           } else {
             userMessagePromise = Promise.resolve({
               id: messageId,
@@ -435,9 +452,11 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
               metadata: message.metadata,
             } as TUIMessage);
           }
-        } else if ('files' in message && message.files) {
+        } else if ((message as any).files) {
           // Files only
-          userMessagePromise = this.convertFilesToParts(message.files).then(
+          userMessagePromise = this.convertFilesToParts(
+            (message as any).files
+          ).then(
             (fileParts) =>
               ({
                 id: messageId,
@@ -540,9 +559,13 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     message: TUIMessage,
     response?: ResponseRecord
   ): TUIMessage {
-    this.state.replaceMessage(index, message);
+    this.state.replaceMessage(index, message, true);
     const canonicalMessage = this.messages[index] ?? message;
-    if (response && this.messages.includes(canonicalMessage)) {
+    if (
+      response &&
+      (this.messages[index] === canonicalMessage ||
+        this.messages.includes(canonicalMessage))
+    ) {
       this.responseByMessage.set(canonicalMessage, response);
     }
     return canonicalMessage;
@@ -556,7 +579,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     expectedMessage?: TUIMessage
   ): boolean {
     const isTargetPart = (part: TUIMessage['parts'][number]): boolean =>
-      'toolCallId' in part && part.toolCallId === toolCallId;
+      (part as any).toolCallId === toolCallId;
     const messageIndex = this.messages.findIndex(
       (message) =>
         (!messageId || message.id === messageId) &&
@@ -621,12 +644,12 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
           return;
         }
 
-        let shouldRepair = false;
+        let shouldRepair;
         try {
           shouldRepair = shouldRepairRestoredPendingToolPart({
             toolName: getToolName(part),
             toolCallId: part.toolCallId,
-            input: 'input' in part ? part.input : undefined,
+            input: (part as any).input,
           });
         } catch {
           return;
@@ -697,10 +720,10 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       cancellation = this.resolveCancelledToolOutput?.({
         toolName: getToolName(part),
         toolCallId: part.toolCallId,
-        input: 'input' in part ? part.input : undefined,
+        input: (part as any).input,
       });
     } catch {
-      cancellation = undefined;
+      // A throwing resolver is treated as declining to provide an output.
     }
 
     return cancellation
@@ -712,18 +735,18 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     if (response) {
       this.pruneDetachedResponse(response);
       if (
-        response.isRetired ||
+        response.retired ||
         response.outcome !== 'succeeded' ||
-        response.requiredToolCallIds.size === 0 ||
-        Array.from(response.requiredToolCallIds).some(
-          (toolCallId) => !response.resolvedToolCallIds.has(toolCallId)
+        response.requiredIds.size === 0 ||
+        Array.from(response.requiredIds).some(
+          (toolCallId) => !response.resolvedIds.has(toolCallId)
         ) ||
-        !response.didNotifyFinish ||
-        response.didEvaluateContinuation
+        !response.notifiedFinish ||
+        response.evaluatedContinuation
       ) {
         return Promise.resolve();
       }
-      response.didEvaluateContinuation = true;
+      response.evaluatedContinuation = true;
     }
 
     if (!this.sendAutomaticallyWhen) return Promise.resolve();
@@ -737,7 +760,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       .then((shouldSend) => {
         if (response) {
           this.pruneDetachedResponse(response);
-          if (response.isRetired) return undefined;
+          if (response.retired) return undefined;
         }
         return shouldSend
           ? this.makeRequest({ trigger: 'submit-message' })
@@ -746,7 +769,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       .catch((error) => {
         if (response) {
           this.pruneDetachedResponse(response);
-          if (response.isRetired) return;
+          if (response.retired) return;
           this.handleError(error as Error, {
             updateState: this.latestResponse === response,
           });
@@ -757,10 +780,10 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
   }
 
   private retireResponse(response: ResponseRecord): void {
-    if (response.isRetired) return;
+    if (response.retired) return;
 
-    response.isRetired = true;
-    response.didEvaluateContinuation = true;
+    response.retired = true;
+    response.evaluatedContinuation = true;
 
     if (this.activeResponse === response) {
       response.outcome = 'aborted';
@@ -771,7 +794,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
   }
 
   private pruneDetachedResponse(response: ResponseRecord): void {
-    if (!response.isRetired) {
+    if (!response.retired) {
       if (
         !response.messageId ||
         this.messages.some((message) => message.id === response.messageId)
@@ -784,7 +807,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
 
     // Keep a routing tombstone while a callback is running so public
     // addToolResult calls settle directly instead of entering the executor.
-    if (response.pendingToolCallbacks > 0) return;
+    if (response.pendingCallbacks > 0) return;
 
     this.responsesByToolCallId.forEach((owners, toolCallId) => {
       owners.delete(response);
@@ -802,7 +825,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       ? this.messages.find((message) => message.id === messageId)
       : undefined
   ): Promise<void> {
-    if (response?.isRetired) return Promise.resolve();
+    if (response?.retired) return Promise.resolve();
 
     const commitResult = (): Promise<void> => {
       if (
@@ -817,8 +840,8 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
         return Promise.resolve();
       }
 
-      if (response?.requiredToolCallIds.has(options.toolCallId)) {
-        response.resolvedToolCallIds.add(options.toolCallId);
+      if (response?.requiredIds.has(options.toolCallId)) {
+        response.resolvedIds.add(options.toolCallId);
       }
       return this.continueResponse(response);
     };
@@ -827,7 +850,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       response &&
       (this.activeResponse === response ||
         response.outcome !== 'succeeded' ||
-        response.didEvaluateContinuation)
+        response.evaluatedContinuation)
     ) {
       return commitResult();
     }
@@ -852,8 +875,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     const findMatchingMessage = (): TUIMessage | undefined => {
       const matchingMessages = this.messages.filter((message) =>
         message.parts?.some(
-          (part) =>
-            'toolCallId' in part && part.toolCallId === options.toolCallId
+          (part) => (part as any).toolCallId === options.toolCallId
         )
       );
       return matchingMessages.length === 1 ? matchingMessages[0] : undefined;
@@ -898,7 +920,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
   ): Promise<void> => {
     const hasToolCall = (candidate: TUIMessage): boolean =>
       candidate.parts?.some(
-        (part) => 'toolCallId' in part && part.toolCallId === options.toolCallId
+        (part) => (part as any).toolCallId === options.toolCallId
       ) === true;
     if (!hasToolCall(message)) {
       return Promise.resolve();
@@ -907,7 +929,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     const response = this.responseByMessage.get(message);
     const currentMessage = this.messages.includes(message)
       ? message
-      : response && !response.isRetired
+      : response && !response.retired
         ? this.messages.find(
             (candidate) =>
               candidate.id === message.id &&
@@ -983,13 +1005,13 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     const response: ResponseRecord = {
       abortController: new AbortController(),
       outcome: 'active',
-      isRetired: false,
-      requiredToolCallIds: new Set(),
-      resolvedToolCallIds: new Set(),
-      returnedToolCallbacks: [],
-      pendingToolCallbacks: 0,
-      didNotifyFinish: false,
-      didEvaluateContinuation: false,
+      retired: false,
+      requiredIds: new Set(),
+      resolvedIds: new Set(),
+      returnedCallbacks: [],
+      pendingCallbacks: 0,
+      notifiedFinish: false,
+      evaluatedContinuation: false,
     };
     this.activeResponse = response;
     this.latestResponse = response;
@@ -1040,7 +1062,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
 
     const findToolPart = (toolCallId: string): number =>
       currentMessage!.parts.findIndex(
-        (part) => 'toolCallId' in part && part.toolCallId === toolCallId
+        (part) => (part as any).toolCallId === toolCallId
       );
     const findActivePart = (type: 'text' | 'reasoning', id: string): number => {
       const index = activePartIndexById[type].get(id);
@@ -1090,10 +1112,10 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       allowRetired?: boolean;
     }): void => {
       this.pruneDetachedResponse(response);
-      if ((response.isRetired && !allowRetired) || response.didNotifyFinish) {
+      if ((response.retired && !allowRetired) || response.notifiedFinish) {
         return;
       }
-      response.didNotifyFinish = true;
+      response.notifiedFinish = true;
 
       const canonicalMessage = message ?? getCanonicalMessage();
       if (this.onFinish && canonicalMessage) {
@@ -1109,7 +1131,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     const failToolCall = (reason: unknown): void => {
       if (response.outcome !== 'active') return;
       const message = getCanonicalMessage();
-      const wasRetired = response.isRetired;
+      const wasRetired = response.retired;
       const error =
         reason instanceof Error ? reason : new Error(String(reason));
       response.outcome = 'failed';
@@ -1130,12 +1152,12 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
     // A tool call the server answers itself is server-owned, even when the
     // stream omits `providerExecuted`: nothing is left for the client to
     // submit, so the response must stop requiring a result for it. Dropping it
-    // from `requiredToolCallIds` also keeps the turn from auto-continuing on
+    // from `requiredIds` also keeps the turn from auto-continuing on
     // the server's behalf — a turn made of server-executed tool calls is
     // already complete, and resending it would repeat the whole answer.
     const acceptServerToolResult = (toolCallId: string): void => {
-      if (response.requiredToolCallIds.delete(toolCallId)) {
-        response.resolvedToolCallIds.add(toolCallId);
+      if (response.requiredIds.delete(toolCallId)) {
+        response.resolvedIds.add(toolCallId);
       }
     };
 
@@ -1171,18 +1193,24 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
         stream as ReadableStream<UIMessageChunk>,
         // eslint-disable-next-line complexity
         (chunk) => {
-          if (this.activeResponse !== response || response.isRetired) return;
+          if (this.activeResponse !== response || response.retired) return;
 
           if (currentMessageId) {
-            const canonicalMessageIndex = this.messages.findIndex(
-              (message) => message.id === currentMessageId
-            );
-            if (canonicalMessageIndex === -1) {
+            // The message only moves when the state list is replaced; check the
+            // cached index first instead of scanning the whole transcript per delta.
+            if (
+              currentMessageIndex < 0 ||
+              this.messages[currentMessageIndex]?.id !== currentMessageId
+            ) {
+              currentMessageIndex = this.messages.findIndex(
+                (message) => message.id === currentMessageId
+              );
+            }
+            if (currentMessageIndex === -1) {
               this.pruneDetachedResponse(response);
               return;
             }
-            currentMessageIndex = canonicalMessageIndex;
-            currentMessage = this.messages[canonicalMessageIndex];
+            currentMessage = this.messages[currentMessageIndex];
             this.responseByMessage.set(currentMessage, response);
           }
 
@@ -1198,7 +1226,11 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                 lastMessage.role === 'assistant' &&
                 lastMessage.id === currentMessageId
               ) {
-                if (lastMessage.parts.some((part) => 'toolCallId' in part)) {
+                if (
+                  lastMessage.parts.some(
+                    (part) => (part as any).toolCallId !== undefined
+                  )
+                ) {
                   this.acceptsIdentifierOnlyToolResults = false;
                 }
                 currentMessage = {
@@ -1280,11 +1312,9 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
 
               const completedPart = currentMessage.parts.find(
                 (part) =>
-                  'toolCallId' in part &&
-                  part.toolCallId === chunk.toolCallId &&
-                  'state' in part &&
-                  (part.state === 'output-available' ||
-                    part.state === 'output-error')
+                  (part as any).toolCallId === chunk.toolCallId &&
+                  ((part as any).state === 'output-available' ||
+                    (part as any).state === 'output-error')
               );
               if (completedPart) break;
 
@@ -1334,9 +1364,8 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
 
               const toolName =
                 chunk.toolName ?? existingPart?.type?.replace('tool-', '');
-              const shouldRepair = toolName
-                ? (this.shouldRepairToolInput?.(toolName) ?? true)
-                : true;
+              const shouldRepair =
+                !toolName || (this.shouldRepairToolInput?.(toolName) ?? true);
               const parsedInput = shouldRepair
                 ? parsePartialJson(nextRawInput, existingPart?.input)
                 : existingPart?.input;
@@ -1358,7 +1387,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
             case 'tool-input-available': {
               if (!currentMessage) break;
 
-              if (response.requiredToolCallIds.has(chunk.toolCallId)) break;
+              if (response.requiredIds.has(chunk.toolCallId)) break;
 
               delete toolRawInputByCallId[chunk.toolCallId];
 
@@ -1391,9 +1420,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                   (message) =>
                     message !== currentMessage &&
                     message.parts?.some(
-                      (part) =>
-                        'toolCallId' in part &&
-                        part.toolCallId === chunk.toolCallId
+                      (part) => (part as any).toolCallId === chunk.toolCallId
                     )
                 )
               ) {
@@ -1413,15 +1440,15 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                   this.acceptsIdentifierOnlyToolResults = false;
                   const conflictingOwner = existingOwners.find(
                     (owner) =>
-                      !owner.isRetired &&
+                      !owner.retired &&
                       (owner.outcome === 'active' ||
                         (owner.outcome === 'succeeded' &&
-                          (!owner.resolvedToolCallIds.has(chunk.toolCallId) ||
-                            owner.pendingToolCallbacks > 0)))
+                          (!owner.resolvedIds.has(chunk.toolCallId) ||
+                            owner.pendingCallbacks > 0)))
                   );
                   if (conflictingOwner) {
                     // Neither response may continue once ownership is ambiguous.
-                    conflictingOwner.didEvaluateContinuation = true;
+                    conflictingOwner.evaluatedContinuation = true;
                     failToolCall(
                       new Error(
                         `Tool call "${chunk.toolCallId}" is already owned by another response.`
@@ -1430,10 +1457,10 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                     break;
                   }
                 }
-                response.requiredToolCallIds.add(chunk.toolCallId);
+                response.requiredIds.add(chunk.toolCallId);
                 owners.add(response);
                 this.responsesByToolCallId.set(chunk.toolCallId, owners);
-                response.pendingToolCallbacks++;
+                response.pendingCallbacks++;
 
                 try {
                   this.restoredToolCalls
@@ -1445,30 +1472,30 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                         toolName: chunk.toolName,
                         toolCallId: chunk.toolCallId,
                         input: chunk.input,
-                        dynamic: 'dynamic' in chunk ? chunk.dynamic : undefined,
+                        dynamic: (chunk as any).dynamic,
                       } as InferUIMessageToolCall<TUIMessage>,
                       signal: response.abortController.signal,
                     },
                     (options) =>
-                      response.isRetired
+                      response.retired
                         ? Promise.resolve()
                         : this.submitToolResult(response, options)
                   );
                   if (result) {
-                    response.returnedToolCallbacks.push(
+                    response.returnedCallbacks.push(
                       Promise.resolve(result)
                         .catch(failToolCall)
                         .then(() => {
-                          response.pendingToolCallbacks--;
+                          response.pendingCallbacks--;
                           this.pruneDetachedResponse(response);
                         })
                     );
                   } else {
-                    response.pendingToolCallbacks--;
+                    response.pendingCallbacks--;
                     this.pruneDetachedResponse(response);
                   }
                 } catch (error) {
-                  response.pendingToolCallbacks--;
+                  response.pendingCallbacks--;
                   failToolCall(error);
                   this.pruneDetachedResponse(response);
                 }
@@ -1484,7 +1511,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                 toolName: string;
                 delta: string;
               };
-              if (response.resolvedToolCallIds.has(toolCallId)) break;
+              if (response.resolvedIds.has(toolCallId)) break;
 
               const toolIndex = findToolPart(toolCallId);
 
@@ -1529,7 +1556,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                 delete toolRawOutputByCallId[chunk.toolCallId];
 
                 const existingPart = currentMessage.parts[toolIndex] as any;
-                if (response.resolvedToolCallIds.has(chunk.toolCallId)) {
+                if (response.resolvedIds.has(chunk.toolCallId)) {
                   mergeCallProviderMetadata(
                     chunk.toolCallId,
                     chunk.callProviderMetadata
@@ -1555,7 +1582,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
 
             case 'tool-input-error': {
               if (!currentMessage) break;
-              if (response.resolvedToolCallIds.has(chunk.toolCallId)) {
+              if (response.resolvedIds.has(chunk.toolCallId)) {
                 mergeCallProviderMetadata(
                   chunk.toolCallId,
                   chunk.providerMetadata
@@ -1602,7 +1629,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
 
             case 'tool-output-error': {
               if (!currentMessage) break;
-              if (response.resolvedToolCallIds.has(chunk.toolCallId)) {
+              if (response.resolvedIds.has(chunk.toolCallId)) {
                 mergeCallProviderMetadata(
                   chunk.toolCallId,
                   chunk.providerMetadata
@@ -1792,7 +1819,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
             }
           }
         },
-        () => Promise.all(response.returnedToolCallbacks).then(() => finish()),
+        () => Promise.all(response.returnedCallbacks).then(() => finish()),
         (error) => finish(error)
       );
     });

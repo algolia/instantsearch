@@ -1,4 +1,4 @@
-import { openChat } from '../../lib/chat/openChat';
+import { getChatRenderState, openChat } from '../../lib/chat/openChat';
 import {
   checkRendering,
   createDocumentationMessageGenerator,
@@ -13,7 +13,6 @@ import type {
   TransformItems,
   WidgetRenderState,
 } from '../../types';
-import type { ChatRenderState } from '../chat/connectChat';
 
 const withUsage = createDocumentationMessageGenerator({
   name: 'compare',
@@ -193,17 +192,6 @@ function getCompareStore(instantSearchInstance: InstantSearch): CompareStore {
     compareStores.set(instantSearchInstance, store);
   }
   return store;
-}
-
-// Reads the sibling chat widget's render state from the live cross-index
-// `instantSearchInstance.renderState` map. Resolved at call time so that
-// `compare` always sees the latest `open`/`sendMessage` values.
-function getChatRenderState(
-  options: InitOptions | RenderOptions
-): ChatRenderState | undefined {
-  const indexId = options.parent?.getIndexId();
-  if (!indexId) return undefined;
-  return options.instantSearchInstance.renderState[indexId]?.chat;
 }
 
 /**
