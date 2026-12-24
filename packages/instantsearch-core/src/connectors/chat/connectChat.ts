@@ -34,7 +34,11 @@ import type {
   ClientSideTools,
   UserClientSideTool,
 } from './types';
-import type { ChatOnToolCallCallback } from '../../lib/ai-lite';
+import type {
+  ChatOnToolCallCallback,
+  FetchFunction,
+  UIMessageChunk,
+} from '../../lib/ai-lite';
 import type {
   AbstractChat,
   ChatInit as ChatInitAi,
@@ -112,7 +116,9 @@ export type ChatRenderState<TUiMessage extends UIMessage = UIMessage> = {
    * with `metadata.source` for attribution.
    *
    * While a reply runs, the handoff waits in the send queue and takes over
-   * once that reply ends — including when the reply is stopped.
+   * once that reply ends — including when the reply is stopped. If Clear
+   * throws while this handoff is still waiting in a render callback, the
+   * recorded handoff is discarded and the Clear caller sees the error.
    */
   adoptConversation: (conversation: {
     id: string;
@@ -168,6 +174,13 @@ export type ChatRenderState<TUiMessage extends UIMessage = UIMessage> = {
    * memory only, so an id does not outlive a page reload.
    */
   removeQueuedMessage: (id: string) => void;
+  /**
+   * Sends a waiting message next. The reply in progress stops, the message
+   * goes out once the stopped reply has settled, and the messages behind it
+   * follow in order. Does nothing for an id that is not a waiting message,
+   * such as an unknown id or a handoff entry.
+   */
+  sendQueuedMessageNow: (id: string) => void;
 } & Pick<
   AbstractChat<TUiMessage>,
   | 'addToolResult'
@@ -471,6 +484,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         : tools_;
 
     let _chatInstance: Chat<TUiMessage>;
+    let disposeBuiltChatTransport: (() => void) | undefined;
     let input = '';
     let open = false;
     let sendEvent: SendEventForHits;
@@ -579,6 +593,10 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       id: string;
       /** `false` for a handoff, which is not a message the log lists. */
       isMessage: boolean;
+      /** Internal entry deferred behind a Send now choice, not listed or chosen. */
+      hidden?: boolean;
+      /** Chosen by Send now: runs even when an adopted transcript has unanswered tool calls. */
+      userSendBypass?: boolean;
       text?: string;
       /** Runs when the queue reaches this item. */
       run: () => Promise<void>;
@@ -586,8 +604,28 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       resolve?: (sent?: Promise<void>) => void;
       reject?: (error: unknown) => void;
     }> = [];
+    // The message Send now chose, waiting for the stopped reply to settle. It
+    // runs before the queue and is no longer listed: moving it to the front
+    // would move the bubbles under the user's focus and pointer.
+    let queuedNext: (typeof queue)[number] | undefined;
+    // Identifies the latest Send now or Stop, so render code run by a stop
+    // cannot replace the chosen message after a later Stop.
+    let queueSelection = 0;
+    // Sends made by render code while Send now stops a reply wait behind the
+    // chosen message instead of draining ahead of it.
+    let sendQueuedNowStopDepth = 0;
     let nextQueuedId = 0;
     let isQueuePaused = false;
+    // A paused queue lists the chosen message first again, so it can still be
+    // removed or sent later.
+    const pauseQueue = () => {
+      isQueuePaused = true;
+      if (queuedNext) {
+        queue.unshift(queuedNext);
+        queuedNext = undefined;
+        renderQueue();
+      }
+    };
     // Set when Stop or an error pauses the queue, cleared once no reply runs
     // or a regenerate replaces that reply.
     let isPausedTurnSettling = false;
@@ -602,6 +640,36 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     // included) has not settled yet: the status alone reads `ready` between
     // the steps of a turn.
     let pendingTurns = 0;
+    // Settles a pending asynchronous continuation decision as `false`, so an
+    // interrupted reply does not start another request.
+    const pendingContinuationCancels = new Set<() => void>();
+    // Render-time sends and adoptions wait until Clear's reset has stopped the
+    // previous turn and replay in their original call order.
+    type DeferredClearOperation =
+      | {
+          kind: 'send';
+          dispatched: boolean;
+          run: () => void;
+          reject: (error: unknown) => void;
+        }
+      | {
+          kind: 'adopt';
+          id: string;
+          messages: TUiMessage[];
+          source: string;
+        };
+    let deferredClearOperations: DeferredClearOperation[] | null = null;
+    let replayingDeferredSend: Extract<
+      DeferredClearOperation,
+      { kind: 'send' }
+    > | null = null;
+    const markReplayingSendDispatched = () => {
+      if (replayingDeferredSend) replayingDeferredSend.dispatched = true;
+    };
+    const cancelPendingContinuations = () => {
+      pendingContinuationCancels.forEach((cancel) => cancel());
+      pendingContinuationCancels.clear();
+    };
     // Bumped when the counted turns stop mattering (cleared conversation,
     // replaced chat instance), so that their end no longer changes the count.
     let turnEpoch = 0;
@@ -610,6 +678,23 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     let statusChanges = 0;
     let drainTimer: ReturnType<typeof setTimeout> | undefined;
     let renderQueue: () => void = noop;
+
+    // A render that throws must not leave the entry it was showing queued.
+    const pushQueued = (entry: (typeof queue)[number]) => {
+      queue.push(entry);
+      try {
+        renderQueue();
+      } catch (error) {
+        const index = queue.indexOf(entry);
+        if (index !== -1) {
+          queue.splice(index, 1);
+        }
+        if (queuedNext === entry) {
+          queuedNext = undefined;
+        }
+        throw error;
+      }
+    };
 
     const isReplyRunning = () =>
       pendingTurns > 0 ||
@@ -635,7 +720,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     // The front item may run now. A handoff is not a message: it still applies
     // after Stop or an error, which pause the messages behind it.
     const canRunNext = (isUserSend: boolean) => {
-      const next = queue[0];
+      const next = queuedNext || queue[0];
       if (!next || isReplyRunning()) {
         return false;
       }
@@ -645,6 +730,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       return (
         !isQueuePaused &&
         (isUserSend ||
+          next.userSendBypass === true ||
           !unansweredToolCallIds().some(
             (id) => !releasedToolCallIds.includes(id)
           ))
@@ -655,13 +741,14 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       if (!canRunNext(isUserSend)) {
         return;
       }
-      const next = queue.shift()!;
+      const next = queuedNext || queue.shift()!;
+      queuedNext = undefined;
       try {
         // Called before `resolve`, which a handoff does not have.
         const sent = next.run();
         next.resolve?.(sent);
       } catch (error) {
-        isQueuePaused = true;
+        pauseQueue();
         next.reject?.(error);
       }
       renderQueue();
@@ -727,7 +814,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
             epoch === turnEpoch &&
             statusChangesAtStart === statusChanges
           ) {
-            isQueuePaused = true;
+            pauseQueue();
           }
           settle();
           throw error;
@@ -740,19 +827,65 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       return trackTurn(() => sendMessageWithContext(...args));
     };
 
-    const sendMessage: Chat<TUiMessage>['sendMessage'] = (...args) => {
+    const sendMessageNow: Chat<TUiMessage>['sendMessage'] = (...args) => {
       const [message] = args;
       if (!message) {
+        if (
+          sendQueuedNowStopDepth > 0 ||
+          queuedNext ||
+          isReplyRunning() ||
+          queue.length > 0 ||
+          isQueuePaused
+        ) {
+          const resumesQueue = isQueuePaused;
+          isQueuePaused = false;
+          const previousReleasedToolCallIds = releasedToolCallIds;
+          const releasedPausedToolCalls = resumesQueue && isPausedTurnSettling;
+          if (releasedPausedToolCalls) {
+            releasedToolCallIds = pausedToolCallIds;
+          }
+          return new Promise<void>((resolve, reject) => {
+            const replayOperation = replayingDeferredSend;
+            try {
+              pushQueued({
+                id: `queued-${nextQueuedId++}`,
+                isMessage: true,
+                hidden: true,
+                run: () => {
+                  if (replayOperation) replayOperation.dispatched = true;
+                  return dispatchSend(...args);
+                },
+                resolve,
+                reject,
+              });
+            } catch (error) {
+              if (resumesQueue) {
+                isQueuePaused = true;
+              }
+              if (releasedPausedToolCalls) {
+                releasedToolCallIds = previousReleasedToolCallIds;
+              }
+              throw error;
+            }
+            if (sendQueuedNowStopDepth === 0) {
+              drainQueue(true);
+            }
+          });
+        }
+        markReplayingSendDispatched();
         return dispatchSend(...args);
       }
       // Also when the stopped reply has not settled yet: the queue then
       // starts again once it has.
       const resumesQueue = isQueuePaused;
       isQueuePaused = false;
-      if (!isReplyRunning() && queue.length === 0) {
+      if (!isReplyRunning() && queue.length === 0 && !queuedNext) {
+        markReplayingSendDispatched();
         return dispatchSend(...args);
       }
-      if (resumesQueue && isPausedTurnSettling) {
+      const previousReleasedToolCallIds = releasedToolCallIds;
+      const releasedPausedToolCalls = resumesQueue && isPausedTurnSettling;
+      if (releasedPausedToolCalls) {
         releasedToolCallIds = pausedToolCallIds;
       }
 
@@ -769,23 +902,73 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
               .map((part) => ('text' in part ? part.text : ''))
               .join('');
       return new Promise<void>((resolve, reject) => {
-        queue.push({
-          id: `queued-${nextQueuedId++}`,
-          isMessage: true,
-          text: isPromptShortcut ? undefined : text,
-          run: () => dispatchSend(...args),
-          resolve,
-          reject,
-        });
-        renderQueue();
-        drainQueue(true);
+        const replayOperation = replayingDeferredSend;
+        try {
+          pushQueued({
+            id: `queued-${nextQueuedId++}`,
+            isMessage: true,
+            text: isPromptShortcut ? undefined : text,
+            run: () => {
+              if (replayOperation) replayOperation.dispatched = true;
+              return dispatchSend(...args);
+            },
+            resolve,
+            reject,
+          });
+        } catch (error) {
+          if (resumesQueue) {
+            isQueuePaused = true;
+          }
+          if (releasedPausedToolCalls) {
+            releasedToolCallIds = previousReleasedToolCallIds;
+          }
+          throw error;
+        }
+        if (sendQueuedNowStopDepth === 0) {
+          drainQueue(true);
+        }
       });
+    };
+
+    const sendMessage: Chat<TUiMessage>['sendMessage'] = (...args) => {
+      if (deferredClearOperations) {
+        const operations = deferredClearOperations;
+        return new Promise<void>((resolve, reject) => {
+          const operation: Extract<DeferredClearOperation, { kind: 'send' }> = {
+            kind: 'send',
+            dispatched: false,
+            run: () => {
+              const previous = replayingDeferredSend;
+              replayingDeferredSend = operation;
+              try {
+                sendMessageNow(...args).then(resolve, reject);
+              } catch (error) {
+                reject(error);
+              } finally {
+                replayingDeferredSend = previous;
+              }
+            },
+            reject,
+          };
+          operations.push(operation);
+        });
+      }
+      return sendMessageNow(...args);
     };
 
     const removeQueuedMessage = (id: string) => {
       const index = queue.findIndex((queued) => queued.id === id);
-      if (index !== -1) {
-        queue.splice(index, 1)[0].resolve?.();
+      const removed =
+        queuedNext?.id === id
+          ? queuedNext
+          : index !== -1
+            ? queue.splice(index, 1)[0]
+            : undefined;
+      if (removed) {
+        if (removed === queuedNext) {
+          queuedNext = undefined;
+        }
+        removed.resolve?.();
         renderQueue();
         // The removed message may have been holding back a handoff, which
         // still runs while the messages behind it are paused.
@@ -793,8 +976,107 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       }
     };
 
+    const sendQueuedMessageNow = (id: string) => {
+      const chosen = queue.find(
+        (queued) => queued.isMessage && !queued.hidden && queued.id === id
+      );
+      if (!chosen) {
+        return;
+      }
+      const selection = ++queueSelection;
+
+      sendQueuedNowStopDepth++;
+      try {
+        // Stop the reply in progress, and cancel a continuation decision left
+        // pending by an earlier Stop that the chat can hold without reading as
+        // running (a provided chat's late tool result). Either would start a
+        // request in front of the chosen message.
+        stopReply();
+
+        // Render code run by the stop can change the queue or select another
+        // message, which then takes over.
+        if (queueSelection !== selection) {
+          return;
+        }
+        const index = queue.indexOf(chosen);
+        if (index === -1) {
+          return;
+        }
+        const previousQueue = queue.slice();
+        const previousQueuedNext = queuedNext;
+        const previousBypass = previousQueue.map(
+          (queued) => queued.userSendBypass
+        );
+        const previousQueuedNextBypass = queuedNext?.userSendBypass;
+        if (queuedNext) queuedNext.userSendBypass = false;
+        queue.forEach((queued) => {
+          queued.userSendBypass = false;
+        });
+        const handoffIndex = queue.findIndex(
+          (queued, queuedIndex) => queuedIndex < index && !queued.isMessage
+        );
+        if (handoffIndex === -1) {
+          queue.splice(index, 1);
+          queuedNext = chosen;
+        } else {
+          // A message queued behind a handoff (e.g. the Result Card's
+          // follow-up) depends on the conversation that handoff adopts, so the
+          // handoffs ahead of it run first and the chosen message follows
+          // them; the other messages ahead of it stay behind it in order.
+          const [handoff] = queue.splice(handoffIndex, 1);
+          const chosenIndex = queue.indexOf(chosen);
+          const before = queue.splice(0, chosenIndex);
+          queue.shift();
+          queue.unshift(
+            ...before.filter((queued) => !queued.isMessage),
+            chosen,
+            ...before.filter((queued) => queued.isMessage)
+          );
+          queuedNext = handoff;
+          chosen.userSendBypass = true;
+        }
+        const selectedNext = queuedNext;
+
+        try {
+          renderQueue();
+        } catch (error) {
+          queue.splice(0, queue.length, ...previousQueue);
+          queuedNext = previousQueuedNext;
+          previousQueue.forEach((queued, queuedIndex) => {
+            queued.userSendBypass = previousBypass[queuedIndex];
+          });
+          if (previousQueuedNext) {
+            previousQueuedNext.userSendBypass = previousQueuedNextBypass;
+          }
+          throw error;
+        }
+        if (
+          queueSelection !== selection ||
+          queuedNext !== selectedNext ||
+          (queuedNext !== chosen && !queue.includes(chosen))
+        ) {
+          return;
+        }
+
+        // The chosen message is sent, so the queue resumes for it the way a send
+        // after Stop does. It drains as a user send: the paused tool calls no
+        // longer hold it, as the user has moved on to a new message.
+        isQueuePaused = false;
+        if (isPausedTurnSettling) {
+          releasedToolCallIds = pausedToolCallIds;
+        }
+
+        drainQueue(true);
+        renderQueue();
+      } finally {
+        sendQueuedNowStopDepth--;
+      }
+    };
+
     const dropQueue = () => {
       releasedToolCallIds = [];
+      queuedNext?.resolve?.();
+      queuedNext = undefined;
       if (queue.length > 0) {
         queue.splice(0).forEach((queued) => queued.resolve?.());
         renderQueue();
@@ -816,11 +1098,21 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       setMessages(next);
     };
 
-    const stop = () => {
-      isQueuePaused = true;
+    const stopReply = () => {
+      pauseQueue();
       isPausedTurnSettling = true;
+      // Retires turns that started before Stop from the rejection guard: a
+      // send still reading a file rejects without a status change and must
+      // not pause the queue again after Send now or a later send resumed it.
+      statusChanges++;
       pausedToolCallIds = unansweredToolCallIds();
+      cancelPendingContinuations();
       return _chatInstance.stop();
+    };
+
+    const stop = () => {
+      queueSelection++;
+      return stopReply();
     };
 
     const regenerate: Chat<TUiMessage>['regenerate'] = (...args) => {
@@ -833,34 +1125,81 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       trackTurn(() => _chatInstance.resumeStream(...args));
 
     const clearMessages = () => {
-      // The drain that the `ready` status of `stop` schedules runs later and
-      // finds the queue empty.
-      dropQueue();
-      const status = _chatInstance.status;
-      if (status === 'submitted' || status === 'streaming') {
+      const previousDeferredClearOperations = deferredClearOperations;
+      const collectedOperations: DeferredClearOperation[] = [];
+      deferredClearOperations = collectedOperations;
+      let operationIndex = 0;
+      try {
+        // The drain that the `ready` status of `stop` schedules runs later and
+        // finds the queue empty.
+        dropQueue();
+        cancelPendingContinuations();
+        // The next send goes straight to the chat, which runs it once the
+        // stopped reply has settled.
+        forgetPendingTurns();
+        // Update the non-reactive state and commit the cleared transcript and
+        // rotated conversation id before stopping: stopping after the reset makes
+        // the synchronous `ready` notification see only the cleared transcript and
+        // rotated conversation id, and does not encode the discarded transcript.
+        feedbackState = {};
+        records.clear();
+        _chatInstance.resetConversationId();
+        setMessages([]);
+        // Still stop when idle: a provided chat can hold a pending continuation
+        // decision without reading as running, which would start a request on
+        // the cleared conversation.
         _chatInstance.stop();
+        _chatInstance.clearError();
+        // Keep the deferral barrier installed through the replay: operations
+        // requested by renders triggered during replay join the list behind the
+        // ones already recorded.
+        while (operationIndex < collectedOperations.length) {
+          const operation = collectedOperations[operationIndex];
+          operationIndex++;
+          if (operation.kind === 'send') {
+            operation.run();
+          } else {
+            adoptConversationNow({
+              id: operation.id,
+              messages: operation.messages,
+              source: operation.source,
+            });
+          }
+        }
+      } catch (error) {
+        try {
+          _chatInstance.stop();
+        } catch {
+          // Keep the original Clear failure when stopping also throws.
+        }
+        try {
+          dropQueue();
+        } catch {
+          // A cleanup render must not hide the original Clear failure.
+        }
+        // Stop and the queue drop can render synchronously and record more
+        // sends. Reject only sends that never dispatched, including those
+        // cleanup drops; a dispatched send keeps its own outcome.
+        for (let index = 0; index < collectedOperations.length; index++) {
+          const operation = collectedOperations[index];
+          if (operation.kind === 'send' && !operation.dispatched) {
+            operation.reject(error);
+          }
+        }
+        throw error;
+      } finally {
+        deferredClearOperations = previousDeferredClearOperations;
       }
-      // The next send goes straight to the chat, which runs it once the
-      // stopped reply has settled.
-      forgetPendingTurns();
-      // Reset the non-reactive state first: `setMessages` and `clearError` emit
-      // ChatState callbacks that synchronously re-render, so they must run last
-      // for that render to see the cleared feedback and rotated conversation id.
-      feedbackState = {};
-      records.clear();
-      _chatInstance.resetConversationId();
-      setMessages([]);
-      _chatInstance.clearError();
     };
 
-    const adoptConversation: ChatRenderState<TUiMessage>['adoptConversation'] =
+    const adoptConversationNow: ChatRenderState<TUiMessage>['adoptConversation'] =
       ({ id, messages, source }) => {
         // The drain only runs once no reply is running, so the queued call
         // below takes the immediate path. `isReplyRunning` rather than the
         // status alone: a turn still deciding whether to continue reads as
         // `ready`, and the handoff has to wait for it too.
         if (isReplyRunning()) {
-          queue.push({
+          pushQueued({
             id: `queued-${nextQueuedId++}`,
             isMessage: false,
             run: () => {
@@ -870,7 +1209,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
               // queue without losing its contents.
               const waiting = queue.splice(0);
               try {
-                adoptConversation({ id, messages, source });
+                adoptConversationNow({ id, messages, source });
               } finally {
                 queue.unshift(...waiting);
               }
@@ -878,7 +1217,6 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
               return Promise.resolve();
             },
           });
-          renderQueue();
           return;
         }
 
@@ -908,6 +1246,20 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           ]);
         }
         _chatInstance.clearError();
+      };
+
+    const adoptConversation: ChatRenderState<TUiMessage>['adoptConversation'] =
+      (params) => {
+        if (deferredClearOperations) {
+          deferredClearOperations.push({
+            kind: 'adopt',
+            id: params.id,
+            messages: params.messages,
+            source: params.source,
+          });
+          return;
+        }
+        adoptConversationNow(params);
       };
 
     const validateEntryPoints = (instantSearchInstance: InstantSearch) => {
@@ -951,6 +1303,31 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       }
 
       let transport;
+      let isBuiltChatDisposed = false;
+      const continuationAbortSignals = new WeakSet<AbortSignal>();
+      const isContinuationRequest = (request: {
+        trigger?: string;
+        messageId?: string;
+        '~continuation'?: unknown;
+      }) =>
+        request.trigger === 'submit-message' &&
+        request['~continuation'] === true;
+      const defaultFetch: FetchFunction = (input, init) => fetch(input, init);
+      const guardBuiltChatFetch =
+        (fetchFn: FetchFunction): FetchFunction =>
+        (input, init) => {
+          const signal = init?.signal;
+          if (
+            isBuiltChatDisposed &&
+            signal &&
+            continuationAbortSignals.has(signal)
+          ) {
+            const error = new Error('The operation was aborted.');
+            error.name = 'AbortError';
+            return Promise.reject(error);
+          }
+          return fetchFn(input, init);
+        };
       const { client } = instantSearchInstance;
       const [appId, apiKey] = getAppIdAndApiKey(client);
 
@@ -994,6 +1371,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         const originalPrepare = options.transport.prepareSendMessagesRequest;
         transport = new DefaultChatTransport({
           ...options.transport,
+          fetch: guardBuiltChatFetch(options.transport.fetch ?? defaultFetch),
           prepareSendMessagesRequest: (params) => {
             // Call the original prepareSendMessagesRequest if it exists,
             // otherwise construct a minimal default body containing only the
@@ -1100,24 +1478,26 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           },
           // Agent Studio rejects search parameters for an index the agent
           // doesn't search with a 422 that doesn't say which option to fix.
-          fetch: agentIndexName
-            ? (input, init) =>
-                fetch(input, init).then((response) =>
-                  response.status === 422
-                    ? response
-                        .clone()
-                        .text()
-                        .then((text) => {
-                          if (text.indexOf('Indices not allowed') === -1) {
-                            return response;
-                          }
-                          throw new Error(
-                            `${tryParseErrorMessage(text) ?? text} Set \`agentIndexName\` to one of the agent's indices.`
-                          );
-                        })
-                    : response
-                )
-            : undefined,
+          fetch: guardBuiltChatFetch(
+            agentIndexName
+              ? (input, init) =>
+                  fetch(input, init).then((response) =>
+                    response.status === 422
+                      ? response
+                          .clone()
+                          .text()
+                          .then((text) => {
+                            if (text.indexOf('Indices not allowed') === -1) {
+                              return response;
+                            }
+                            throw new Error(
+                              `${tryParseErrorMessage(text) ?? text} Set \`agentIndexName\` to one of the agent's indices.`
+                            );
+                          })
+                      : response
+                  )
+              : defaultFetch
+          ),
         });
       }
       if (!transport) {
@@ -1125,6 +1505,37 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           withUsage('You need to provide either an `agentId` or a `transport`.')
         );
       }
+
+      // Disposal invalidates continuations of the chat built here: once the
+      // widget is disposed, an in-flight continuation sends nothing to the
+      // transport. Explicit sends pass through unchanged. A provided chat keeps
+      // its own transport and behavior.
+      disposeBuiltChatTransport = () => {
+        isBuiltChatDisposed = true;
+      };
+      const closedEmptyStream = () =>
+        Promise.resolve(
+          new ReadableStream<UIMessageChunk>({
+            start(controller) {
+              controller.close();
+            },
+          })
+        );
+      const originalSendMessages = transport.sendMessages.bind(transport);
+      transport.sendMessages = (
+        ...args: Parameters<DefaultChatTransport<UIMessage>['sendMessages']>
+      ) => {
+        const request = args[0];
+        if (isContinuationRequest(request)) {
+          if (request.abortSignal) {
+            continuationAbortSignals.add(request.abortSignal);
+          }
+          if (isBuiltChatDisposed) {
+            return closedEmptyStream();
+          }
+        }
+        return originalSendMessages(...args);
+      };
 
       // A prompt-shortcut turn (`__SHORTCUT_<id>__`, or the `compare` widget's
       // `__ALGOLIA_COMPARISON_<id>__`) sends a sentinel as the user message,
@@ -1247,12 +1658,60 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         // while, during which the chat reads as idle. A replaced chat's
         // decision does not belong to the current queue.
         sendAutomaticallyWhen: (predicateOptions) => {
-          const shouldSend = sendAutomaticallyWhen(predicateOptions);
-          return typeof shouldSend === 'boolean'
-            ? shouldSend
-            : _chatInstance === chat
-              ? trackTurn(() => shouldSend, false)
-              : shouldSend;
+          if (isBuiltChatDisposed) {
+            return false;
+          }
+          if (_chatInstance !== chat) {
+            return sendAutomaticallyWhen(predicateOptions);
+          }
+          let isCancelled = false;
+          let cancel!: () => void;
+          const cancelled = new Promise<false>((resolve) => {
+            cancel = () => {
+              isCancelled = true;
+              resolve(false);
+            };
+          });
+          const clearCancel = () => {
+            pendingContinuationCancels.delete(cancel);
+          };
+          // Registered before the predicate runs, so a send it selects can
+          // cancel a decision it has not returned yet.
+          pendingContinuationCancels.add(cancel);
+          let shouldSend: ReturnType<typeof sendAutomaticallyWhen>;
+          try {
+            shouldSend = sendAutomaticallyWhen(predicateOptions);
+          } catch (error) {
+            clearCancel();
+            throw error;
+          }
+          if (typeof shouldSend === 'boolean') {
+            clearCancel();
+            return isCancelled ? false : shouldSend;
+          }
+          if (isCancelled) {
+            clearCancel();
+            void Promise.resolve(shouldSend).catch(() => undefined);
+            return false;
+          }
+          if (_chatInstance !== chat) {
+            clearCancel();
+            return shouldSend;
+          }
+          return trackTurn(() => {
+            const decision = Promise.resolve(shouldSend);
+            return Promise.race([decision, cancelled]).then(
+              (shouldContinue) => {
+                clearCancel();
+                return isCancelled ? false : shouldContinue;
+              },
+              (error) => {
+                clearCancel();
+                if (isCancelled) return false;
+                throw error;
+              }
+            );
+          }, false);
         },
         transport,
         shouldRepairToolInput(toolName) {
@@ -1417,6 +1876,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         const previousChatInstance = _chatInstance;
         _chatInstance = makeChatInstance(instantSearchInstance);
         if (_chatInstance !== previousChatInstance) {
+          cancelPendingContinuations();
           forgetPendingTurns();
         }
 
@@ -1523,7 +1983,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           }
           lastStatus = _chatInstance.status;
           if (statusChanged && _chatInstance.status === 'error') {
-            isQueuePaused = true;
+            pauseQueue();
             isPausedTurnSettling = true;
             pausedToolCallIds = unansweredToolCallIds();
           }
@@ -1675,9 +2135,10 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           sendChatMessageFeedback: _sendChatMessageFeedback,
           feedbackState,
           queuedMessages: queue
-            .filter((queued) => queued.isMessage)
+            .filter((queued) => queued.isMessage && !queued.hidden)
             .map(({ id, text }) => ({ id, text })),
           removeQueuedMessage,
+          sendQueuedMessageNow,
           widgetParams,
 
           // Chat instance render state
@@ -1699,7 +2160,9 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       dispose() {
         deferredValidateEntryPoints.cancel();
         feedbackAbortController?.abort();
+        cancelPendingContinuations();
         unsubscribeChatCallbacks();
+        disposeBuiltChatTransport?.();
         renderQueue = noop;
         dropQueue();
         unmountFn();

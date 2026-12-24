@@ -16,14 +16,18 @@ export function parseJsonEventStream<
 >(stream: ReadableStream<Uint8Array>): ReadableStream<TChunk> {
   const decoder = new TextDecoder();
   let buffer = '';
+  let isCancelled = false;
+  let sourceReader: ReadableStreamDefaultReader<Uint8Array> | undefined;
 
   return new ReadableStream<TChunk>({
     start(controller) {
       const reader = stream.getReader();
+      sourceReader = reader;
 
       const processChunk = (): void => {
         reader.read().then(
           ({ done, value }) => {
+            if (isCancelled) return;
             if (done) {
               // Process any remaining data in the buffer
               if (buffer.trim()) {
@@ -71,12 +75,17 @@ export function parseJsonEventStream<
             processChunk();
           },
           (error) => {
+            if (isCancelled) return;
             controller.error(error);
           }
         );
       };
 
       processChunk();
+    },
+    cancel(reason) {
+      isCancelled = true;
+      return sourceReader?.cancel(reason);
     },
   });
 }
@@ -114,6 +123,11 @@ export function processStream<T>(
   onError: (error: Error) => void
 ): void {
   const reader = stream.getReader();
+  const fail = (error: unknown): void => {
+    reader.cancel(error).catch(() => undefined);
+    reader.releaseLock();
+    onError(error as Error);
+  };
 
   const read = (): void => {
     reader.read().then(
@@ -127,19 +141,12 @@ export function processStream<T>(
         try {
           const result = onChunk(value);
           if (result && typeof result.then === 'function') {
-            result.then(
-              () => read(),
-              (error) => {
-                reader.releaseLock();
-                onError(error as Error);
-              }
-            );
+            result.then(() => read(), fail);
           } else {
             read();
           }
         } catch (error) {
-          reader.releaseLock();
-          onError(error as Error);
+          fail(error);
         }
       },
       (error) => {

@@ -187,6 +187,22 @@ describe('stream-parser', () => {
         expect(chunks[1]).toEqual({ type: 'finish' });
       });
     });
+
+    it('cancels the source stream when the parsed stream is cancelled', async () => {
+      const cancel = jest.fn();
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(
+            stringToUint8Array('data: {"type":"start","messageId":"123"}\n')
+          );
+        },
+        cancel,
+      });
+
+      await parseJsonEventStream(stream).cancel();
+
+      expect(cancel).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('processStream', () => {
@@ -213,6 +229,29 @@ describe('stream-parser', () => {
           }
         );
       });
+    });
+    it('cancels an open source stream when chunk processing throws', async () => {
+      const cancel = jest.fn();
+      const stream = new ReadableStream<number>({
+        start(controller) {
+          controller.enqueue(1);
+        },
+        cancel,
+      });
+
+      const error = await new Promise<Error>((resolve) => {
+        processStream(
+          stream,
+          () => {
+            throw new Error('processing failed');
+          },
+          () => resolve(new Error('expected onError, not onDone')),
+          resolve
+        );
+      });
+
+      expect(error.message).toBe('processing failed');
+      expect(cancel).toHaveBeenCalledTimes(1);
     });
   });
 });

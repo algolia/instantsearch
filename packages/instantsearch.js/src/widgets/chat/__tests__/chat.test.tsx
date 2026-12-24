@@ -1000,6 +1000,8 @@ describe('chat', () => {
               queuedPromptShortcutText: 'Message en attente',
               queuedMessageStatusText: 'En attente',
               removeQueuedMessageLabelText: ({ text }) => `Retirer : ${text}`,
+              sendQueuedMessageNowLabelText: ({ text }) => `Envoyer : ${text}`,
+              queuedMessageSentText: 'Message envoyé.',
             },
           },
         }),
@@ -1019,14 +1021,19 @@ describe('chat', () => {
           (bubble) => [
             bubble.querySelector('.ais-ChatMessage-leading')!.textContent,
             bubble.querySelector('.ais-ChatMessage-message')!.textContent,
-            bubble
-              .querySelector('.ais-ChatMessage-removeQueued')!
-              .getAttribute('aria-label'),
+            ...Array.from(
+              bubble.querySelectorAll('.ais-ChatMessage-action')
+            ).map((button) => button.getAttribute('aria-label')),
           ]
         )
       ).toEqual([
-        ['En attente', 'second', 'Retirer : second'],
-        ['En attente', 'Message en attente', 'Retirer : Message en attente'],
+        ['En attente', 'second', 'Envoyer : second', 'Retirer : second'],
+        [
+          'En attente',
+          'Message en attente',
+          'Envoyer : Message en attente',
+          'Retirer : Message en attente',
+        ],
       ]);
     });
   });

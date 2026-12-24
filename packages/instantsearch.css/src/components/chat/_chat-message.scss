@@ -120,7 +120,8 @@
   white-space: nowrap;
 }
 
-.ais-ChatMessage-removeQueued {
+.ais-ChatMessage-removeQueued,
+.ais-ChatMessage-sendQueuedNow {
   min-width: 24px;
   min-height: 24px;
 }

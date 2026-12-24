@@ -2,7 +2,7 @@
  * @jest-environment @instantsearch/testutils/jest-environment-jsdom.ts
  */
 /** @jsx createElement */
-import { act, render, screen } from '@testing-library/preact';
+import { act, render, screen, waitFor } from '@testing-library/preact';
 import { getTextContent } from 'instantsearch-core/internal';
 import * as chatUtils from 'instantsearch-core/internal';
 import { Fragment, createElement } from 'preact';
@@ -71,6 +71,12 @@ describe('ChatMessages', () => {
           >
             
           </div>
+          <div
+            aria-atomic="true"
+            aria-live="polite"
+            class="ais-ChatMessages-status"
+            role="status"
+          />
           <div
             aria-label="Conversation"
             class="ais-ChatMessages-scroll ais-Scrollbar"
@@ -155,6 +161,12 @@ describe('ChatMessages', () => {
           >
             
           </div>
+          <div
+            aria-atomic="true"
+            aria-live="polite"
+            class="ais-ChatMessages-status"
+            role="status"
+          />
           <div
             aria-label="Conversation"
             class="ais-ChatMessages-scroll ais-Scrollbar"
@@ -1852,6 +1864,12 @@ describe('ChatMessages', () => {
             
           </div>
           <div
+            aria-atomic="true"
+            aria-live="polite"
+            class="ais-ChatMessages-status"
+            role="status"
+          />
+          <div
             aria-label="Conversation"
             class="ais-ChatMessages-scroll ais-Scrollbar scroll"
             role="region"
@@ -3051,6 +3069,596 @@ describe('ChatMessages', () => {
       ).toHaveAttribute('aria-label', 'Discard "second"');
     });
 
+    test('names the message in the send now button and sends it by id', async () => {
+      const onSendQueuedMessageNow = jest.fn();
+      const { container } = render(
+        <ChatMessages
+          {...baseProps}
+          queuedMessages={[
+            { id: 'q1', text: 'second' },
+            { id: 'q2', text: 'third' },
+          ]}
+          onSendQueuedMessageNow={onSendQueuedMessageNow}
+        />
+      );
+
+      expect(
+        Array.from(
+          container.querySelectorAll('.ais-ChatMessage-sendQueuedNow')
+        ).map((button) => button.getAttribute('aria-label'))
+      ).toEqual([
+        'Send queued message now: second',
+        'Send queued message now: third',
+      ]);
+
+      act(() => {
+        screen
+          .getByRole('button', { name: 'Send queued message now: third' })
+          .click();
+      });
+
+      expect(onSendQueuedMessageNow).toHaveBeenCalledTimes(1);
+      expect(onSendQueuedMessageNow).toHaveBeenCalledWith('q2');
+
+      await waitFor(() =>
+        expect(screen.getByText('Queued message sent.')).toBeInTheDocument()
+      );
+      expect(
+        screen.getByText('Queued message sent.').closest('[role="status"]')
+      ).toHaveAttribute('aria-live', 'polite');
+    });
+
+    test('takes the send now label and notice from the translations', async () => {
+      render(
+        <ChatMessages
+          {...baseProps}
+          queuedMessages={[{ id: 'q1', text: 'second' }]}
+          onSendQueuedMessageNow={jest.fn()}
+          translations={{
+            sendQueuedMessageNowLabel: ({ text }) => `Envoyer "${text}"`,
+            queuedMessageSentText: 'Message envoyé.',
+          }}
+        />
+      );
+
+      act(() => {
+        screen.getByRole('button', { name: 'Envoyer "second"' }).click();
+      });
+
+      await waitFor(() =>
+        expect(screen.getByText('Message envoyé.')).toBeInTheDocument()
+      );
+    });
+
+    test('shows only the remove control when send now is not wired', () => {
+      render(
+        <ChatMessages
+          {...baseProps}
+          queuedMessages={[{ id: 'q1', text: 'second' }]}
+          onRemoveQueuedMessage={jest.fn()}
+        />
+      );
+
+      expect(
+        screen.queryByRole('button', { name: /Send queued message now/ })
+      ).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Remove queued message: second' })
+      ).toBeInTheDocument();
+    });
+
+    test('renders the send now control before the remove control', () => {
+      const { container } = render(
+        <ChatMessages
+          {...baseProps}
+          queuedMessages={[{ id: 'q1', text: 'second' }]}
+          onSendQueuedMessageNow={jest.fn()}
+          onRemoveQueuedMessage={jest.fn()}
+        />
+      );
+
+      const bubble = container.querySelector('.ais-ChatMessage--queued')!;
+      const buttons = Array.from(bubble.querySelectorAll('button'));
+      expect(buttons).toHaveLength(2);
+      expect(buttons[0]).toHaveClass('ais-ChatMessage-sendQueuedNow');
+      expect(buttons[1]).toHaveClass('ais-ChatMessage-removeQueued');
+    });
+
+    test('keeps the queued status region mounted while its text changes', async () => {
+      const { container } = render(
+        <ChatMessages
+          {...baseProps}
+          queuedMessages={[{ id: 'q1', text: 'second' }]}
+          onSendQueuedMessageNow={jest.fn()}
+        />
+      );
+      const getStatusRegions = () =>
+        Array.from(container.querySelectorAll('.ais-ChatMessages-status'));
+      expect(getStatusRegions()).toHaveLength(2);
+      const queuedStatus = getStatusRegions()[1];
+      expect(queuedStatus).toHaveAttribute('role', 'status');
+      expect(queuedStatus).toHaveTextContent('');
+
+      act(() => {
+        screen
+          .getByRole('button', { name: 'Send queued message now: second' })
+          .click();
+      });
+
+      await waitFor(() =>
+        expect(queuedStatus).toHaveTextContent('Queued message sent.')
+      );
+      expect(getStatusRegions()[1]).toBe(queuedStatus);
+    });
+
+    test('moves focus to the next send now button after sending one', () => {
+      function SendNowHarness() {
+        const [queue, setQueue] = useState(['second', 'third']);
+
+        return (
+          <div className="ais-Chat">
+            <ChatMessages
+              {...baseProps}
+              queuedMessages={queue.map((text) => ({ id: text, text }))}
+              onSendQueuedMessageNow={(id) =>
+                setQueue((current) => current.filter((text) => text !== id))
+              }
+            />
+            <textarea className="ais-ChatPrompt-textarea" />
+          </div>
+        );
+      }
+
+      render(<SendNowHarness />);
+
+      act(() => {
+        screen
+          .getByRole('button', { name: 'Send queued message now: second' })
+          .click();
+      });
+
+      expect(screen.queryByText('second')).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Send queued message now: third' })
+      ).toHaveFocus();
+    });
+
+    test('moves focus to the previous send now button when the last one is sent', () => {
+      function SendNowHarness() {
+        const [queue, setQueue] = useState(['second', 'third']);
+
+        return (
+          <div className="ais-Chat">
+            <ChatMessages
+              {...baseProps}
+              queuedMessages={queue.map((text) => ({ id: text, text }))}
+              onSendQueuedMessageNow={(id) =>
+                setQueue((current) => current.filter((text) => text !== id))
+              }
+            />
+            <textarea className="ais-ChatPrompt-textarea" />
+          </div>
+        );
+      }
+
+      render(<SendNowHarness />);
+
+      act(() => {
+        screen
+          .getByRole('button', { name: 'Send queued message now: third' })
+          .click();
+      });
+
+      expect(
+        screen.getByRole('button', { name: 'Send queued message now: second' })
+      ).toHaveFocus();
+    });
+
+    test('ignores the second click of a double click on Send now', () => {
+      jest.useFakeTimers();
+      try {
+        const onSendQueuedMessageNow = jest.fn();
+        const { container } = render(
+          <ChatMessages
+            {...baseProps}
+            queuedMessages={[
+              { id: 'q1', text: 'second' },
+              { id: 'q2', text: 'third' },
+            ]}
+            onSendQueuedMessageNow={onSendQueuedMessageNow}
+          />
+        );
+        const removeSecond = getRemoveButton('second');
+        removeSecond.focus();
+        const sendNowSecond = screen.getByRole('button', {
+          name: 'Send queued message now: second',
+        });
+
+        act(() => {
+          sendNowSecond.dispatchEvent(
+            new MouseEvent('click', {
+              bubbles: true,
+              cancelable: true,
+              detail: 2,
+            })
+          );
+        });
+        act(() => {
+          jest.advanceTimersByTime(1000);
+        });
+
+        expect(onSendQueuedMessageNow).not.toHaveBeenCalled();
+        expect(removeSecond).toHaveFocus();
+        const queuedStatus = container.querySelectorAll(
+          '.ais-ChatMessages-status'
+        )[1];
+        expect(queuedStatus).toHaveTextContent('');
+        expect(screen.queryByText('Queued message sent.')).toBeNull();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    test('ignores a held Enter on Send now while a single Enter still activates it', () => {
+      const onSendQueuedMessageNow = jest.fn();
+      render(
+        <ChatMessages
+          {...baseProps}
+          queuedMessages={[{ id: 'q1', text: 'second' }]}
+          onSendQueuedMessageNow={onSendQueuedMessageNow}
+        />
+      );
+      const sendNowSecond = screen.getByRole('button', {
+        name: 'Send queued message now: second',
+      });
+
+      const repeated = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        repeat: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        sendNowSecond.dispatchEvent(repeated);
+      });
+
+      expect(repeated.defaultPrevented).toBe(true);
+      expect(onSendQueuedMessageNow).not.toHaveBeenCalled();
+
+      const single = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        repeat: false,
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        sendNowSecond.dispatchEvent(single);
+      });
+      expect(single.defaultPrevented).toBe(false);
+
+      act(() => {
+        sendNowSecond.click();
+      });
+      expect(onSendQueuedMessageNow).toHaveBeenCalledTimes(1);
+      expect(onSendQueuedMessageNow).toHaveBeenCalledWith('q1');
+    });
+
+    test('ignores a held Enter on the composer after Send now moves focus there', () => {
+      const onSubmit = jest.fn();
+
+      function SingleQueueHarness() {
+        const [queue, setQueue] = useState(['second']);
+
+        return (
+          <div className="ais-Chat">
+            <ChatMessages
+              {...baseProps}
+              queuedMessages={queue.map((text) => ({ id: text, text }))}
+              onSendQueuedMessageNow={(id) =>
+                setQueue((current) => current.filter((text) => text !== id))
+              }
+            />
+            <textarea
+              className="ais-ChatPrompt-textarea"
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  onSubmit(event);
+                }
+              }}
+            />
+          </div>
+        );
+      }
+
+      render(<SingleQueueHarness />);
+      const sendNowSecond = screen.getByRole('button', {
+        name: 'Send queued message now: second',
+      });
+      sendNowSecond.focus();
+      act(() => {
+        sendNowSecond.click();
+      });
+      const textarea = document.querySelector(
+        '.ais-ChatPrompt-textarea'
+      ) as HTMLTextAreaElement;
+      expect(textarea).toHaveFocus();
+
+      const repeated = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        repeat: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        textarea.dispatchEvent(repeated);
+      });
+
+      expect(repeated.defaultPrevented).toBe(true);
+      expect(onSubmit).not.toHaveBeenCalled();
+
+      act(() => {
+        textarea.dispatchEvent(
+          new KeyboardEvent('keyup', {
+            key: 'Enter',
+            bubbles: true,
+            cancelable: true,
+          })
+        );
+      });
+      const repeatedAfterRelease = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        repeat: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        textarea.dispatchEvent(repeatedAfterRelease);
+      });
+      expect(repeatedAfterRelease.defaultPrevented).toBe(false);
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+
+      const single = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        repeat: false,
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        textarea.dispatchEvent(single);
+      });
+
+      expect(single.defaultPrevented).toBe(false);
+      expect(onSubmit).toHaveBeenCalledTimes(2);
+    });
+
+    test('moves focus to the composer when a drain removes the focused queued control', async () => {
+      const onSendQueuedMessageNow = jest.fn();
+      const { rerender } = render(
+        <div className="ais-Chat">
+          <ChatMessages
+            {...baseProps}
+            queuedMessages={[
+              { id: 'q1', text: 'second' },
+              { id: 'q2', text: 'third' },
+            ]}
+            onSendQueuedMessageNow={onSendQueuedMessageNow}
+          />
+          <textarea className="ais-ChatPrompt-textarea" />
+        </div>
+      );
+
+      act(() => {
+        screen
+          .getByRole('button', { name: 'Send queued message now: second' })
+          .click();
+      });
+      const third = screen.getByRole('button', {
+        name: 'Send queued message now: third',
+      });
+      expect(third).toHaveFocus();
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      rerender(
+        <div className="ais-Chat">
+          <ChatMessages
+            {...baseProps}
+            queuedMessages={[{ id: 'q1', text: 'second' }]}
+            onSendQueuedMessageNow={onSendQueuedMessageNow}
+          />
+          <textarea className="ais-ChatPrompt-textarea" />
+        </div>
+      );
+
+      expect(third.isConnected).toBe(false);
+      expect(document.querySelector('.ais-ChatPrompt-textarea')).toHaveFocus();
+    });
+
+    test('ignores a held Enter on the composer after a drain removes the focused queued control', () => {
+      const onSubmit = jest.fn();
+      const renderView = (
+        queuedMessages: Array<{ id: string; text: string }>
+      ) => (
+        <div className="ais-Chat">
+          <ChatMessages
+            {...baseProps}
+            queuedMessages={queuedMessages}
+            onSendQueuedMessageNow={jest.fn()}
+          />
+          <textarea
+            className="ais-ChatPrompt-textarea"
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                onSubmit(event);
+              }
+            }}
+          />
+        </div>
+      );
+
+      const { rerender } = render(
+        renderView([
+          { id: 'q1', text: 'second' },
+          { id: 'q2', text: 'third' },
+        ])
+      );
+      const third = screen.getByRole('button', {
+        name: 'Send queued message now: third',
+      });
+      third.focus();
+
+      rerender(renderView([{ id: 'q1', text: 'second' }]));
+
+      expect(third.isConnected).toBe(false);
+      const textarea = document.querySelector(
+        '.ais-ChatPrompt-textarea'
+      ) as HTMLTextAreaElement;
+      expect(textarea).toHaveFocus();
+
+      const repeated = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        repeat: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        textarea.dispatchEvent(repeated);
+      });
+
+      expect(repeated.defaultPrevented).toBe(true);
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    test('moves focus to the composer of the chat that owned a removed queued control', async () => {
+      const renderTwoChats = (secondQueued: boolean) => (
+        <div>
+          <div className="ais-Chat">
+            <ChatMessages
+              {...baseProps}
+              queuedMessages={[{ id: 'q1', text: 'first queued' }]}
+              onSendQueuedMessageNow={jest.fn()}
+            />
+            <textarea
+              className="ais-ChatPrompt-textarea"
+              data-testid="first-composer"
+            />
+          </div>
+          <div className="ais-Chat">
+            <ChatMessages
+              {...baseProps}
+              queuedMessages={
+                secondQueued ? [{ id: 'q2', text: 'second queued' }] : []
+              }
+              onSendQueuedMessageNow={jest.fn()}
+            />
+            <textarea
+              className="ais-ChatPrompt-textarea"
+              data-testid="second-composer"
+            />
+          </div>
+        </div>
+      );
+
+      const { rerender } = render(renderTwoChats(true));
+      const secondButton = screen.getByRole('button', {
+        name: 'Send queued message now: second queued',
+      });
+      secondButton.focus();
+      expect(secondButton).toHaveFocus();
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      rerender(renderTwoChats(false));
+
+      expect(secondButton.isConnected).toBe(false);
+      expect(screen.getByTestId('second-composer')).toHaveFocus();
+      expect(screen.getByTestId('first-composer')).not.toHaveFocus();
+    });
+
+    test('leaves focus alone when the user moved it before a queued control is removed', async () => {
+      const onSendQueuedMessageNow = jest.fn();
+      const { rerender } = render(
+        <div>
+          <div className="ais-Chat">
+            <ChatMessages
+              {...baseProps}
+              queuedMessages={[
+                { id: 'q1', text: 'second' },
+                { id: 'q2', text: 'third' },
+              ]}
+              onSendQueuedMessageNow={onSendQueuedMessageNow}
+            />
+            <textarea className="ais-ChatPrompt-textarea" />
+          </div>
+          <input data-testid="elsewhere" />
+        </div>
+      );
+
+      act(() => {
+        screen
+          .getByRole('button', { name: 'Send queued message now: second' })
+          .click();
+      });
+      const third = screen.getByRole('button', {
+        name: 'Send queued message now: third',
+      });
+      expect(third).toHaveFocus();
+      const elsewhere = screen.getByTestId('elsewhere');
+      elsewhere.focus();
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      rerender(
+        <div>
+          <div className="ais-Chat">
+            <ChatMessages
+              {...baseProps}
+              queuedMessages={[{ id: 'q1', text: 'second' }]}
+              onSendQueuedMessageNow={onSendQueuedMessageNow}
+            />
+            <textarea className="ais-ChatPrompt-textarea" />
+          </div>
+          <input data-testid="elsewhere" />
+        </div>
+      );
+
+      expect(third.isConnected).toBe(false);
+      expect(elsewhere).toHaveFocus();
+    });
+
+    test('moves focus to the composer when the only queued message is sent', () => {
+      function SingleQueueHarness() {
+        const [queue, setQueue] = useState(['second']);
+
+        return (
+          <div className="ais-Chat">
+            <ChatMessages
+              {...baseProps}
+              queuedMessages={queue.map((text) => ({ id: text, text }))}
+              onSendQueuedMessageNow={(id) =>
+                setQueue((current) => current.filter((text) => text !== id))
+              }
+            />
+            <textarea className="ais-ChatPrompt-textarea" />
+          </div>
+        );
+      }
+
+      const { container } = render(<SingleQueueHarness />);
+
+      act(() => {
+        screen
+          .getByRole('button', { name: 'Send queued message now: second' })
+          .click();
+      });
+
+      expect(container.querySelector('.ais-ChatMessage--queued')).toBeNull();
+      expect(container.querySelector('textarea')).toHaveFocus();
+    });
+
     test('moves focus to the next queued message after a removal', () => {
       render(<QueueHarness initialQueue={['second', 'third', 'fourth']} />);
 
@@ -3129,6 +3737,136 @@ describe('ChatMessages', () => {
       const { container } = render(<ChatMessages {...baseProps} />);
 
       expect(container.querySelector('.ais-ChatMessage--queued')).toBeNull();
+    });
+
+    describe('queued message announcement timers', () => {
+      beforeEach(() => {
+        jest.useFakeTimers();
+      });
+
+      afterEach(() => {
+        jest.useRealTimers();
+      });
+
+      function renderQueued() {
+        return render(
+          <ChatMessages
+            {...baseProps}
+            queuedMessages={[{ id: 'q1', text: 'second' }]}
+            onSendQueuedMessageNow={jest.fn()}
+          />
+        );
+      }
+
+      const clickSendNow = () => {
+        act(() => {
+          screen
+            .getByRole('button', { name: 'Send queued message now: second' })
+            .click();
+        });
+      };
+
+      test('clears a pending announcement on unmount', () => {
+        const { unmount } = renderQueued();
+        clickSendNow();
+        expect(jest.getTimerCount()).toBe(1);
+
+        unmount();
+
+        expect(jest.getTimerCount()).toBe(0);
+        act(() => {
+          jest.advanceTimersByTime(1000);
+        });
+      });
+
+      test('keeps the announcement when send now is clicked again before it shows', () => {
+        const { container } = renderQueued();
+        const status = container.querySelectorAll(
+          '.ais-ChatMessages-status'
+        )[1];
+
+        act(() => {
+          const button = screen.getByRole('button', {
+            name: 'Send queued message now: second',
+          });
+          button.click();
+          button.click();
+        });
+        expect(jest.getTimerCount()).toBe(1);
+
+        act(() => {
+          jest.advanceTimersByTime(0);
+        });
+        expect(status).toHaveTextContent('Queued message sent.');
+
+        act(() => {
+          jest.advanceTimersByTime(1000);
+        });
+        expect(status).toHaveTextContent('');
+      });
+
+      test('announces again after a click inside the notice window', () => {
+        const { container } = renderQueued();
+        const status = container.querySelectorAll(
+          '.ais-ChatMessages-status'
+        )[1];
+
+        clickSendNow();
+        act(() => {
+          jest.advanceTimersByTime(0);
+        });
+        expect(status).toHaveTextContent('Queued message sent.');
+
+        act(() => {
+          jest.advanceTimersByTime(500);
+        });
+        clickSendNow();
+        expect(status).toHaveTextContent('');
+        act(() => {
+          jest.advanceTimersByTime(0);
+        });
+        expect(status).toHaveTextContent('Queued message sent.');
+
+        act(() => {
+          jest.advanceTimersByTime(999);
+        });
+        expect(status).toHaveTextContent('Queued message sent.');
+        act(() => {
+          jest.advanceTimersByTime(1);
+        });
+        expect(status).toHaveTextContent('');
+      });
+
+      test('does not announce again when the translation changes after the notice expired', () => {
+        const { container, rerender } = renderQueued();
+        const status = container.querySelectorAll(
+          '.ais-ChatMessages-status'
+        )[1];
+
+        clickSendNow();
+        act(() => {
+          jest.advanceTimersByTime(0);
+        });
+        expect(status).toHaveTextContent('Queued message sent.');
+        act(() => {
+          jest.advanceTimersByTime(1000);
+        });
+        expect(status).toBeEmptyDOMElement();
+
+        rerender(
+          <ChatMessages
+            {...baseProps}
+            queuedMessages={[{ id: 'q1', text: 'second' }]}
+            onSendQueuedMessageNow={jest.fn()}
+            translations={{ queuedMessageSentText: 'Message envoyé.' }}
+          />
+        );
+        act(() => {
+          jest.advanceTimersByTime(1000);
+        });
+
+        expect(status).toBeEmptyDOMElement();
+      });
     });
   });
 });
