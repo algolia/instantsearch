@@ -31,6 +31,10 @@ type ToolMessage = ClientSideToolComponentProps['context']['message'];
 const metadata: ChatComponentContext = {
   messages: [],
   status: 'ready',
+  turnPhase: 'idle',
+  hasActiveReasoning: false,
+  isBusy: false,
+  showLoader: false,
   isClearing: false,
   open: true,
   maximized: false,
@@ -99,8 +103,10 @@ function renderCompare(
       context={{
         ...metadata,
         messages,
+        lastMessage: messages[messages.length - 1],
         records: collectChatRecords(messages),
         message,
+        parentMessage: messages[messages.length - 1],
         applyFilters: jest.fn(),
         indexUiState: {},
         addToolResult: jest.fn(),

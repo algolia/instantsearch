@@ -6,6 +6,8 @@ export { Chat } from './chat';
 export { CACHE_KEY, CONVERSATION_ID_CACHE_KEY } from './chat';
 
 export {
+  createClientSideToolContextExtras,
+  isStatusBusy,
   isSilentUserMessage,
   isReasoningPartActive,
   isPartTextEmpty,
@@ -16,8 +18,13 @@ export {
   isGroupedResultsEnabled,
   shouldSearchToolRenderResults,
 } from './helpers';
+export type {
+  ClientSideToolContextExtras,
+  MessageScopedClientSideTool,
+} from './helpers';
 
 export { openChat, isChatBusy } from './openChat';
+export { getChatTurnState } from './turnState';
 export type { OpenChatOptions, ChatReferer } from './openChat';
 export { applyAgentFilters, getAgentFilters } from './filters';
 export { stripInternalHitMetadata } from './pageContext';
