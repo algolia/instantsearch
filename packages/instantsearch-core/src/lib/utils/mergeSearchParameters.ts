@@ -1,6 +1,6 @@
-import { uniq } from './uniq';
+import { SearchParameters } from 'algoliasearch-helper';
 
-import type { SearchParameters } from 'algoliasearch-helper';
+import { uniq } from './uniq';
 
 function appendMissing<T>(left: T[], right: T[]): T[] {
   let merged: T[] | undefined;
@@ -57,17 +57,19 @@ export const mergeSearchParameters = (
         .filter(Boolean) as string[]
     );
 
-    return left.setQueryParameters({
+    const numericRefinementsMerged = {
+      ...left.numericRefinements,
+      ...numericRefinements,
+    };
+
+    const nextParameters = {
       hierarchicalFacetsRefinements: {
         ...left.hierarchicalFacetsRefinements,
         ...hierarchicalFacetsRefinements,
       },
       hierarchicalFacets: hierarchicalFacetsMerged,
       ...(tags !== left.tagRefinements ? { tagRefinements: tags } : {}),
-      numericRefinements: {
-        ...left.numericRefinements,
-        ...numericRefinements,
-      },
+      numericRefinements: numericRefinementsMerged,
       disjunctiveFacetsRefinements: {
         ...left.disjunctiveFacetsRefinements,
         ...disjunctiveFacetsRefinements,
@@ -89,5 +91,33 @@ export const mergeSearchParameters = (
         : {}),
       facets: appendMissing(left.facets || [], facets || []),
       ...rest,
-    });
+    };
+
+    // Merging the managed refinements first can create a conflict with the
+    // raw filters carried by `right` that validating against `left` alone
+    // would miss.
+    const rawFilters = rest as {
+      tagFilters?: string;
+      numericFilters?: string;
+    };
+    if (rawFilters.tagFilters || rawFilters.numericFilters) {
+      const leftFilters = left as unknown as {
+        tagFilters?: string;
+        numericFilters?: string;
+      };
+      const error = SearchParameters.validate(
+        {
+          tagFilters: leftFilters.tagFilters,
+          tagRefinements: tags,
+          numericFilters: leftFilters.numericFilters,
+          numericRefinements: numericRefinementsMerged,
+        } as SearchParameters,
+        nextParameters
+      );
+      if (error) {
+        throw error;
+      }
+    }
+
+    return left.setQueryParameters(nextParameters);
   });
