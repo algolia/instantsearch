@@ -1,4 +1,5 @@
 import {
+  removeEmptyRefinementsFromUiState,
   checkRendering,
   createDocumentationMessageGenerator,
   noop,
@@ -8,7 +9,6 @@ import type { SendEventForFacet } from '../../lib/utils';
 import type {
   Connector,
   CreateURL,
-  IndexUiState,
   InstantSearch,
   TransformItems,
   WidgetRenderState,
@@ -19,6 +19,9 @@ const withUsage = createDocumentationMessageGenerator({
   name: 'numeric-menu',
   connector: true,
 });
+function isEmptyNumericMenuValue(value: unknown): boolean {
+  return value === ':';
+}
 
 export type NumericMenuConnectorParamsItem = {
   /**
@@ -235,7 +238,9 @@ const connectNumericMenu: NumericMenuConnector = function connectNumericMenu(
               [attribute]: `${min}:${max}`,
             },
           },
-          attribute
+          attribute,
+          'numericMenu',
+          isEmptyNumericMenuValue
         );
       },
 
@@ -474,25 +479,6 @@ function hasNumericRefinement(
   const refinements = currentRefinements[operator];
 
   return refinements !== undefined && refinements.includes(value);
-}
-
-function removeEmptyRefinementsFromUiState(
-  indexUiState: IndexUiState,
-  attribute: string
-): IndexUiState {
-  if (!indexUiState.numericMenu) {
-    return indexUiState;
-  }
-
-  if (indexUiState.numericMenu[attribute] === ':') {
-    delete indexUiState.numericMenu[attribute];
-  }
-
-  if (Object.keys(indexUiState.numericMenu).length === 0) {
-    delete indexUiState.numericMenu;
-  }
-
-  return indexUiState;
 }
 
 export default connectNumericMenu;

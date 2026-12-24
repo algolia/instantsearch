@@ -1,4 +1,5 @@
 import {
+  removeEmptyRefinementsFromUiState,
   checkRendering,
   warning,
   createDocumentationMessageGenerator,
@@ -16,7 +17,6 @@ import type {
   Widget,
   SortBy,
   WidgetRenderState,
-  IndexUiState,
 } from '../../types';
 import type { SearchResults } from 'algoliasearch-helper';
 
@@ -24,6 +24,9 @@ const withUsage = createDocumentationMessageGenerator({
   name: 'hierarchical-menu',
   connector: true,
 });
+function isEmptyArray(value: unknown): boolean {
+  return !(value as unknown[] | undefined)?.length;
+}
 
 const DEFAULT_SORT = ['name:asc'];
 
@@ -424,7 +427,9 @@ const connectHierarchicalMenu: HierarchicalMenuConnector =
                 [hierarchicalFacetName]: path,
               },
             },
-            hierarchicalFacetName
+            hierarchicalFacetName,
+            'hierarchicalMenu',
+            isEmptyArray
           );
         },
 
@@ -500,27 +505,5 @@ As this is not supported, please make sure to remove this other widget or this H
       };
     };
   };
-
-function removeEmptyRefinementsFromUiState(
-  indexUiState: IndexUiState,
-  attribute: string
-): IndexUiState {
-  if (!indexUiState.hierarchicalMenu) {
-    return indexUiState;
-  }
-
-  if (
-    !indexUiState.hierarchicalMenu[attribute] ||
-    indexUiState.hierarchicalMenu[attribute].length === 0
-  ) {
-    delete indexUiState.hierarchicalMenu[attribute];
-  }
-
-  if (Object.keys(indexUiState.hierarchicalMenu).length === 0) {
-    delete indexUiState.hierarchicalMenu;
-  }
-
-  return indexUiState;
-}
 
 export default connectHierarchicalMenu;

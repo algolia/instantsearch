@@ -1,4 +1,5 @@
 import {
+  removeEmptyRefinementsFromUiState,
   checkRendering,
   createDocumentationMessageGenerator,
   createSendEventForFacet,
@@ -10,7 +11,6 @@ import type { SendEventForFacet } from '../../lib/utils';
 import type {
   Connector,
   CreateURL,
-  IndexUiState,
   RenderOptions,
   SortBy,
   TransformItems,
@@ -23,6 +23,9 @@ const withUsage = createDocumentationMessageGenerator({
   name: 'menu',
   connector: true,
 });
+function isEmptyMenuValue(value: unknown): boolean {
+  return value === undefined;
+}
 
 const DEFAULT_SORT = ['isRefined', 'name:asc'];
 
@@ -338,7 +341,9 @@ const connectMenu: MenuConnector = function connectMenu(
               [attribute]: value,
             },
           },
-          attribute
+          attribute,
+          'menu',
+          isEmptyMenuValue
         );
       },
 
@@ -395,24 +400,5 @@ As this is not supported, please make sure to remove this other widget or this M
     };
   };
 };
-
-function removeEmptyRefinementsFromUiState(
-  indexUiState: IndexUiState,
-  attribute: string
-): IndexUiState {
-  if (!indexUiState.menu) {
-    return indexUiState;
-  }
-
-  if (indexUiState.menu[attribute] === undefined) {
-    delete indexUiState.menu[attribute];
-  }
-
-  if (Object.keys(indexUiState.menu).length === 0) {
-    delete indexUiState.menu;
-  }
-
-  return indexUiState;
-}
 
 export default connectMenu;

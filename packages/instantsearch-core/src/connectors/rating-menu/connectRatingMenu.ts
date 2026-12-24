@@ -1,4 +1,5 @@
 import {
+  removeEmptyRefinementsFromUiState,
   checkRendering,
   createDocumentationLink,
   createDocumentationMessageGenerator,
@@ -15,7 +16,6 @@ import type {
   Widget,
   InitOptions,
   RenderOptions,
-  IndexUiState,
 } from '../../types';
 import type {
   AlgoliaSearchHelper,
@@ -27,6 +27,9 @@ const withUsage = createDocumentationMessageGenerator({
   name: 'rating-menu',
   connector: true,
 });
+function isEmptyRatingMenuValue(value: unknown): boolean {
+  return typeof value !== 'number';
+}
 
 const $$type = 'ais.ratingMenu';
 
@@ -409,7 +412,9 @@ const connectRatingMenu: RatingMenuConnector = function connectRatingMenu(
               [attribute]: typeof value === 'number' ? value : undefined,
             },
           },
-          attribute
+          attribute,
+          'ratingMenu',
+          isEmptyRatingMenuValue
         );
       },
 
@@ -437,24 +442,5 @@ const connectRatingMenu: RatingMenuConnector = function connectRatingMenu(
     };
   };
 };
-
-function removeEmptyRefinementsFromUiState(
-  indexUiState: IndexUiState,
-  attribute: string
-): IndexUiState {
-  if (!indexUiState.ratingMenu) {
-    return indexUiState;
-  }
-
-  if (typeof indexUiState.ratingMenu[attribute] !== 'number') {
-    delete indexUiState.ratingMenu[attribute];
-  }
-
-  if (Object.keys(indexUiState.ratingMenu).length === 0) {
-    delete indexUiState.ratingMenu;
-  }
-
-  return indexUiState;
-}
 
 export default connectRatingMenu;
