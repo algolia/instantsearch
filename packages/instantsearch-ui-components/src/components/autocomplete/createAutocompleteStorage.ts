@@ -1,6 +1,9 @@
 import { TAG_PLACEHOLDER } from 'instantsearch-core/internal';
 
-import type { UsePropGetters } from './createAutocompletePropGetters';
+import type {
+  AutocompleteIndexConfig,
+  UsePropGetters,
+} from './createAutocompletePropGetters';
 import type { Hooks } from '../../types';
 
 type CreateAutocompleteStorageParams = Pick<
@@ -104,7 +107,7 @@ export function createAutocompleteStorage({
           : index
       ),
     ];
-    const indicesConfigForPropGetters = [
+    const indicesConfigForPropGetters: Array<AutocompleteIndexConfig<TItem>> = [
       {
         indexName: 'recent-searches',
         // @ts-expect-error - we know it has query as it's generated from storageHits
@@ -157,8 +160,18 @@ export function createStorage({
       return [];
     }
     const items = window.localStorage.getItem(key);
+    if (!items) {
+      return [];
+    }
 
-    return items ? (JSON.parse(items) as string[]) : [];
+    try {
+      const parsed: unknown = JSON.parse(items);
+      return Array.isArray(parsed)
+        ? parsed.filter((query): query is string => typeof query === 'string')
+        : [];
+    } catch {
+      return [];
+    }
   };
   const setItems = (items: string[]) => {
     if (!supported) {
