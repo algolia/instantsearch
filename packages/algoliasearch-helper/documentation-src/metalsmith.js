@@ -71,14 +71,20 @@ var builder = metalsmith(projectRoot)
   )
   .use(
     jsdoc({
-      src: 'src/SearchResults/index.js',
+      src: 'src/functions/index.js',
       namespace: 'results',
+      filter: function (doclet) {
+        return doclet.memberof === 'SearchResults' || !doclet.memberof;
+      },
     })
   )
   .use(
     jsdoc({
-      src: 'src/SearchParameters/index.js',
+      src: 'src/functions/index.js',
       namespace: 'state',
+      filter: function (doclet) {
+        return doclet.memberof === 'SearchParameters' || !doclet.memberof;
+      },
     })
   )
   .use(
