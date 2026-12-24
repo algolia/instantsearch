@@ -392,7 +392,7 @@ export function createChatMessageComponent({
       Boolean(actions.length > 0 || ActionsComponent) &&
       (status === 'ready' || !isCurrentMessage);
 
-    const cssClasses: Required<ChatMessageClassNames> = {
+    const cssClasses: { [K in keyof ChatMessageClassNames]-?: string } = {
       root: cx(
         'ais-ChatMessage',
         `ais-ChatMessage--${side}`,
@@ -548,18 +548,17 @@ export function createChatMessageComponent({
           const ToolLayoutComponent = tool.layoutComponent;
           const toolMessage = part as ChatToolMessage;
 
-          const boundAddToolResult: AddToolResultWithOutput = (params) =>
-            tool['~addToolResultForMessage']
-              ? tool['~addToolResultForMessage'](message, {
-                  output: params.output,
-                  tool: part.type,
-                  toolCallId: toolMessage.toolCallId,
-                })
-              : tool.addToolResult({
-                  output: params.output,
-                  tool: part.type,
-                  toolCallId: toolMessage.toolCallId,
-                });
+          const boundAddToolResult: AddToolResultWithOutput = (params) => {
+            const toolResult = {
+              output: params.output,
+              tool: part.type,
+              toolCallId: toolMessage.toolCallId,
+            };
+
+            return tool['~addToolResultForMessage']
+              ? tool['~addToolResultForMessage'](message, toolResult)
+              : tool.addToolResult(toolResult);
+          };
 
           if (toolMessage.state === 'input-streaming' && !tool.streamInput) {
             return null;
@@ -672,15 +671,15 @@ export function createChatMessageComponent({
         className={cx(cssClasses.root, props.className)}
         aria-label={translations.messageLabel}
       >
-        <div className={cx(cssClasses.container)}>
+        <div className={cssClasses.container}>
           {hasLeading && (
-            <div className={cx(cssClasses.leading)}>
+            <div className={cssClasses.leading}>
               {LeadingComponent && <LeadingComponent />}
             </div>
           )}
 
-          <div className={cx(cssClasses.content)}>
-            <div className={cx(cssClasses.message)}>
+          <div className={cssClasses.content}>
+            <div className={cssClasses.message}>
               {renderedParts}
               {loaderElement}
             </div>
@@ -689,7 +688,7 @@ export function createChatMessageComponent({
 
             {showActions && (
               <div
-                className={cx(cssClasses.actions)}
+                className={cssClasses.actions}
                 aria-label={translations.actionsLabel}
               >
                 {ActionsComponent ? (
@@ -722,7 +721,7 @@ export function createChatMessageComponent({
             )}
 
             {FooterComponent && (
-              <div className={cx(cssClasses.footer)}>
+              <div className={cssClasses.footer}>
                 <FooterComponent />
               </div>
             )}

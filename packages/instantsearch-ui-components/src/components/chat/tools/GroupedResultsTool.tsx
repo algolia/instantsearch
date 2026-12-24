@@ -2,6 +2,8 @@
 
 import { getJsonCursor } from 'instantsearch-core/internal';
 
+import { createUseViewEvent } from './createUseViewEvent';
+
 import type { Hooks, RecordWithObjectID, Renderer } from '../../../types';
 import type { ClientSideToolComponentProps } from 'instantsearch-core';
 
@@ -98,6 +100,8 @@ export function createGroupedResultsToolComponent<
   useEffect,
   useRef,
 }: Renderer & Pick<Hooks, 'useEffect' | 'useRef'>) {
+  const useViewEvent = createUseViewEvent({ useEffect, useRef });
+
   return function GroupedResultsTool(
     userProps: GroupedResultsToolProps<TObject>
   ) {
@@ -212,29 +216,7 @@ export function createGroupedResultsToolComponent<
     }, []);
 
     const viewedItems = renderableGroups.flatMap((group) => group.items);
-    const viewedItemsSignature = viewedItems
-      .map((item) => `${item.objectID}:${item.__position}`)
-      .join('|');
-    const lastViewedItemsSignatureRef = useRef<string | undefined>(undefined);
-
-    useEffect(() => {
-      if (
-        instantSearchStatus !== 'idle' ||
-        viewedItems.length === 0 ||
-        viewedItemsSignature === lastViewedItemsSignatureRef.current
-      ) {
-        return;
-      }
-
-      const timer = setTimeout(() => {
-        lastViewedItemsSignatureRef.current = viewedItemsSignature;
-        sendEvent('view:internal', viewedItems, 'items_shown');
-      }, 0);
-
-      return () => {
-        clearTimeout(timer);
-      };
-    }, [instantSearchStatus, sendEvent, viewedItems, viewedItemsSignature]);
+    useViewEvent({ items: viewedItems, sendEvent, instantSearchStatus });
 
     if (!intro && renderableGroups.length === 0 && !isStreaming) {
       return <Fragment />;
