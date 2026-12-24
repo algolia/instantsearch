@@ -1,5 +1,6 @@
 /**
- * This is a fork of Rheostat for Preact X.
+ * This is a fork of Rheostat for Preact X, trimmed to the horizontal,
+ * two-handle slider used by InstantSearch.
  *
  * @see https://github.com/airbnb/rheostat
  */
@@ -10,12 +11,7 @@ import { h, Component, createRef } from 'preact';
 
 import type { ComponentChildren, ComponentType, JSX } from 'preact';
 
-type BoundingBox = {
-  height: number;
-  left: number;
-  top: number;
-  width: number;
-};
+type BoundingBox = { left: number; width: number };
 
 const KEYS = {
   DOWN: 40,
@@ -36,26 +32,10 @@ function getPosition(value: number, min: number, max: number) {
 }
 
 function getValue(pos: number, min: number, max: number) {
-  const decimal = pos / 100;
+  if (pos === 0) return min;
+  if (pos === 100) return max;
 
-  if (pos === 0) {
-    return min;
-  } else if (pos === 100) {
-    return max;
-  }
-
-  return Math.round((max - min) * decimal + min);
-}
-
-function getClassName(props: Props) {
-  const orientation =
-    props.orientation === 'vertical'
-      ? 'rheostat-vertical'
-      : 'rheostat-horizontal';
-
-  return ['rheostat', orientation]
-    .concat(props.className!.split(' '))
-    .join(' ');
+  return Math.round((max - min) * (pos / 100) + min);
 }
 
 function getHandleFor(ev: Event) {
@@ -69,12 +49,6 @@ function killEvent(ev: Event) {
   ev.preventDefault();
 }
 
-function Button(props: JSX.IntrinsicElements['button']) {
-  return <button {...props} type="button" />;
-}
-
-// Preact doesn't have builtin types for Style, JSX.HTMLAttributes['style'] is just object
-// maybe migrate to csstype later?
 type Style = {
   position?: 'absolute';
   top?: number | string;
@@ -105,14 +79,6 @@ export type HandleProps = {
   tabIndex: number;
 };
 
-type Bounds = [min: number, max: number];
-
-type PublicState = {
-  max?: number;
-  min?: number;
-  values: Bounds;
-};
-
 type Props = {
   children?: ComponentChildren;
   className?: string;
@@ -120,27 +86,28 @@ type Props = {
   handle?: ComponentType<HandleProps>;
   max?: number;
   min?: number;
-  onClick?: () => void;
-  onChange?: (state: PublicState) => void;
-  onKeyPress?: () => void;
-  onSliderDragEnd?: () => void;
-  onSliderDragMove?: () => void;
-  onSliderDragStart?: () => void;
-  onValuesUpdated?: (state: PublicState) => void;
+  onClick?: (() => void) | null;
+  onChange?: ((state: PublicState) => void) | null;
+  onKeyPress?: (() => void) | null;
+  onSliderDragEnd?: (() => void) | null;
+  onSliderDragMove?: (() => void) | null;
+  onSliderDragStart?: (() => void) | null;
+  onValuesUpdated?: ((state: PublicState) => void) | null;
   orientation?: 'horizontal' | 'vertical';
-  pitComponent?: ComponentType<PitProps>;
+  pitComponent?: ComponentType<PitProps> | null;
   pitPoints?: number[];
-  progressBar?: ComponentType<JSX.HTMLAttributes>;
+  progressBar?: ComponentType<JSX.HTMLAttributes> | string;
   snap?: boolean;
   snapPoints?: number[];
-  values?: Bounds;
+  values?: [number, number];
 };
 
+type Bounds = [number, number];
+type PublicState = { max?: number; min?: number; values: Bounds };
+
 type State = {
-  className: string;
   handlePos: Bounds;
   handleDimensions: number;
-  mousePos: { x: number; y: number } | null;
   sliderBox: Partial<BoundingBox>;
   slidingIndex: number | null;
   values: Bounds;
@@ -151,7 +118,7 @@ class Rheostat extends Component<Props, State> {
     className: '',
     children: null,
     disabled: false,
-    handle: Button,
+    handle: null,
     max: PERCENT_FULL,
     min: PERCENT_EMPTY,
     onClick: null,
@@ -170,116 +137,80 @@ class Rheostat extends Component<Props, State> {
     values: [PERCENT_EMPTY],
   };
 
-  x = [0, 0].map((y) => y);
-
   public state: State = {
-    className: getClassName(this.props),
-    // non-null thanks to defaultProps
     handlePos: this.props.values!.map((value) =>
       getPosition(value, this.props.min!, this.props.max!)
     ) as Bounds,
     handleDimensions: 0,
-    mousePos: null,
     sliderBox: {},
     slidingIndex: null,
-    // non-null thanks to defaultProps
     values: this.props.values!,
   };
 
   private rheostat = createRef<HTMLDivElement>();
 
   public componentWillReceiveProps = (nextProps: Required<Props>) => {
-    const { className, disabled, min, max, orientation } = this.props;
+    const { disabled, min, max } = this.props;
     const { values, slidingIndex } = this.state;
 
     const minMaxChanged = nextProps.min !== min || nextProps.max !== max;
-
     const valuesChanged =
       values.length !== nextProps.values.length ||
       values.some((value, idx) => nextProps.values[idx] !== value);
 
-    const orientationChanged =
-      nextProps.className !== className ||
-      nextProps.orientation !== orientation;
-
-    const willBeDisabled = nextProps.disabled && !disabled;
-
-    if (orientationChanged) {
-      this.setState({
-        className: getClassName(nextProps),
-      });
-    }
-
     if (minMaxChanged || valuesChanged) this.updateNewValues(nextProps);
 
-    if (willBeDisabled && slidingIndex !== null) {
+    if (nextProps.disabled && !disabled && slidingIndex !== null) {
       this.endSlide();
     }
   };
 
-  private getPublicState = () => {
-    const { min, max } = this.props;
-    const { values } = this.state;
-
-    return { max, min, values };
-  };
+  private getPublicState = () => ({
+    min: this.props.min,
+    max: this.props.max,
+    values: this.state.values,
+  });
 
   private getSliderBoundingBox = (): BoundingBox => {
-    // only gets called after render, so it will always be defined
     const node = this.rheostat.current!;
     const rect = node.getBoundingClientRect();
 
     return {
-      height: rect.height || node.clientHeight,
       left: rect.left,
-      top: rect.top,
       width: rect.width || node.clientWidth,
     };
   };
 
   private getProgressStyle = (idx: number): Style => {
     const { handlePos } = this.state;
-
     const value = handlePos[idx];
 
     if (idx === 0) {
-      return this.props.orientation === 'vertical'
-        ? { height: `${value}%`, top: 0 }
-        : { left: 0, width: `${value}%` };
+      return { left: 0, width: `${value}%` };
     }
 
     const prevValue = handlePos[idx - 1];
-    const diffValue = value - prevValue;
-
-    return this.props.orientation === 'vertical'
-      ? { height: `${diffValue}%`, top: `${prevValue}%` }
-      : { left: `${prevValue}%`, width: `${diffValue}%` };
+    return { left: `${prevValue}%`, width: `${value - prevValue}%` };
   };
 
-  private getMinValue = (idx: number) => {
-    return this.state.values[idx - 1]
+  private getMinValue = (idx: number) =>
+    this.state.values[idx - 1]
       ? Math.max(this.props.min!, this.state.values[idx - 1])
       : this.props.min;
-  };
 
-  private getMaxValue = (idx: number) => {
-    return this.state.values[idx + 1]
+  private getMaxValue = (idx: number) =>
+    this.state.values[idx + 1]
       ? Math.min(this.props.max!, this.state.values[idx + 1])
       : this.props.max;
-  };
 
   private getHandleDimensions = (ev: Event, sliderBox: BoundingBox) => {
     const handleNode = (ev.currentTarget as HTMLElement) || null;
-
     if (!handleNode) return 0;
 
-    return this.props.orientation === 'vertical'
-      ? ((handleNode.clientHeight / sliderBox.height) * PERCENT_FULL) / 2
-      : ((handleNode.clientWidth / sliderBox.width) * PERCENT_FULL) / 2;
+    return ((handleNode.clientWidth / sliderBox.width) * PERCENT_FULL) / 2;
   };
 
   private getClosestSnapPoint = (value: number) => {
-    // non-null thanks to defaultProps
     if (!this.props.snapPoints!.length) return value;
 
     return this.props.snapPoints!.reduce((snapTo, snap) =>
@@ -291,21 +222,14 @@ class Rheostat extends Component<Props, State> {
     if (!this.props.snap) return positionPercent;
 
     const { max, min } = this.props as Required<Props>;
-
     const value = getValue(positionPercent, min, max);
 
-    const snapValue = this.getClosestSnapPoint(value);
-
-    return getPosition(snapValue, min, max);
+    return getPosition(this.getClosestSnapPoint(value), min, max);
   };
 
   private getNextPositionForKey = (idx: number, keyCode: number) => {
     const { handlePos, values } = this.state;
     const { max, min, snapPoints } = this.props as Required<Props>;
-
-    // Only snap by key when there are actual snap points to snap between.
-    // Otherwise the snap branch below leaves `proposedValue` untouched and the
-    // handle never moves with the keyboard, so fall back to the percentage path.
     const shouldSnap = Boolean(this.props.snap && snapPoints.length);
 
     let proposedValue = values[idx];
@@ -319,15 +243,13 @@ class Rheostat extends Component<Props, State> {
       stepValue = 100 / (max - min);
     }
 
-    let currentIndex: number | null = null;
+    const currentIndex = shouldSnap
+      ? snapPoints.indexOf(this.getClosestSnapPoint(values[idx]))
+      : null;
 
-    if (shouldSnap) {
-      currentIndex = snapPoints.indexOf(this.getClosestSnapPoint(values[idx]));
-    }
-
-    type StepMultiplier = { [key: number]: (value: number) => number };
-
-    const stepMultiplier: StepMultiplier = {
+    const stepMultiplier: {
+      [key: number]: (value: number) => number;
+    } = {
       [KEYS.LEFT]: (v) => v * -1,
       [KEYS.RIGHT]: (v) => v,
       [KEYS.UP]: (v) => v,
@@ -340,30 +262,22 @@ class Rheostat extends Component<Props, State> {
       proposedPercentage += stepMultiplier[keyCode](stepValue);
 
       if (shouldSnap) {
-        if (!currentIndex) {
-          // nothing happens
-        } else if (proposedPercentage > originalPercentage) {
-          // move cursor right unless overflow
-          if (currentIndex < snapPoints.length - 1) {
-            proposedValue = snapPoints[currentIndex + 1];
+        if (currentIndex !== null) {
+          if (proposedPercentage > originalPercentage) {
+            if (currentIndex < snapPoints.length - 1) {
+              proposedValue = snapPoints[currentIndex + 1];
+            }
+          } else if (currentIndex > 0) {
+            proposedValue = snapPoints[currentIndex - 1];
           }
-          // move cursor left unless there is overflow
-        } else if (currentIndex > 0) {
-          proposedValue = snapPoints[currentIndex - 1];
         }
       }
     } else if (keyCode === KEYS.HOME) {
       proposedPercentage = PERCENT_EMPTY;
-
-      if (shouldSnap) {
-        proposedValue = snapPoints[0];
-      }
+      if (shouldSnap) proposedValue = snapPoints[0];
     } else if (keyCode === KEYS.END) {
       proposedPercentage = PERCENT_FULL;
-
-      if (shouldSnap) {
-        proposedValue = snapPoints[snapPoints.length - 1];
-      }
+      if (shouldSnap) proposedValue = snapPoints[snapPoints.length - 1];
     } else {
       return null;
     }
@@ -376,9 +290,7 @@ class Rheostat extends Component<Props, State> {
   private getNextState = (idx: number, proposedPosition: number) => {
     const { handlePos } = this.state;
     const { max, min } = this.props as Required<Props>;
-
     const actualPosition = this.validatePosition(idx, proposedPosition);
-
     const nextHandlePos = handlePos.map((pos, index) =>
       index === idx ? actualPosition : pos
     ) as Bounds;
@@ -399,23 +311,18 @@ class Rheostat extends Component<Props, State> {
     }, 0);
   };
 
-  private setStartSlide = (
-    ev: MouseEvent | TouchEvent,
-    x: number,
-    y: number
-  ) => {
+  private setStartSlide = (ev: MouseEvent | TouchEvent) => {
     const sliderBox = this.getSliderBoundingBox();
 
     this.setState({
       handleDimensions: this.getHandleDimensions(ev, sliderBox),
-      mousePos: { x, y },
       sliderBox,
       slidingIndex: getHandleFor(ev),
     });
   };
 
   private startMouseSlide = (ev: MouseEvent) => {
-    this.setStartSlide(ev, ev.clientX, ev.clientY);
+    this.setStartSlide(ev);
 
     document.addEventListener('mousemove', this.handleMouseSlide, false);
     document.addEventListener('mouseup', this.endSlide, false);
@@ -426,21 +333,17 @@ class Rheostat extends Component<Props, State> {
   private startTouchSlide = (ev: TouchEvent) => {
     if (ev.changedTouches.length > 1) return;
 
-    const touch = ev.changedTouches[0];
-
-    this.setStartSlide(ev, touch.clientX, touch.clientY);
+    this.setStartSlide(ev);
 
     document.addEventListener('touchmove', this.handleTouchSlide, false);
     document.addEventListener('touchend', this.endSlide, false);
-
-    if (this.props.onSliderDragStart) this.props.onSliderDragStart();
 
     killEvent(ev);
   };
 
   private handleMouseSlide = (ev: MouseEvent) => {
     if (this.state.slidingIndex === null) return;
-    this.handleSlide(ev.clientX, ev.clientY);
+    this.handleSlide(ev.clientX);
     killEvent(ev);
   };
 
@@ -452,32 +355,24 @@ class Rheostat extends Component<Props, State> {
       return;
     }
 
-    const touch = ev.changedTouches[0];
-
-    this.handleSlide(touch.clientX, touch.clientY);
+    this.handleSlide(ev.changedTouches[0].clientX);
     killEvent(ev);
   };
 
-  private handleSlide = (x: number, y: number) => {
+  private handleSlide = (x: number) => {
     const { slidingIndex: idx, sliderBox } = this.state;
-
     const positionPercent =
-      this.props.orientation === 'vertical'
-        ? ((y - sliderBox.top!) / sliderBox.height!) * PERCENT_FULL
-        : ((x - sliderBox.left!) / sliderBox.width!) * PERCENT_FULL;
+      ((x - sliderBox.left!) / sliderBox.width!) * PERCENT_FULL;
 
     this.slideTo(idx!, positionPercent);
 
     if (this.canMove(idx!, positionPercent)) {
-      // update mouse positions
-      this.setState({ mousePos: { x, y } });
       if (this.props.onSliderDragMove) this.props.onSliderDragMove();
     }
   };
 
   private endSlide = () => {
     const idx = this.state.slidingIndex;
-
     this.setState({ slidingIndex: null });
 
     document.removeEventListener('mouseup', this.endSlide, false);
@@ -485,7 +380,6 @@ class Rheostat extends Component<Props, State> {
     document.removeEventListener('touchmove', this.handleTouchSlide, false);
     document.removeEventListener('mousemove', this.handleMouseSlide, false);
 
-    if (this.props.onSliderDragEnd) this.props.onSliderDragEnd();
     if (this.props.snap) {
       const positionPercent = this.getSnapPosition(this.state.handlePos[idx!]);
       this.slideTo(idx!, positionPercent, () => this.fireChangeEvent());
@@ -495,29 +389,17 @@ class Rheostat extends Component<Props, State> {
   };
 
   private handleClick = (ev: MouseEvent) => {
-    if ((ev.target as HTMLDivElement).getAttribute('data-handle-key')) {
-      return;
-    }
+    if ((ev.target as HTMLDivElement).getAttribute('data-handle-key')) return;
 
-    // Calculate the position of the slider on the page so we can determine
-    // the position where you click in relativity.
     const sliderBox = this.getSliderBoundingBox();
+    const positionPercent =
+      ((ev.clientX - sliderBox.left) / sliderBox.width) * PERCENT_FULL;
 
-    const positionDecimal =
-      this.props.orientation === 'vertical'
-        ? (ev.clientY - sliderBox.top) / sliderBox.height
-        : (ev.clientX - sliderBox.left) / sliderBox.width;
-
-    const positionPercent = positionDecimal * PERCENT_FULL;
-
-    const handleId = this.getClosestHandle(positionPercent);
-
-    const validPositionPercent = this.getSnapPosition(positionPercent);
-
-    // Move the handle there
-    this.slideTo(handleId, validPositionPercent, () => this.fireChangeEvent());
-
-    if (this.props.onClick) this.props.onClick();
+    this.slideTo(
+      this.getClosestHandle(positionPercent),
+      this.getSnapPosition(positionPercent),
+      () => this.fireChangeEvent()
+    );
   };
 
   private handleKeydown = (ev: KeyboardEvent) => {
@@ -529,19 +411,15 @@ class Rheostat extends Component<Props, State> {
     }
 
     const proposedPercentage = this.getNextPositionForKey(idx, ev.keyCode);
-
     if (proposedPercentage === null) return;
 
     if (this.canMove(idx, proposedPercentage)) {
       this.slideTo(idx, proposedPercentage, () => this.fireChangeEvent());
-      if (this.props.onKeyPress) this.props.onKeyPress();
     }
 
     killEvent(ev);
   };
 
-  // Make sure the proposed position respects the bounds and
-  // does not collide with other handles too much.
   private validatePosition = (idx: number, proposedPosition: number) => {
     const { handlePos, handleDimensions } = this.state;
 
@@ -550,11 +428,11 @@ class Rheostat extends Component<Props, State> {
         proposedPosition,
         handlePos[idx + 1] !== undefined
           ? handlePos[idx + 1] - handleDimensions
-          : PERCENT_FULL // 100% is the highest value
+          : PERCENT_FULL
       ),
       handlePos[idx - 1] !== undefined
         ? handlePos[idx - 1] + handleDimensions
-        : PERCENT_EMPTY // 0% is the lowest value
+        : PERCENT_EMPTY
     );
   };
 
@@ -563,12 +441,9 @@ class Rheostat extends Component<Props, State> {
 
     return proposedValues.map((value, idx, values) => {
       const realValue = Math.max(Math.min(value, max), min);
-
-      if (values.length && realValue < values[idx - 1]) {
-        return values[idx - 1];
-      }
-
-      return realValue;
+      return values.length && realValue < values[idx - 1]
+        ? values[idx - 1]
+        : realValue;
     }) as Bounds;
   };
 
@@ -582,14 +457,12 @@ class Rheostat extends Component<Props, State> {
       handlePos[idx + 1] !== undefined
         ? handlePos[idx + 1] - handleDimensions
         : Infinity;
-
     if (proposedPosition > nextHandlePosition) return false;
 
     const prevHandlePosition =
       handlePos[idx - 1] !== undefined
         ? handlePos[idx - 1] + handleDimensions
         : -Infinity;
-
     if (proposedPosition < prevHandlePosition) return false;
 
     return true;
@@ -605,25 +478,15 @@ class Rheostat extends Component<Props, State> {
     proposedPosition: number,
     onAfterSet?: () => void
   ) => {
-    const nextState = this.getNextState(idx, proposedPosition);
-
-    this.setState(nextState, () => {
-      const { onValuesUpdated } = this.props;
-      if (onValuesUpdated) onValuesUpdated(this.getPublicState());
+    this.setState(this.getNextState(idx, proposedPosition), () => {
       if (onAfterSet) onAfterSet();
     });
   };
 
   public updateNewValues = (nextProps: Required<Props>) => {
-    const { slidingIndex } = this.state;
-
-    // Don't update while the slider is sliding
-    if (slidingIndex !== null) {
-      return;
-    }
+    if (this.state.slidingIndex !== null) return;
 
     const { max, min, values } = nextProps;
-
     const nextValues = this.validateValues(values, nextProps);
 
     this.setState(
@@ -639,59 +502,46 @@ class Rheostat extends Component<Props, State> {
 
   public render = () => {
     const {
-      children,
       disabled,
       handle: Handle,
-      max,
       min,
-      orientation,
       pitComponent: PitComponent,
       pitPoints,
-      progressBar: ProgressBar,
-    } = this.props as Required<Props>; // all required thanks to defaultProps
-    const { className, handlePos, values } = this.state;
+    } = this.props as Required<Props>;
+    const { handlePos, values } = this.state;
 
     return (
       <div
-        className={className}
+        className="rheostat rheostat-horizontal "
         ref={this.rheostat}
         onClick={disabled ? undefined : this.handleClick}
         style={{ position: 'relative' }}
       >
         <div className="rheostat-background" />
-        {handlePos.map((pos, idx) => {
-          const handleStyle: Style =
-            orientation === 'vertical'
-              ? { top: `${pos}%`, position: 'absolute' }
-              : { left: `${pos}%`, position: 'absolute' };
-
-          return (
-            <Handle
-              aria-valuemax={this.getMaxValue(idx)}
-              aria-valuemin={this.getMinValue(idx)}
-              aria-valuenow={values[idx]}
-              aria-disabled={disabled}
-              data-handle-key={idx}
-              className="rheostat-handle"
-              key={`handle-${idx}`}
-              onClick={killEvent}
-              onKeyDown={disabled ? undefined : this.handleKeydown}
-              onMouseDown={disabled ? undefined : this.startMouseSlide}
-              onTouchStart={disabled ? undefined : this.startTouchSlide}
-              role="slider"
-              style={handleStyle}
-              tabIndex={0}
-            />
-          );
-        })}
+        {handlePos.map((pos, idx) => (
+          <Handle
+            aria-valuemax={this.getMaxValue(idx)}
+            aria-valuemin={this.getMinValue(idx)}
+            aria-valuenow={values[idx]}
+            aria-disabled={disabled}
+            data-handle-key={idx}
+            className="rheostat-handle"
+            key={`handle-${idx}`}
+            onClick={killEvent}
+            onKeyDown={disabled ? undefined : this.handleKeydown}
+            onMouseDown={disabled ? undefined : this.startMouseSlide}
+            onTouchStart={disabled ? undefined : this.startTouchSlide}
+            role="slider"
+            style={{ left: `${pos}%`, position: 'absolute' }}
+            tabIndex={0}
+          />
+        ))}
 
         {handlePos.map((_node, idx, arr) => {
-          if (idx === 0 && arr.length > 1) {
-            return null;
-          }
+          if (idx === 0 && arr.length > 1) return null;
 
           return (
-            <ProgressBar
+            <div
               className="rheostat-progress"
               key={`progress-bar-${idx}`}
               style={this.getProgressStyle(idx)}
@@ -700,20 +550,17 @@ class Rheostat extends Component<Props, State> {
         })}
 
         {PitComponent &&
-          pitPoints.map((n) => {
-            const pos = getPosition(n, min, max);
-            const pitStyle: Style =
-              orientation === 'vertical'
-                ? { top: `${pos}%`, position: 'absolute' }
-                : { left: `${pos}%`, position: 'absolute' };
-
-            return (
-              <PitComponent key={`pit-${n}`} style={pitStyle}>
-                {n}
-              </PitComponent>
-            );
-          })}
-        {children}
+          pitPoints.map((n) => (
+            <PitComponent
+              key={`pit-${n}`}
+              style={{
+                left: `${getPosition(n, min, this.props.max!)}%`,
+                position: 'absolute',
+              }}
+            >
+              {n}
+            </PitComponent>
+          ))}
       </div>
     );
   };
