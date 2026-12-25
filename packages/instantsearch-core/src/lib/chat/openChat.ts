@@ -127,20 +127,15 @@ export function openChat(
   // Marking a sentinel as a pending prompt shortcut keeps its bubble hidden
   // until the server echoes the text to show (see `applyPromptShortcutEcho`
   // in `connectChat`) — or for good, when the shortcut is silent.
-  const metadata =
-    turnContext || isPromptShortcut
-      ? {
-          ...(turnContext ? { turnContext } : {}),
-          ...(isPromptShortcut
-            ? { promptShortcut: { sentinel: trimmed } }
-            : {}),
-        }
-      : undefined;
+  const metadata = {
+    ...(turnContext ? { turnContext } : {}),
+    ...(isPromptShortcut ? { promptShortcut: { sentinel: trimmed } } : {}),
+  };
 
   chatRenderState.sendMessage(
     {
       text: trimmed,
-      ...(metadata ? { metadata } : {}),
+      ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
     } as Parameters<NonNullable<typeof chatRenderState.sendMessage>>[0],
     referer ? { headers: { 'x-algolia-referer': referer } } : undefined
   );
