@@ -10,6 +10,11 @@ import type {
 } from '../../connectors/chat/types';
 import type { ChatMessageBase } from '../utils/chatMessage';
 
+export const PROMPT_SHORTCUT_DECLINE_CODES = [
+  'prompt_shortcut_unavailable',
+  'prompt_shortcut_missing_value',
+];
+
 /**
  * The shape `getResolvedSearchParams` needs from a chat message: just its
  * parts, structurally. Kept local so the lookup works against any message
@@ -43,7 +48,7 @@ export const isSilentUserMessage = (message: ChatMessageBase): boolean => {
       return false;
     }
     const text = part.text.trim();
-    return text === '' || (typeof sentinel === 'string' && text === sentinel);
+    return !text || (typeof sentinel === 'string' && text === sentinel);
   });
 };
 
@@ -53,16 +58,18 @@ export function isReasoningPartActive(
 ): boolean {
   const part = parts[index];
 
-  return (
-    part?.type === 'reasoning' &&
-    part.state === 'streaming' &&
-    !parts
-      .slice(index + 1)
-      .some(
-        (laterPart) =>
-          laterPart.type !== 'reasoning' || laterPart.state === 'streaming'
-      )
-  );
+  if (part?.type !== 'reasoning' || part.state !== 'streaming') {
+    return false;
+  }
+
+  for (let laterIndex = index + 1; laterIndex < parts.length; laterIndex++) {
+    const laterPart = parts[laterIndex];
+    if (laterPart.type !== 'reasoning' || laterPart.state === 'streaming') {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 /**
@@ -73,7 +80,7 @@ export const isPartTextEmpty = (
   part: Extract<ChatMessageBase['parts'][number], { type: 'text' }>
 ): boolean => {
   return (
-    part.text.trim().length === 0 ||
+    !part.text.trim() ||
     (part.text.startsWith('<context>') && part.text.endsWith('</context>'))
   );
 };
@@ -85,15 +92,9 @@ export const isPartTextEmpty = (
  */
 export const isPartProgressSignal = (
   part: ChatMessageBase['parts'][number]
-): boolean => {
-  if (startsWith(part.type, 'data-')) {
-    return false;
-  }
-  if (isPartText(part)) {
-    return !isPartTextEmpty(part);
-  }
-  return true;
-};
+): boolean =>
+  !startsWith(part.type, 'data-') &&
+  (!isPartText(part) || !isPartTextEmpty(part));
 
 export const findLastProgressPart = (
   parts: ChatMessageBase['parts'] | undefined
@@ -241,10 +242,6 @@ export const getResolvedSearchParams = (
   return undefined;
 };
 
-const hasQueries = (
-  input: SearchToolInput
-): input is { queries: SearchToolQuery[] } => Array.isArray(input.queries);
-
 const getSearchToolQuery = (
   input: SearchToolInput | undefined
 ): SearchToolQuery | undefined => {
@@ -252,7 +249,9 @@ const getSearchToolQuery = (
     return undefined;
   }
 
-  return hasQueries(input) ? input.queries[0] : input;
+  return Array.isArray(input.queries)
+    ? input.queries[0]
+    : (input as SearchToolQuery);
 };
 
 const getFacetFilters = (
@@ -362,16 +361,15 @@ export const getApplyFiltersParamsFromToolInput = (
  * `algolia_grouped_results`, `displayResultsEnabled` for agents still on the
  * legacy `algolia_display_results`.
  */
-export const isGroupedResultsEnabled = (metadata: unknown) => {
-  const flags = metadata as
-    | { groupedResultsEnabled?: boolean; displayResultsEnabled?: boolean }
-    | undefined;
-
-  return (
-    flags?.groupedResultsEnabled === true ||
-    flags?.displayResultsEnabled === true
-  );
+type GroupedResultsFlags = {
+  groupedResultsEnabled?: boolean;
+  displayResultsEnabled?: boolean;
 };
+
+export const isGroupedResultsEnabled = (metadata: unknown) =>
+  (metadata as GroupedResultsFlags | undefined)?.groupedResultsEnabled ===
+    true ||
+  (metadata as GroupedResultsFlags | undefined)?.displayResultsEnabled === true;
 
 /**
  * `shouldRender` for the search tool: it presents its own records only on turns

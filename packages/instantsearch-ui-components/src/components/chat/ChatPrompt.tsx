@@ -144,18 +144,16 @@ export function createChatPromptComponent({ createElement }: Renderer) {
     textAreaElement.style.height = 'auto';
     const fullHeight = textAreaElement.scrollHeight;
 
-    if (textAreaElement.getAttribute('data-max-rows')) {
-      const maxRows = parseInt(
-        textAreaElement.getAttribute('data-max-rows') || '0',
-        10
-      );
-      if (maxRows > 0) {
-        const maxHeight = maxRows * lineHeight + padding;
-        textAreaElement.style.overflowY =
-          fullHeight > maxHeight ? 'auto' : 'hidden';
-        textAreaElement.style.height = `${Math.min(fullHeight, maxHeight)}px`;
-        return;
-      }
+    const maxRows = parseInt(
+      textAreaElement.getAttribute('data-max-rows') || '0',
+      10
+    );
+    if (maxRows > 0) {
+      const maxHeight = maxRows * lineHeight + padding;
+      textAreaElement.style.overflowY =
+        fullHeight > maxHeight ? 'auto' : 'hidden';
+      textAreaElement.style.height = `${Math.min(fullHeight, maxHeight)}px`;
+      return;
     }
 
     textAreaElement.style.overflowY = 'hidden';
@@ -214,7 +212,7 @@ export function createChatPromptComponent({ createElement }: Renderer) {
       ...userTranslations,
     };
 
-    const cssClasses: ChatPromptClassNames = {
+    const cssClasses: { [K in keyof ChatPromptClassNames]-?: string } = {
       root: cx('ais-ChatPrompt', classNames.root),
       header: cx('ais-ChatPrompt-header', classNames.header),
       body: cx('ais-ChatPrompt-body', classNames.body),
@@ -262,13 +260,13 @@ export function createChatPromptComponent({ createElement }: Renderer) {
         }}
       >
         {HeaderComponent && (
-          <div className={cx(cssClasses.header)}>
+          <div className={cssClasses.header}>
             <HeaderComponent />
           </div>
         )}
 
         <div
-          className={cx(cssClasses.body)}
+          className={cssClasses.body}
           onClick={(e) => {
             if (e.target === textAreaElement) return;
             textAreaElement?.focus();
@@ -278,7 +276,7 @@ export function createChatPromptComponent({ createElement }: Renderer) {
             {...props}
             ref={(element) => setTextAreaRef(element, promptRef)}
             data-max-rows={maxRows}
-            className={cx(cssClasses.textarea)}
+            className={cssClasses.textarea}
             value={value}
             placeholder={placeholder || translations.textareaPlaceholder}
             aria-label={translations.textareaLabel}
@@ -322,19 +320,21 @@ export function createChatPromptComponent({ createElement }: Renderer) {
             }}
           />
 
-          <div className={cx(cssClasses.actions)}>
+          <div className={cssClasses.actions}>
             <Button
               type="submit"
               variant="primary"
               size="sm"
               iconOnly
-              className={cx(cssClasses.submit)}
+              className={cssClasses.submit}
               disabled={buttonDisabled}
-              aria-label={(() => {
-                if (buttonDisabled) return translations.emptyMessageTooltip;
-                if (canStop) return translations.stopResponseTooltip;
-                return translations.sendMessageTooltip;
-              })()}
+              aria-label={
+                buttonDisabled
+                  ? translations.emptyMessageTooltip
+                  : canStop
+                    ? translations.stopResponseTooltip
+                    : translations.sendMessageTooltip
+              }
               data-status={status}
             >
               {submitIcon}
@@ -342,7 +342,7 @@ export function createChatPromptComponent({ createElement }: Renderer) {
           </div>
         </div>
 
-        <div className={cx(cssClasses.footer)}>
+        <div className={cssClasses.footer}>
           {FooterComponent ? (
             <FooterComponent />
           ) : (
