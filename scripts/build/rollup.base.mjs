@@ -242,8 +242,9 @@ export function createUMDConfig({
     plugins: [
       ...basePlugins,
       createReplacePlugin({ mode: 'production' }),
-      createSwcMinifyPlugin({ banner }),
+      createSwcMinifyPlugin(),
       createTerserPlugin({
+        banner,
         compress: {
           passes: 4,
           toplevel: true,

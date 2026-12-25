@@ -119,6 +119,7 @@ describe('instantsearch.js UMD comment and banner pipeline', () => {
 
       expect(code.startsWith('/*! InstantSearch.js ')).toBe(true);
       expect(code.match(/\/\*/g)).toHaveLength(1);
+      expect(code).toMatch(/['"]use strict['"]/);
       expect(code).not.toMatch(/eslint-disable|@param|@example/);
     }
   );

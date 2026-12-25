@@ -51,6 +51,8 @@ export function createSwcPlugin(options = {}) {
     ...restOptions
   } = options;
 
+  const hasEnvOverrides = Object.keys(envOverrides).length > 0;
+
   return swc({
     include: /\.[jt]sx?$/,
     exclude: /node_modules/,
@@ -71,11 +73,23 @@ export function createSwcPlugin(options = {}) {
       // ES2020 is supported by the minimum browser targets (Chrome 87,
       // Firefox 78, Safari 14) and avoids lowering features those browsers
       // already implement (default parameters, parameter destructuring).
-      ...(Object.keys(envOverrides).length > 0 ? {} : { target: 'es2020' }),
+      ...(hasEnvOverrides ? {} : { target: 'es2020' }),
       externalHelpers: true,
       ...jscOverrides,
     },
-    ...(Object.keys(envOverrides).length > 0 ? { env: envOverrides } : {}),
+    ...(hasEnvOverrides
+      ? {
+          env: {
+            targets: [
+              'chrome >= 87',
+              'firefox >= 78',
+              'safari >= 14',
+              'not op_mini all',
+            ],
+            ...envOverrides,
+          },
+        }
+      : {}),
     ...restOptions,
   });
 }
