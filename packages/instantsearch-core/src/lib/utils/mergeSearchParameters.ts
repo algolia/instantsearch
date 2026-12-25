@@ -1,6 +1,7 @@
-import { uniq } from './uniq';
-
 import type { SearchParameters } from 'algoliasearch-helper';
+
+const mergeUnique = <T>(left: T[] | undefined, right: T[] | undefined): T[] =>
+  Array.from(new Set([...(left || []), ...(right || [])]));
 
 export const mergeSearchParameters = (
   ...parameters: SearchParameters[]
@@ -20,7 +21,7 @@ export const mergeSearchParameters = (
       ...rest
     } = right;
 
-    const tags = uniq((left.tagRefinements || []).concat(tagRefinements || []));
+    const tags = mergeUnique(left.tagRefinements, tagRefinements);
 
     const hierarchicalFacetsMerged = hierarchicalFacets.reduce(
       (mergedFacets, facet) => {
@@ -37,9 +38,10 @@ export const mergeSearchParameters = (
       left.hierarchicalFacets || []
     );
 
-    const ruleContextsMerged: string[] = uniq(
-      ([] as any).concat(left.ruleContexts, ruleContexts).filter(Boolean)
-    );
+    const ruleContextsMerged = mergeUnique(
+      left.ruleContexts,
+      ruleContexts
+    ).filter(Boolean);
 
     const numericRefinementsMerged = {
       ...left.numericRefinements,
@@ -52,7 +54,7 @@ export const mergeSearchParameters = (
         ...hierarchicalFacetsRefinements,
       },
       hierarchicalFacets: hierarchicalFacetsMerged,
-      tagRefinements: tags,
+      ...(tagRefinements?.length ? { tagRefinements: tags } : {}),
       numericRefinements: numericRefinementsMerged,
       disjunctiveFacetsRefinements: {
         ...left.disjunctiveFacetsRefinements,
@@ -66,13 +68,11 @@ export const mergeSearchParameters = (
         ...left.facetsRefinements,
         ...facetsRefinements,
       },
-      disjunctiveFacets: uniq(
-        (left.disjunctiveFacets || []).concat(disjunctiveFacets || [])
-      ),
+      disjunctiveFacets: mergeUnique(left.disjunctiveFacets, disjunctiveFacets),
       ...(ruleContextsMerged.length > 0
         ? { ruleContexts: ruleContextsMerged }
         : {}),
-      facets: uniq((left.facets || []).concat(facets || [])),
+      facets: mergeUnique(left.facets, facets),
     };
 
     const rawFilters = rest as {
