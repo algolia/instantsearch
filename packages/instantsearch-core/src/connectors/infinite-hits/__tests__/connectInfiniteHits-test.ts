@@ -18,9 +18,11 @@ import {
 import InstantSearch from '../../../instantsearch';
 import { createInfiniteHitsSessionStorageCache } from '../../../lib/infiniteHitsCache';
 import { TAG_PLACEHOLDER } from '../../../lib/utils';
+import connectDynamicWidgets from '../../dynamic-widgets/connectDynamicWidgets';
+import connectMenu from '../../menu/connectMenu';
 import connectInfiniteHits from '../connectInfiniteHits';
 
-import type { SearchClient, Hit, SearchResponse } from '../../../types';
+import type { SearchClient, Hit, SearchResponse, Widget } from '../../../types';
 
 jest.mock('../../../lib/utils/hits-absolute-position', () => ({
   // The real implementation creates a new array instance, which can cause bugs,
@@ -1021,6 +1023,124 @@ See documentation: https://www.algolia.com/doc/api-reference/widgets/infinite-hi
       ]);
       expect(renderOptions.results).toEqual(searchResults);
     }
+  });
+
+  describe('when no facet is ever added to the state', () => {
+    const createDynamicWidgets = () =>
+      connectDynamicWidgets(() => {})({
+        widgets: [connectMenu(() => {})({ attribute: 'brand' })],
+      });
+
+    async function setup({
+      widget,
+      order,
+      cache,
+    }: {
+      widget?: Widget;
+      order?: string[];
+      cache?: ReturnType<typeof createInfiniteHitsSessionStorageCache>;
+    } = {}) {
+      const renderFn = jest.fn();
+      const searchClient = createSearchClient({
+        search: jest.fn((requests) =>
+          Promise.resolve(
+            createMultiSearchResponse(
+              ...requests.map(({ params: { page = 0 } }: any) =>
+                createSingleSearchResponse({
+                  hits: [{ objectID: `page-${page}` }],
+                  page,
+                  nbPages: 3,
+                  renderingContent: order && {
+                    facetOrdering: { facets: { order } },
+                  },
+                })
+              )
+            )
+          )
+        ) as any,
+      });
+
+      const search = new InstantSearch({
+        indexName: 'indexName',
+        searchClient,
+      });
+      search.addWidgets([
+        connectInfiniteHits(renderFn)({ cache }),
+        ...(widget ? [widget] : []),
+      ]);
+      search.start();
+      await wait(0);
+
+      return {
+        search,
+        renderFn,
+        getRenderState: () => renderFn.mock.calls.slice(-1)[0][0],
+      };
+    }
+
+    it.each<[string, { widget: Widget; order?: string[] }]>([
+      [
+        'dynamic widgets without facet order',
+        { widget: createDynamicWidgets() },
+      ],
+      [
+        'dynamic widgets without a widget for the ordered facets',
+        { widget: createDynamicWidgets(), order: ['size'] },
+      ],
+      [
+        'feeds',
+        { widget: { $$type: 'ais.feeds', init() {}, render() {} } as Widget },
+      ],
+    ])('returns the hits of all loaded pages with %s', async (_, options) => {
+      const { getRenderState } = await setup(options);
+
+      expect(getRenderState().items).toEqual([
+        expect.objectContaining({ objectID: 'page-0' }),
+      ]);
+
+      getRenderState().showMore();
+      await wait(0);
+      getRenderState().showMore();
+      await wait(0);
+
+      expect(getRenderState().items).toEqual([
+        expect.objectContaining({ objectID: 'page-0' }),
+        expect.objectContaining({ objectID: 'page-1' }),
+        expect.objectContaining({ objectID: 'page-2' }),
+      ]);
+      expect(getRenderState().isLastPage).toBe(true);
+    });
+
+    it('returns the hits without writing to the custom cache', async () => {
+      const cache = { read: jest.fn(() => null), write: jest.fn() };
+      const { getRenderState } = await setup({
+        widget: createDynamicWidgets(),
+        cache,
+      });
+
+      expect(getRenderState().items).toEqual([
+        expect.objectContaining({ objectID: 'page-0' }),
+      ]);
+      expect(cache.write).not.toHaveBeenCalled();
+    });
+
+    it('keeps the loaded pages when dynamic widgets are added later', async () => {
+      const { search, renderFn, getRenderState } = await setup();
+
+      getRenderState().showMore();
+      await wait(0);
+      renderFn.mockClear();
+
+      search.addWidgets([createDynamicWidgets()]);
+      await wait(0);
+
+      const renderedItems = renderFn.mock.calls.map(([{ items }]) =>
+        items.map(({ objectID }: Hit) => objectID)
+      );
+      // The first render happens before the new results are received.
+      expect(renderedItems[0]).toEqual(['page-0', 'page-1']);
+      expect(renderedItems).not.toContainEqual([]);
+    });
   });
 
   describe('dispose', () => {

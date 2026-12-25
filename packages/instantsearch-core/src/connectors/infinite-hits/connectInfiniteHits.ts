@@ -21,6 +21,7 @@ import type {
   Unmounter,
   UnknownWidgetParams,
   IndexRenderState,
+  InstantSearch,
 } from '../../types';
 import type {
   Banner,
@@ -181,6 +182,34 @@ function getInMemoryCache<
   };
 }
 
+/**
+ * With two-pass widgets (e.g. dynamic widgets), facets are not included in the
+ * state before their relevant widgets are mounted. Until then, the state is
+ * potentially incomplete.
+ */
+function isIncompleteState(
+  state: SearchParameters,
+  instantSearchInstance: InstantSearch
+) {
+  const hasNoFacets =
+    !state.disjunctiveFacets?.length &&
+    !(state.facets || []).filter((f) => f !== '*').length &&
+    !state.hierarchicalFacets?.length;
+
+  if (!hasNoFacets) {
+    return false;
+  }
+
+  let hasTwoPassWidgets = false;
+  walkIndex(instantSearchInstance.mainIndex, (indexWidget) => {
+    if (!hasTwoPassWidgets && indexWidget.getWidgets().some(isTwoPassWidget)) {
+      hasTwoPassWidgets = true;
+    }
+  });
+
+  return hasTwoPassWidgets;
+}
+
 function extractHitsFromCachedHits<THit extends NonNullable<object>>(
   cachedHits: InfiniteHitsCachedHits<THit>
 ) {
@@ -209,6 +238,9 @@ export default (function connectInfiniteHits<
       >,
       cache = getInMemoryCache<THit>(),
     } = widgetParams || {};
+    // An incomplete state must not overwrite what's in `cache`, but its hits
+    // still need to be kept, as it's final if no facet ends up being mounted.
+    const incompleteStateCache = getInMemoryCache<THit>();
     let showPrevious: () => void;
     let showMore: () => void;
     let sendEvent: SendEventForHits;
@@ -313,9 +345,16 @@ export default (function connectInfiniteHits<
         state: existingState,
         instantSearchInstance,
       }) {
+        const getCache = (state: SearchParameters) =>
+          isIncompleteState(state, instantSearchInstance)
+            ? incompleteStateCache
+            : cache;
         const getCacheHits = () => {
           const state = parent.getPreviousState() || existingState;
-          return cache.read({ state: normalizeState(state) }) || {};
+          const params = { state: normalizeState(state) };
+          // `cache` can already have hits for this state, from before the
+          // two-pass widgets were added.
+          return getCache(state).read(params) || cache.read(params) || {};
         };
 
         let isFirstPage: boolean;
@@ -367,32 +406,16 @@ export default (function connectInfiniteHits<
             { results }
           );
 
-          /*
-            With dynamic widgets, facets are not included in the state before their relevant widgets are mounted. Until then, we need to bail out of writing this incomplete state representation in cache.
-          */
-          let hasTwoPassWidgets = false;
-          walkIndex(instantSearchInstance.mainIndex, (indexWidget) => {
-            if (
-              !hasTwoPassWidgets &&
-              indexWidget.getWidgets().some(isTwoPassWidget)
-            ) {
-              hasTwoPassWidgets = true;
-            }
-          });
-
-          const hasNoFacets =
-            !state.disjunctiveFacets?.length &&
-            !(state.facets || []).filter((f) => f !== '*').length &&
-            !state.hierarchicalFacets?.length;
-
           if (
             cachedHits[page] === undefined &&
             !results.__isArtificial &&
-            instantSearchInstance.status === 'idle' &&
-            !(hasTwoPassWidgets && hasNoFacets)
+            instantSearchInstance.status === 'idle'
           ) {
             cachedHits[page] = transformedHits;
-            cache.write({ state: normalizeState(state), hits: cachedHits });
+            getCache(state).write({
+              state: normalizeState(state),
+              hits: cachedHits,
+            });
           }
           currentPageHits = transformedHits;
 
