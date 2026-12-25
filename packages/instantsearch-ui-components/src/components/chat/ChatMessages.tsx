@@ -1,6 +1,7 @@
 /** @jsx createElement */
 
 import {
+  PROMPT_SHORTCUT_DECLINE_CODES,
   findTool,
   getTextContent,
   hasTextContent,
@@ -55,11 +56,6 @@ import type {
   ChatStatus,
 } from 'instantsearch-core';
 import type { ChatMessageBase } from 'instantsearch-core/internal';
-
-const PROMPT_SHORTCUT_DECLINE_CODES = [
-  'prompt_shortcut_unavailable',
-  'prompt_shortcut_missing_value',
-];
 
 export type ChatMessagesTranslations = {
   /**
@@ -847,24 +843,7 @@ export function createChatMessagesComponent({
     // fields rather than `props.context`. The context's callback identities and
     // its scroll-only changes stay out. `reasoningComponent` is tracked, so
     // replacing the component still takes effect.
-    const reasoningComponentMessages = reasoningComponent
-      ? props.context.messages
-      : undefined;
-    const reasoningComponentStatus = reasoningComponent
-      ? props.context.status
-      : undefined;
-    const reasoningComponentError = reasoningComponent
-      ? props.context.error
-      : undefined;
-    const reasoningComponentIsClearing = reasoningComponent
-      ? props.context.isClearing
-      : undefined;
-    const reasoningComponentActivePart = reasoningComponent
-      ? props.context.activePart
-      : undefined;
-    const reasoningComponentTools = reasoningComponent
-      ? props.context.tools
-      : undefined;
+    const reasoningContext = reasoningComponent ? props.context : undefined;
     // Object-level fallback, matching the render: the spread replaces
     // `translations` wholesale, and it copies a key holding `undefined` too. Both
     // are why this resolves by own-key presence rather than key by key.
@@ -906,12 +885,12 @@ export function createChatMessagesComponent({
         textComponent,
         textComponentMessages,
         reasoningComponent,
-        reasoningComponentMessages,
-        reasoningComponentStatus,
-        reasoningComponentError,
-        reasoningComponentIsClearing,
-        reasoningComponentActivePart,
-        reasoningComponentTools,
+        reasoningContext?.messages,
+        reasoningContext?.status,
+        reasoningContext?.error,
+        reasoningContext?.isClearing,
+        reasoningContext?.activePart,
+        reasoningContext?.tools,
         reasoningLabel,
         reasoningClassName,
         reasoningHeaderClassName,
@@ -999,7 +978,7 @@ export function createChatMessagesComponent({
       ...userTranslations,
     };
 
-    const cssClasses: ChatMessagesClassNames = {
+    const cssClasses: { [K in keyof ChatMessagesClassNames]-?: string } = {
       root: cx('ais-ChatMessages', classNames.root),
       scroll: cx('ais-ChatMessages-scroll ais-Scrollbar', classNames.scroll),
       content: cx('ais-ChatMessages-content', classNames.content),
@@ -1127,7 +1106,7 @@ export function createChatMessagesComponent({
         aria-live="off"
       >
         <div
-          className={cx(cssClasses.status)}
+          className={cssClasses.status}
           role="status"
           aria-live="polite"
           aria-atomic="true"
@@ -1135,7 +1114,7 @@ export function createChatMessagesComponent({
           {statusAnnouncement}
         </div>
         <div
-          className={cx(cssClasses.scroll)}
+          className={cssClasses.scroll}
           ref={scrollRef}
           // On the history rather than the root, so the status region isn't
           // inside a busy subtree, which would defer its announcements.
@@ -1389,7 +1368,6 @@ const getShowLoader = <TMessage extends ChatMessageBase>(
     // still reads as in progress — keep the loader up rather than letting a
     // settled-but-hidden part terminate it.
     if (
-      lastMessage &&
       tool?.shouldRender?.({
         ...context,
         message: lastPart,

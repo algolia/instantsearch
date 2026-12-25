@@ -41,12 +41,10 @@ import type {
   Hit,
   BaseHit,
   IndexUiState,
-  IndexWidget,
 } from 'instantsearch-core';
 import type {
   ChatConnectorParams,
   ChatRenderState,
-  ChatStatus,
   ChatWidgetDescription,
   ClientSideToolComponentProps,
   ClientSideTools,
@@ -72,7 +70,6 @@ import type {
   RecordWithObjectID,
   StickToBottomOptions,
 } from 'instantsearch-ui-components';
-import type { ComponentProps } from 'preact';
 
 const withUsage = createDocumentationMessageGenerator({ name: 'chat' });
 
@@ -176,237 +173,6 @@ function createDefaultTools<
   };
 }
 
-type ChatWrapperProps = {
-  layoutComponent?: (props: ChatLayoutOwnProps) => JSX.Element;
-  cssClasses: ChatCSSClasses;
-  chatOpen: boolean;
-  setChatOpen: (open: boolean) => void;
-  chatMessages: UIMessage[];
-  indexUiState: IndexUiState;
-  setIndexUiState: IndexWidget['setIndexUiState'];
-  chatStatus: ChatStatus;
-  chatInput: ChatRenderState['input'];
-  setChatInput: ChatRenderState['setInput'];
-  sendMessage: ChatRenderState['sendMessage'];
-  regenerate: ChatRenderState['regenerate'];
-  stop: ChatRenderState['stop'];
-  error: ChatRenderState['error'];
-  clearMessages: () => void;
-  onFeedback?: ChatRenderState['sendChatMessageFeedback'];
-  feedbackState: ChatRenderState['feedbackState'];
-  queuedMessages: ChatRenderState['queuedMessages'];
-  removeQueuedMessage: ChatRenderState['removeQueuedMessage'];
-  toolsForUi: ClientSideTools;
-  headerProps: {
-    layoutComponent: ComponentProps<typeof Chat>['headerComponent'];
-    closeIconComponent: ChatHeaderProps['closeIconComponent'];
-    minimizeIconComponent: ChatHeaderProps['minimizeIconComponent'];
-    maximizeIconComponent: ChatHeaderProps['maximizeIconComponent'];
-    titleIconComponent: ChatHeaderProps['titleIconComponent'];
-    translations: Partial<ChatHeaderTranslations>;
-  };
-  messagesProps: {
-    loaderComponent:
-      | ((props: ChatMessageLoaderPropsWithContext) => JSX.Element)
-      | undefined;
-    errorComponent:
-      | ((
-          props: ChatComponentPropsWithContext<ChatMessageErrorProps>
-        ) => JSX.Element)
-      | undefined;
-    emptyComponent:
-      | ((props: ChatComponentPropsWithContext) => JSX.Element)
-      | undefined;
-    loaderPosition: ChatMessagesProps['loaderPosition'];
-    shouldShowLoader: ChatMessagesProps['shouldShowLoader'];
-    loaderShowDelay: ChatMessagesProps['loaderShowDelay'];
-    loaderMinDuration: ChatMessagesProps['loaderMinDuration'];
-    actionsComponent:
-      | ((
-          props: ChatComponentPropsWithContext<{
-            actions: ChatMessageActionProps[];
-          }>
-        ) => JSX.Element)
-      | undefined;
-    assistantMessageProps: {
-      leadingComponent: ChatMessageProps['leadingComponent'];
-      reasoningComponent: ChatMessageProps['reasoningComponent'];
-      textComponent: ChatMessageProps['textComponent'];
-      footerComponent: ChatMessageProps['footerComponent'];
-      showReasoning: ChatMessageProps['showReasoning'];
-    };
-    userMessageProps: {
-      leadingComponent: ChatMessageProps['leadingComponent'];
-      textComponent: ChatMessageProps['textComponent'];
-      footerComponent: ChatMessageProps['footerComponent'];
-    };
-    translations: Partial<ChatMessagesTranslations>;
-    messageTranslations: Partial<ChatMessageProps['translations']>;
-    sendMessage: ChatLayoutOwnProps['sendMessage'];
-    setInput: (input: string) => void;
-  };
-  promptProps: {
-    layoutComponent: ComponentProps<typeof Chat>['promptComponent'];
-    headerComponent: ChatPromptProps['headerComponent'];
-    footerComponent: ChatPromptProps['footerComponent'];
-    translations: Partial<ChatPromptTranslations>;
-    promptRef: { current: HTMLTextAreaElement | null };
-    autoFocus: boolean;
-  };
-  suggestionsProps: {
-    suggestions?: string[];
-    onSuggestionClick: (suggestion: string) => void;
-    suggestionsComponent: ComponentProps<typeof Chat>['suggestionsComponent'];
-  };
-  scrollOptions?: StickToBottomOptions;
-  state: ReturnType<typeof createLocalState>;
-};
-
-function ChatWrapper({
-  layoutComponent,
-  cssClasses,
-  chatOpen,
-  setChatOpen,
-  chatMessages,
-  indexUiState,
-  setIndexUiState,
-  chatStatus,
-  chatInput,
-  setChatInput,
-  sendMessage,
-  regenerate,
-  stop,
-  error,
-  clearMessages,
-  onFeedback,
-  feedbackState,
-  queuedMessages,
-  removeQueuedMessage,
-  toolsForUi,
-  headerProps,
-  messagesProps,
-  promptProps,
-  suggestionsProps,
-  scrollOptions,
-  state,
-}: ChatWrapperProps) {
-  const { scrollRef, contentRef, scrollToBottom, isAtBottom } =
-    useStickToBottom({
-      initial: 'smooth',
-      resize: 'smooth',
-      ...scrollOptions,
-    });
-  const sendMessageAndScrollToBottom = useCallback<
-    ChatRenderState['sendMessage']
-  >(
-    (...args) => {
-      scrollToBottom();
-      return sendMessage(...args);
-    },
-    [scrollToBottom, sendMessage]
-  );
-
-  // Keep the conversation pinned to the bottom while streaming. The stick-to-
-  // bottom ResizeObserver only reacts to content *height* changes, but tool
-  // results such as a horizontally-growing carousel stream in without changing
-  // height — so we also re-pin on every message/status update. Passing
-  // `preserveScrollPosition` reuses the existing "only if already at the
-  // bottom" gate, so this never fights a user who has scrolled up to read.
-  useEffect(() => {
-    if (chatStatus === 'streaming' || chatStatus === 'submitted') {
-      scrollToBottom({ preserveScrollPosition: true });
-    }
-  }, [chatMessages, chatStatus, scrollToBottom]);
-
-  state.init();
-
-  const [maximized, setMaximized] = state.use(false);
-
-  return (
-    <Chat
-      layoutComponent={layoutComponent}
-      classNames={cssClasses}
-      open={chatOpen}
-      maximized={maximized}
-      sendMessage={sendMessageAndScrollToBottom}
-      regenerate={regenerate}
-      stop={stop}
-      error={error}
-      headerComponent={headerProps.layoutComponent}
-      promptComponent={promptProps.layoutComponent}
-      suggestionsComponent={suggestionsProps.suggestionsComponent}
-      headerProps={{
-        onClose: () => setChatOpen(false),
-        maximized,
-        onToggleMaximize: () => setMaximized(!maximized),
-        onClear: clearMessages,
-        canClear: Boolean(chatMessages?.length),
-        closeIconComponent: headerProps.closeIconComponent,
-        minimizeIconComponent: headerProps.minimizeIconComponent,
-        maximizeIconComponent: headerProps.maximizeIconComponent,
-        titleIconComponent: headerProps.titleIconComponent,
-        translations: headerProps.translations,
-      }}
-      messagesProps={{
-        status: chatStatus,
-        onReload: (messageId) => regenerate({ messageId }),
-        onClose: () => setChatOpen(false),
-        onFeedback,
-        feedbackState,
-        queuedMessages,
-        onRemoveQueuedMessage: removeQueuedMessage,
-        messages: chatMessages,
-        indexUiState,
-        isScrollAtBottom: isAtBottom,
-        scrollRef,
-        contentRef,
-        onScrollToBottom: scrollToBottom,
-        setIndexUiState,
-        tools: toolsForUi,
-        loaderComponent: messagesProps.loaderComponent,
-        loaderPosition: messagesProps.loaderPosition,
-        shouldShowLoader: messagesProps.shouldShowLoader,
-        loaderShowDelay: messagesProps.loaderShowDelay,
-        loaderMinDuration: messagesProps.loaderMinDuration,
-        errorComponent: messagesProps.errorComponent,
-        emptyComponent: messagesProps.emptyComponent,
-        actionsComponent: messagesProps.actionsComponent,
-        assistantMessageProps: messagesProps.assistantMessageProps,
-        userMessageProps: messagesProps.userMessageProps,
-        translations: messagesProps.translations,
-        messageTranslations: messagesProps.messageTranslations,
-        sendMessage: sendMessageAndScrollToBottom,
-        setInput: messagesProps.setInput,
-      }}
-      promptProps={{
-        promptRef: promptProps.promptRef,
-        status: chatStatus,
-        value: chatInput,
-        onInput: (event) => {
-          setChatInput((event.currentTarget as HTMLInputElement).value);
-        },
-        onSubmit: () => {
-          sendMessageAndScrollToBottom({ text: chatInput });
-          setChatInput('');
-        },
-        onStop: () => {
-          stop();
-        },
-        headerComponent: promptProps.headerComponent,
-        footerComponent: promptProps.footerComponent,
-        translations: promptProps.translations,
-        autoFocus: promptProps.autoFocus,
-      }}
-      suggestionsProps={{
-        onSuggestionClick: (suggestion) => {
-          sendMessageAndScrollToBottom({ text: suggestion });
-        },
-        suggestions: suggestionsProps.suggestions,
-      }}
-    />
-  );
-}
-
 const createRenderer = <THit extends RecordWithObjectID = RecordWithObjectID>({
   renderState,
   cssClasses,
@@ -439,6 +205,8 @@ const createRenderer = <THit extends RecordWithObjectID = RecordWithObjectID>({
   const state = createLocalState();
   const promptRef = { current: null as HTMLTextAreaElement | null };
   let focusRequestId = 0;
+  let rerenderCallback: (() => void) | undefined;
+  state.subscribe(() => rerenderCallback?.());
 
   // Template wrappers are rendered as component types downstream. Recreating
   // them each render would make Preact remount the chat subtree (and drop
@@ -473,8 +241,13 @@ const createRenderer = <THit extends RecordWithObjectID = RecordWithObjectID>({
   function createStableTemplateComponent<TProps>(
     templateRef: TemplateRef,
     templateKey: string,
-    rootTagName: TemplateProps['rootTagName']
-  ): (props?: TProps) => JSX.Element {
+    rootTagName: TemplateProps['rootTagName'],
+    template: unknown
+  ): ((props?: TProps) => JSX.Element) | undefined {
+    if (!template) {
+      return undefined;
+    }
+
     return (props?: TProps) => (
       <TemplateComponent
         {...(templateRef.current as PreparedTemplateProps<Templates>)}
@@ -485,126 +258,101 @@ const createRenderer = <THit extends RecordWithObjectID = RecordWithObjectID>({
     );
   }
 
-  const stableHeaderLayoutComponent = templates.header?.layout
-    ? createStableTemplateComponent<ChatHeaderProps>(
-        headerTemplateRef,
-        'layout',
-        'div'
-      )
-    : undefined;
-  const stableHeaderCloseIconComponent = templates.header?.closeIcon
-    ? createStableTemplateComponent<Record<string, never>>(
-        headerTemplateRef,
-        'closeIcon',
-        'span'
-      )
-    : undefined;
-  const stableHeaderMinimizeIconComponent = templates.header?.minimizeIcon
-    ? createStableTemplateComponent<Record<string, never>>(
-        headerTemplateRef,
-        'minimizeIcon',
-        'span'
-      )
-    : undefined;
-  const stableHeaderMaximizeIconComponent = templates.header?.maximizeIcon
-    ? createStableTemplateComponent<{ maximized: boolean }>(
-        headerTemplateRef,
-        'maximizeIcon',
-        'span'
-      )
-    : undefined;
-  const stableHeaderTitleIconComponent = templates.header?.titleIcon
-    ? createStableTemplateComponent<Record<string, never>>(
-        headerTemplateRef,
-        'titleIcon',
-        'span'
-      )
-    : undefined;
-  const stableMessagesErrorComponent = templates.messages?.error
-    ? createStableTemplateComponent<
-        ChatComponentPropsWithContext<ChatMessageErrorProps>
-      >(messagesTemplateRef, 'error', 'div')
-    : undefined;
-  const stableMessagesEmptyComponent = templates.empty
-    ? createStableTemplateComponent<ChatComponentPropsWithContext>(
-        emptyTemplateRef,
-        'empty',
-        'div'
-      )
-    : undefined;
-  const stableAssistantMessageLeadingComponent = templates.assistantMessage
-    ?.leading
-    ? createStableTemplateComponent<Record<string, never>>(
-        assistantMessageTemplateRef,
-        'leading',
-        'fragment'
-      )
-    : undefined;
-  const stableAssistantMessageTextComponent = templates.assistantMessage?.text
-    ? createStableTemplateComponent<ChatMessageTextComponentProps>(
-        assistantMessageTemplateRef,
-        'text',
-        'fragment'
-      )
-    : undefined;
-  const stableAssistantMessageReasoningComponent = templates.assistantMessage
-    ?.reasoning
-    ? createStableTemplateComponent<ChatMessageReasoningComponentProps>(
-        assistantMessageTemplateRef,
-        'reasoning',
-        'fragment'
-      )
-    : undefined;
-  const stableAssistantMessageFooterComponent = templates.assistantMessage
-    ?.footer
-    ? createStableTemplateComponent<Record<string, never>>(
-        assistantMessageTemplateRef,
-        'footer',
-        'fragment'
-      )
-    : undefined;
-  const stableUserMessageLeadingComponent = templates.userMessage?.leading
-    ? createStableTemplateComponent<Record<string, never>>(
-        userMessageTemplateRef,
-        'leading',
-        'fragment'
-      )
-    : undefined;
-  const stableUserMessageTextComponent = templates.userMessage?.text
-    ? createStableTemplateComponent<ChatMessageTextComponentProps>(
-        userMessageTemplateRef,
-        'text',
-        'fragment'
-      )
-    : undefined;
-  const stableUserMessageFooterComponent = templates.userMessage?.footer
-    ? createStableTemplateComponent<Record<string, never>>(
-        userMessageTemplateRef,
-        'footer',
-        'fragment'
-      )
-    : undefined;
-  const stablePromptLayoutComponent = templates.prompt?.layout
-    ? createStableTemplateComponent<ChatPromptProps>(
-        promptTemplateRef,
-        'layout',
-        'div'
-      )
-    : undefined;
-  const stablePromptHeaderComponent = templates.prompt?.header
-    ? createStableTemplateComponent<Record<string, never>>(
-        promptTemplateRef,
-        'header',
-        'fragment'
-      )
-    : undefined;
-  const stablePromptFooterComponent = templates.prompt?.footer
-    ? createStableTemplateComponent<Record<string, never>>(
-        promptTemplateRef,
-        'footer',
-        'fragment'
-      )
-    : undefined;
+  const stableHeaderLayoutComponent =
+    createStableTemplateComponent<ChatHeaderProps>(
+      headerTemplateRef,
+      'layout',
+      'div',
+      templates.header?.layout
+    );
+  const stableHeaderCloseIconComponent = createStableTemplateComponent<
+    Record<string, never>
+  >(headerTemplateRef, 'closeIcon', 'span', templates.header?.closeIcon);
+  const stableHeaderMinimizeIconComponent = createStableTemplateComponent<
+    Record<string, never>
+  >(headerTemplateRef, 'minimizeIcon', 'span', templates.header?.minimizeIcon);
+  const stableHeaderMaximizeIconComponent = createStableTemplateComponent<{
+    maximized: boolean;
+  }>(headerTemplateRef, 'maximizeIcon', 'span', templates.header?.maximizeIcon);
+  const stableHeaderTitleIconComponent = createStableTemplateComponent<
+    Record<string, never>
+  >(headerTemplateRef, 'titleIcon', 'span', templates.header?.titleIcon);
+  const stableMessagesErrorComponent = createStableTemplateComponent<
+    ChatComponentPropsWithContext<ChatMessageErrorProps>
+  >(messagesTemplateRef, 'error', 'div', templates.messages?.error);
+  const stableMessagesEmptyComponent =
+    createStableTemplateComponent<ChatComponentPropsWithContext>(
+      emptyTemplateRef,
+      'empty',
+      'div',
+      templates.empty
+    );
+  const stableAssistantMessageLeadingComponent = createStableTemplateComponent<
+    Record<string, never>
+  >(
+    assistantMessageTemplateRef,
+    'leading',
+    'fragment',
+    templates.assistantMessage?.leading
+  );
+  const stableAssistantMessageTextComponent =
+    createStableTemplateComponent<ChatMessageTextComponentProps>(
+      assistantMessageTemplateRef,
+      'text',
+      'fragment',
+      templates.assistantMessage?.text
+    );
+  const stableAssistantMessageReasoningComponent =
+    createStableTemplateComponent<ChatMessageReasoningComponentProps>(
+      assistantMessageTemplateRef,
+      'reasoning',
+      'fragment',
+      templates.assistantMessage?.reasoning
+    );
+  const stableAssistantMessageFooterComponent = createStableTemplateComponent<
+    Record<string, never>
+  >(
+    assistantMessageTemplateRef,
+    'footer',
+    'fragment',
+    templates.assistantMessage?.footer
+  );
+  const stableUserMessageLeadingComponent = createStableTemplateComponent<
+    Record<string, never>
+  >(
+    userMessageTemplateRef,
+    'leading',
+    'fragment',
+    templates.userMessage?.leading
+  );
+  const stableUserMessageTextComponent =
+    createStableTemplateComponent<ChatMessageTextComponentProps>(
+      userMessageTemplateRef,
+      'text',
+      'fragment',
+      templates.userMessage?.text
+    );
+  const stableUserMessageFooterComponent = createStableTemplateComponent<
+    Record<string, never>
+  >(
+    userMessageTemplateRef,
+    'footer',
+    'fragment',
+    templates.userMessage?.footer
+  );
+  const stablePromptLayoutComponent =
+    createStableTemplateComponent<ChatPromptProps>(
+      promptTemplateRef,
+      'layout',
+      'div',
+      templates.prompt?.layout
+    );
+  const stablePromptHeaderComponent = createStableTemplateComponent<
+    Record<string, never>
+  >(promptTemplateRef, 'header', 'fragment', templates.prompt?.header);
+  const stablePromptFooterComponent = createStableTemplateComponent<
+    Record<string, never>
+  >(promptTemplateRef, 'footer', 'fragment', templates.prompt?.footer);
   const stableActionsComponent = templates.actions
     ? (
         actionsProps: ChatComponentPropsWithContext<{
@@ -619,13 +367,13 @@ const createRenderer = <THit extends RecordWithObjectID = RecordWithObjectID>({
         />
       )
     : undefined;
-  const stableLoaderComponent = templates.loader
-    ? createStableTemplateComponent<ChatMessageLoaderPropsWithContext>(
-        loaderTemplateRef,
-        'loader',
-        'div'
-      )
-    : undefined;
+  const stableLoaderComponent =
+    createStableTemplateComponent<ChatMessageLoaderPropsWithContext>(
+      loaderTemplateRef,
+      'loader',
+      'div',
+      templates.loader
+    );
   const stableSuggestionsComponent = templates.suggestions
     ? (suggestionsProps: {
         suggestions?: string[];
@@ -665,28 +413,174 @@ const createRenderer = <THit extends RecordWithObjectID = RecordWithObjectID>({
       }
     : undefined;
 
+  type ChatWrapperProps = ChatRenderState & {
+    toolsForUi: ClientSideTools;
+    headerTranslations: Partial<ChatHeaderTranslations>;
+    messagesTranslations: Partial<ChatMessagesTranslations>;
+    messageTranslations: Partial<ChatMessageProps['translations']>;
+    promptTranslations: Partial<ChatPromptTranslations>;
+    autoFocus: boolean;
+  };
+
+  function ChatWrapper({
+    open,
+    setOpen,
+    messages,
+    indexUiState,
+    setIndexUiState,
+    status,
+    input,
+    setInput,
+    sendMessage,
+    regenerate,
+    stop,
+    error,
+    clearMessages,
+    sendChatMessageFeedback: onFeedback,
+    feedbackState,
+    queuedMessages,
+    removeQueuedMessage,
+    toolsForUi,
+    headerTranslations,
+    messagesTranslations,
+    messageTranslations,
+    promptTranslations,
+    suggestions,
+    autoFocus,
+  }: ChatWrapperProps) {
+    const { scrollRef, contentRef, scrollToBottom, isAtBottom } =
+      useStickToBottom({
+        initial: 'smooth',
+        resize: 'smooth',
+        ...scrollOptions,
+      });
+    const sendMessageAndScrollToBottom = useCallback<
+      ChatRenderState['sendMessage']
+    >(
+      (...args) => {
+        scrollToBottom();
+        return sendMessage(...args);
+      },
+      [scrollToBottom, sendMessage]
+    );
+
+    // Keep the conversation pinned to the bottom while streaming. The stick-to-
+    // bottom ResizeObserver only reacts to content *height* changes, but tool
+    // results such as a horizontally-growing carousel stream in without changing
+    // height — so we also re-pin on every message/status update. Passing
+    // `preserveScrollPosition` reuses the existing "only if already at the
+    // bottom" gate, so this never fights a user who has scrolled up to read.
+    useEffect(() => {
+      if (status === 'streaming' || status === 'submitted') {
+        scrollToBottom({ preserveScrollPosition: true });
+      }
+    }, [messages, status, scrollToBottom]);
+
+    state.init();
+
+    const [maximized, setMaximized] = state.use(false);
+
+    return (
+      <Chat
+        layoutComponent={stableLayoutComponent}
+        classNames={cssClasses}
+        open={open}
+        maximized={maximized}
+        sendMessage={sendMessageAndScrollToBottom}
+        regenerate={regenerate}
+        stop={stop}
+        error={error}
+        headerComponent={stableHeaderLayoutComponent}
+        promptComponent={stablePromptLayoutComponent}
+        suggestionsComponent={stableSuggestionsComponent}
+        headerProps={{
+          onClose: () => setOpen(false),
+          maximized,
+          onToggleMaximize: () => setMaximized(!maximized),
+          onClear: clearMessages,
+          canClear: Boolean(messages?.length),
+          closeIconComponent: stableHeaderCloseIconComponent,
+          minimizeIconComponent: stableHeaderMinimizeIconComponent,
+          maximizeIconComponent: stableHeaderMaximizeIconComponent,
+          titleIconComponent: stableHeaderTitleIconComponent,
+          translations: headerTranslations,
+        }}
+        messagesProps={{
+          status,
+          onReload: (messageId) => regenerate({ messageId }),
+          onClose: () => setOpen(false),
+          onFeedback,
+          feedbackState,
+          queuedMessages,
+          onRemoveQueuedMessage: removeQueuedMessage,
+          messages,
+          indexUiState,
+          isScrollAtBottom: isAtBottom,
+          scrollRef,
+          contentRef,
+          onScrollToBottom: scrollToBottom,
+          setIndexUiState,
+          tools: toolsForUi,
+          loaderComponent: stableLoaderComponent,
+          loaderPosition,
+          shouldShowLoader,
+          loaderShowDelay,
+          loaderMinDuration,
+          errorComponent: stableMessagesErrorComponent,
+          emptyComponent: stableMessagesEmptyComponent,
+          actionsComponent: stableActionsComponent,
+          assistantMessageProps: {
+            leadingComponent: stableAssistantMessageLeadingComponent,
+            reasoningComponent: stableAssistantMessageReasoningComponent,
+            textComponent: stableAssistantMessageTextComponent,
+            footerComponent: stableAssistantMessageFooterComponent,
+            showReasoning,
+          },
+          userMessageProps: {
+            leadingComponent: stableUserMessageLeadingComponent,
+            textComponent: stableUserMessageTextComponent,
+            footerComponent: stableUserMessageFooterComponent,
+          },
+          translations: messagesTranslations,
+          messageTranslations,
+          sendMessage: sendMessageAndScrollToBottom,
+          setInput,
+        }}
+        promptProps={{
+          promptRef,
+          status,
+          value: input,
+          onInput: (event) => {
+            setInput((event.currentTarget as HTMLInputElement).value);
+          },
+          onSubmit: () => {
+            sendMessageAndScrollToBottom({ text: input });
+            setInput('');
+          },
+          onStop: () => {
+            stop();
+          },
+          headerComponent: stablePromptHeaderComponent,
+          footerComponent: stablePromptFooterComponent,
+          translations: promptTranslations,
+          autoFocus,
+        }}
+        suggestionsProps={{
+          onSuggestionClick: (suggestion) => {
+            sendMessageAndScrollToBottom({ text: suggestion });
+          },
+          suggestions,
+        }}
+      />
+    );
+  }
+
   // eslint-disable-next-line complexity
   return (props, isFirstRendering) => {
     const {
-      indexUiState,
-      input,
-      messages,
-      open,
-      sendMessage,
-      setIndexUiState,
-      setInput,
-      setOpen,
-      status,
       error,
-      regenerate,
-      stop,
-      clearMessages,
+      open,
       tools: toolsFromConnector,
-      suggestions,
-      sendChatMessageFeedback: onFeedback,
-      feedbackState,
-      queuedMessages,
-      removeQueuedMessage,
       '~consumeInputFocus': consumeInputFocus,
       '~isOpenStatePersistenceEnabled': isOpenStatePersistenceEnabled,
     } = props;
@@ -744,12 +638,24 @@ const createRenderer = <THit extends RecordWithObjectID = RecordWithObjectID>({
       };
     });
 
-    headerTemplateRef.current = prepareTemplateProps({
-      defaultTemplates: {} as unknown as NonNullable<
-        Required<ChatTemplates<THit>['header']>
-      >,
-      templates: templates.header,
+    (
+      [
+        [headerTemplateRef, templates.header],
+        [messagesTemplateRef, templates.messages],
+        [loaderTemplateRef, { loader: templates.loader }],
+        [emptyTemplateRef, { empty: templates.empty }],
+        [assistantMessageTemplateRef, templates.assistantMessage],
+        [userMessageTemplateRef, templates.userMessage],
+        [promptTemplateRef, templates.prompt],
+        [layoutTemplateRef, { layout: templates.layout }],
+      ] as Array<[TemplateRef, unknown]>
+    ).forEach(([templateRef, refTemplates]) => {
+      templateRef.current = prepareTemplateProps({
+        defaultTemplates: {},
+        templates: refTemplates as Templates,
+      });
     });
+
     const headerTranslations: Partial<ChatHeaderTranslations> =
       getDefinedProperties({
         title: templates.header?.titleText,
@@ -759,24 +665,6 @@ const createRenderer = <THit extends RecordWithObjectID = RecordWithObjectID>({
         clearLabel: templates.header?.clearLabelText,
       });
 
-    messagesTemplateRef.current = prepareTemplateProps({
-      defaultTemplates: {} as unknown as NonNullable<
-        Required<ChatTemplates<THit>['messages']>
-      >,
-      templates: templates.messages,
-    });
-    loaderTemplateRef.current = prepareTemplateProps({
-      defaultTemplates: {} as unknown as NonNullable<
-        Required<Pick<ChatTemplates<THit>, 'loader'>>
-      >,
-      templates: { loader: templates.loader },
-    });
-    emptyTemplateRef.current = prepareTemplateProps({
-      defaultTemplates: {} as unknown as NonNullable<
-        Required<Pick<ChatTemplates<THit>, 'empty'>>
-      >,
-      templates: { empty: templates.empty },
-    });
     const messagesTranslations: Partial<ChatMessagesTranslations> =
       getDefinedProperties({
         scrollToBottomLabel: templates.messages?.scrollToBottomLabelText,
@@ -796,13 +684,6 @@ const createRenderer = <THit extends RecordWithObjectID = RecordWithObjectID>({
           templates.messages?.promptShortcutUnavailableText,
       });
 
-    assistantMessageTemplateRef.current = prepareTemplateProps({
-      defaultTemplates: {} as unknown as NonNullable<
-        Required<ChatTemplates<THit>['assistantMessage']>
-      >,
-      templates: templates.assistantMessage,
-    });
-
     const messageTranslations = getDefinedProperties({
       actionsLabel: templates.message?.actionsLabelText,
       messageLabel: templates.message?.messageLabelText,
@@ -810,19 +691,6 @@ const createRenderer = <THit extends RecordWithObjectID = RecordWithObjectID>({
       toolErrorRetryText: templates.message?.toolErrorRetryText,
     });
 
-    userMessageTemplateRef.current = prepareTemplateProps({
-      defaultTemplates: {} as unknown as NonNullable<
-        Required<ChatTemplates<THit>['userMessage']>
-      >,
-      templates: templates.userMessage,
-    });
-
-    promptTemplateRef.current = prepareTemplateProps({
-      defaultTemplates: {} as unknown as NonNullable<
-        Required<ChatTemplates<THit>['prompt']>
-      >,
-      templates: templates.prompt,
-    });
     const promptTranslations: Partial<ChatPromptTranslations> =
       getDefinedProperties({
         textareaLabel: templates.prompt?.textareaLabelText,
@@ -833,89 +701,18 @@ const createRenderer = <THit extends RecordWithObjectID = RecordWithObjectID>({
         disclaimer: templates.prompt?.disclaimerText,
       });
 
-    layoutTemplateRef.current = prepareTemplateProps({
-      defaultTemplates: {} as unknown as NonNullable<
-        Required<Pick<ChatTemplates<THit>, 'layout'>>
-      >,
-      templates: { layout: templates.layout },
-    });
-
-    state.subscribe(rerender);
+    rerenderCallback = rerender;
 
     function rerender() {
       render(
         <ChatWrapper
-          layoutComponent={stableLayoutComponent}
-          cssClasses={cssClasses}
-          chatOpen={open}
-          setChatOpen={setOpen}
-          chatMessages={messages}
-          indexUiState={indexUiState}
-          setIndexUiState={setIndexUiState}
-          chatStatus={status}
-          chatInput={input}
-          setChatInput={setInput}
-          sendMessage={sendMessage}
-          regenerate={regenerate}
-          stop={stop}
-          error={error}
-          clearMessages={clearMessages}
-          onFeedback={onFeedback}
-          feedbackState={feedbackState}
-          queuedMessages={queuedMessages}
-          removeQueuedMessage={removeQueuedMessage}
+          {...props}
           toolsForUi={toolsForUi}
-          headerProps={{
-            layoutComponent: stableHeaderLayoutComponent,
-            closeIconComponent: stableHeaderCloseIconComponent,
-            minimizeIconComponent: stableHeaderMinimizeIconComponent,
-            maximizeIconComponent: stableHeaderMaximizeIconComponent,
-            titleIconComponent: stableHeaderTitleIconComponent,
-            translations: headerTranslations,
-          }}
-          messagesProps={{
-            loaderComponent: stableLoaderComponent,
-            loaderPosition,
-            shouldShowLoader,
-            loaderShowDelay,
-            loaderMinDuration,
-            errorComponent: stableMessagesErrorComponent,
-            emptyComponent: stableMessagesEmptyComponent,
-            actionsComponent: stableActionsComponent,
-            assistantMessageProps: {
-              leadingComponent: stableAssistantMessageLeadingComponent,
-              reasoningComponent: stableAssistantMessageReasoningComponent,
-              textComponent: stableAssistantMessageTextComponent,
-              footerComponent: stableAssistantMessageFooterComponent,
-              showReasoning,
-            },
-            userMessageProps: {
-              leadingComponent: stableUserMessageLeadingComponent,
-              textComponent: stableUserMessageTextComponent,
-              footerComponent: stableUserMessageFooterComponent,
-            },
-            translations: messagesTranslations,
-            messageTranslations,
-            sendMessage,
-            setInput,
-          }}
-          promptProps={{
-            layoutComponent: stablePromptLayoutComponent,
-            headerComponent: stablePromptHeaderComponent,
-            footerComponent: stablePromptFooterComponent,
-            translations: promptTranslations,
-            promptRef,
-            autoFocus: !isOpenStatePersistenceEnabled || isInlineLayoutTemplate,
-          }}
-          scrollOptions={scrollOptions}
-          state={state}
-          suggestionsProps={{
-            suggestions,
-            onSuggestionClick: (message: string) => {
-              sendMessage({ text: message });
-            },
-            suggestionsComponent: stableSuggestionsComponent,
-          }}
+          headerTranslations={headerTranslations}
+          messagesTranslations={messagesTranslations}
+          messageTranslations={messageTranslations}
+          promptTranslations={promptTranslations}
+          autoFocus={!isOpenStatePersistenceEnabled || isInlineLayoutTemplate}
         />,
         containerNode
       );

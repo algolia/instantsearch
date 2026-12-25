@@ -1,5 +1,5 @@
 /** @jsx createElement */
-import { cx } from '../../lib';
+import { createChatLayoutRenderer } from './createChatLayout';
 
 import type { ChatLayoutOwnProps } from './types';
 import type { Renderer } from '../../types';
@@ -11,6 +11,7 @@ export type ChatSidePanelLayoutProps = ChatLayoutOwnProps & {
 export function createChatSidePanelLayoutComponent({
   createElement,
 }: Renderer) {
+  const renderChatLayout = createChatLayoutRenderer({ createElement });
   const originalMargins = new WeakMap<HTMLElement, string>();
 
   /**
@@ -33,31 +34,7 @@ export function createChatSidePanelLayoutComponent({
   }
 
   function ChatSidePanelLayout(userProps: ChatSidePanelLayoutProps) {
-    const {
-      open,
-      maximized,
-      headerComponent,
-      messagesComponent,
-      promptComponent,
-      classNames = {},
-      className,
-      parentElement,
-      // Chat state props (destructured to avoid spreading on div)
-      messages: _messages,
-      status: _status,
-      isClearing: _isClearing,
-      clearMessages: _clearMessages,
-      onClearTransitionEnd: _onClearTransitionEnd,
-      suggestions: _suggestions,
-      tools: _tools,
-      sendMessage: _sendMessage,
-      regenerate: _regenerate,
-      stop: _stop,
-      error: _error,
-      ...rest
-    } = userProps;
-    // React versions before 19 preserve unknown boolean attributes as numbers.
-    const inert = open ? undefined : (1 as unknown as boolean);
+    const { open, parentElement } = userProps;
 
     const element =
       typeof document !== 'undefined'
@@ -81,32 +58,7 @@ export function createChatSidePanelLayoutComponent({
       }
     }
 
-    return (
-      <div
-        {...rest}
-        className={cx(
-          'ais-Chat',
-          'ais-ChatSidePanelLayout',
-          maximized && 'ais-ChatSidePanelLayout--maximized',
-          classNames.root,
-          className
-        )}
-      >
-        <div
-          inert={inert}
-          className={cx(
-            'ais-Chat-container',
-            open && 'ais-Chat-container--open',
-            maximized && 'ais-Chat-container--maximized',
-            classNames.container
-          )}
-        >
-          {headerComponent}
-          {messagesComponent}
-          {promptComponent}
-        </div>
-      </div>
-    );
+    return renderChatLayout(userProps, 'ais-ChatSidePanelLayout', true);
   }
 
   // The render above hands the margin back when it runs closed. A host that
