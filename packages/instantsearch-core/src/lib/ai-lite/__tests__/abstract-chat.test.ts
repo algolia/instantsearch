@@ -2829,6 +2829,37 @@ describe('AbstractChat.processStreamWithCallbacks', () => {
       });
     });
 
+    it('isolates stream payloads from later transport mutations', async () => {
+      const messageMetadata = { source: 'initial' };
+      const providerMetadata = { itemId: 'item-1' };
+      const setup = createTestSetup({
+        state: new RuntimeChatState<UIMessage>('test-chat', [], false),
+        chunks: [
+          {
+            ...startChunk('assistant-1'),
+            messageMetadata,
+          } as UIMessageChunk,
+          {
+            type: 'text-start',
+            id: 'text-1',
+            providerMetadata,
+          },
+          { type: 'text-delta', id: 'text-1', delta: 'Hello' },
+          finishChunk(),
+        ],
+      });
+
+      await setup.chat.sendMessage({ text: 'hi' });
+      messageMetadata.source = 'mutated';
+      providerMetadata.itemId = 'mutated';
+
+      const assistant = messageById(setup.state, 'assistant-1');
+      expect(assistant.metadata).toEqual({ source: 'initial' });
+      expect(assistant.parts[0]).toMatchObject({
+        providerMetadata: { itemId: 'item-1' },
+      });
+    });
+
     it('isolates data parts from mutations made in onData', async () => {
       const onData = jest.fn((dataPart: any) => {
         dataPart.data.value = 'Mutated';

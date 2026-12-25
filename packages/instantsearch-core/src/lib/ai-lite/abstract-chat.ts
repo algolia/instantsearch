@@ -1079,6 +1079,8 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       const part = currentMessage!.parts[index];
       return part?.type === type && part.state === 'streaming' ? index : -1;
     };
+    const snapshot = <T>(value: T): T =>
+      value === undefined ? value : this.state.snapshot(value);
     const setPart = (index: number, part: any): void => {
       const parts = [...currentMessage!.parts];
       parts[index < 0 ? parts.length : index] = part;
@@ -1099,7 +1101,8 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
       const existingPart = currentMessage!.parts[toolIndex] as any;
       setPart(toolIndex, {
         ...existingPart,
-        callProviderMetadata: metadata ?? existingPart.callProviderMetadata,
+        callProviderMetadata:
+          snapshot(metadata) ?? existingPart.callProviderMetadata,
       });
     };
     const getCanonicalMessage = (): TUIMessage | undefined =>
@@ -1257,7 +1260,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                   id: currentMessageId,
                   role: 'assistant',
                   parts: [],
-                  metadata: chunk.messageMetadata,
+                  metadata: snapshot(chunk.messageMetadata),
                 } as unknown as TUIMessage;
                 this.state.pushMessage(currentMessage);
                 currentMessageIndex = this.messages.length - 1;
@@ -1278,7 +1281,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                 type,
                 text: '',
                 state: 'streaming' as const,
-                providerMetadata: chunk.providerMetadata,
+                providerMetadata: snapshot(chunk.providerMetadata),
               });
               break;
             }
@@ -1340,7 +1343,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                 type: `tool-${chunk.toolName}` as const,
                 toolCallId: chunk.toolCallId,
                 state: 'input-streaming' as const,
-                input: chunk.input,
+                input: snapshot(chunk.input),
                 rawInput: initialRawInput || undefined,
                 providerExecuted: chunk.providerExecuted,
               };
@@ -1413,16 +1416,13 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                 break;
               }
 
-              const toolInput =
-                chunk.input === undefined
-                  ? undefined
-                  : this.state.snapshot(chunk.input);
+              const toolInput = snapshot(chunk.input);
               const toolPart = {
                 type: `tool-${chunk.toolName}` as const,
                 toolCallId: chunk.toolCallId,
                 state: 'input-available' as const,
                 input: toolInput,
-                callProviderMetadata: chunk.callProviderMetadata,
+                callProviderMetadata: snapshot(chunk.callProviderMetadata),
                 providerExecuted: chunk.providerExecuted,
               };
 
@@ -1484,10 +1484,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                       toolCall: {
                         toolName: chunk.toolName,
                         toolCallId: chunk.toolCallId,
-                        input:
-                          toolInput === undefined
-                            ? undefined
-                            : this.state.snapshot(toolInput),
+                        input: snapshot(toolInput),
                         dynamic: (chunk as any).dynamic,
                       } as InferUIMessageToolCall<TUIMessage>,
                       signal: response.abortController.signal,
@@ -1585,8 +1582,8 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                 setPart(toolIndex, {
                   ...rest,
                   state: 'output-available',
-                  output: chunk.output,
-                  callProviderMetadata: chunk.callProviderMetadata,
+                  output: snapshot(chunk.output),
+                  callProviderMetadata: snapshot(chunk.callProviderMetadata),
                   preliminary: chunk.preliminary,
                 });
                 if (!chunk.preliminary) {
@@ -1630,12 +1627,13 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                 toolCallId: chunk.toolCallId,
                 state: 'output-error' as const,
                 input: undefined,
-                rawInput: chunk.input ?? carryOver.rawInput,
+                rawInput: snapshot(chunk.input) ?? carryOver.rawInput,
                 errorText: chunk.errorText,
                 providerExecuted:
                   chunk.providerExecuted ?? carryOver.providerExecuted,
                 callProviderMetadata:
-                  chunk.providerMetadata ?? carryOver.callProviderMetadata,
+                  snapshot(chunk.providerMetadata) ??
+                  carryOver.callProviderMetadata,
               };
 
               setPart(toolIndex, nextToolPart);
@@ -1676,7 +1674,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                 providerExecuted:
                   chunk.providerExecuted ?? rest.providerExecuted,
                 callProviderMetadata:
-                  chunk.providerMetadata ?? rest.callProviderMetadata,
+                  snapshot(chunk.providerMetadata) ?? rest.callProviderMetadata,
               });
               acceptServerToolResult(chunk.toolCallId);
               break;
@@ -1705,7 +1703,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                 mediaType: chunk.mediaType,
                 title: chunk.title,
                 filename: chunk.filename,
-                providerMetadata: chunk.providerMetadata,
+                providerMetadata: snapshot(chunk.providerMetadata),
               };
 
               setPart(-1, docPart);
@@ -1737,7 +1735,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
 
               currentMessage = {
                 ...currentMessage,
-                metadata: chunk.messageMetadata,
+                metadata: snapshot(chunk.messageMetadata),
               } as TUIMessage;
               currentMessage = this.replaceMessage(
                 currentMessageIndex,
@@ -1764,7 +1762,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
               if (currentMessage && chunk.messageMetadata !== undefined) {
                 currentMessage = {
                   ...currentMessage,
-                  metadata: chunk.messageMetadata,
+                  metadata: snapshot(chunk.messageMetadata),
                 } as TUIMessage;
                 currentMessage = this.replaceMessage(
                   currentMessageIndex,
@@ -1825,7 +1823,7 @@ export abstract class AbstractChat<TUIMessage extends UIMessage> {
                   data: (chunk as any).data,
                 };
 
-                setPart(-1, this.state.snapshot(dataPart));
+                setPart(-1, snapshot(dataPart));
 
                 // Trigger onData callback
                 if (this.onData) {
