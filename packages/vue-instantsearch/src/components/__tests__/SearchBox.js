@@ -118,7 +118,30 @@ test('clears a controlled `value` while the input is focused', async () => {
   await wrapper.setProps({ value: '' });
 
   expect(input.element.value).toBe('');
+  expect(state.refine).toHaveBeenLastCalledWith('');
   expect(wrapper.find('.ais-SearchBox-reset')).vueToBeHidden();
+});
+
+test('keeps empty controlled `value` instead of falling back to `state.query`', () => {
+  const state = { ...defaultState, query: 'hello', refine: jest.fn() };
+  __setState(state);
+
+  const wrapper = mount(SearchBox, {
+    propsData: { value: '' },
+  });
+
+  expect(wrapper.find('.ais-SearchBox-input').element.value).toBe('');
+});
+
+test('keeps empty controlled `modelValue` instead of falling back to `state.query`', () => {
+  const state = { ...defaultState, query: 'hello', refine: jest.fn() };
+  __setState(state);
+
+  const wrapper = mount(SearchBox, {
+    propsData: { modelValue: '' },
+  });
+
+  expect(wrapper.find('.ais-SearchBox-input').element.value).toBe('');
 });
 
 test('overriding slots', () => {
