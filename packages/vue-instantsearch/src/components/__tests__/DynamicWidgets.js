@@ -4,6 +4,7 @@
 
 import { mount, nextTick } from '../../../test/utils';
 import { __setState } from '../../mixins/widget';
+import { renderCompat } from '../../util/vue-compat';
 import { AisPanel } from '../../widgets';
 import DynamicWidgets from '../DynamicWidgets';
 jest.mock('../../mixins/widget');
@@ -447,4 +448,82 @@ it('updates DOM when attributesToRender changes', async () => {
 <div class="ais-DynamicWidgets">
 </div>
 `);
+});
+
+function getRenderedAttributes(wrapper) {
+  return Array.from(
+    wrapper.element.querySelectorAll('.ais-DynamicWidgets-widget')
+  ).map((widget) => JSON.parse(widget.textContent).attribute);
+}
+
+it('renders children created with v-for', async () => {
+  __setState({
+    attributesToRender: ['test3', 'test1'],
+  });
+
+  const wrapper = mount({
+    data() {
+      return { attributes: ['test1', 'test2'] };
+    },
+    template: `
+      <DynamicWidgets>
+        <AisPanel v-for="attribute in attributes" :key="attribute">
+          <MockRefinementList :attribute="attribute" />
+        </AisPanel>
+      </DynamicWidgets>
+    `,
+    components: {
+      DynamicWidgets,
+      MockRefinementList,
+      AisPanel,
+    },
+  });
+
+  expect(getRenderedAttributes(wrapper)).toEqual(['test1']);
+
+  await wrapper.setData({ attributes: ['test1', 'test2', 'test3'] });
+
+  expect(getRenderedAttributes(wrapper)).toEqual(['test3', 'test1']);
+});
+
+it('finds the attribute of a widget inside an element or a v-for', () => {
+  __setState({
+    attributesToRender: ['test1', 'test2'],
+  });
+
+  const wrapper = mount({
+    template: `
+      <DynamicWidgets>
+        <div>
+          <MockMenu attribute="test1" />
+        </div>
+        <AisPanel>
+          <MockMenu v-for="attribute in ['test2']" :key="attribute" :attribute="attribute" />
+        </AisPanel>
+      </DynamicWidgets>
+    `,
+    components: {
+      DynamicWidgets,
+      MockMenu,
+      AisPanel,
+    },
+  });
+
+  expect(getRenderedAttributes(wrapper)).toEqual(['test1', 'test2']);
+});
+
+it('finds the attribute in nested and empty children of a render function', () => {
+  __setState({
+    attributesToRender: ['test1'],
+  });
+
+  const wrapper = mount({
+    render: renderCompat((h) =>
+      h(DynamicWidgets, {}, [
+        h('div', {}, [null, h(MockMenu, { props: { attribute: 'test1' } })]),
+      ])
+    ),
+  });
+
+  expect(getRenderedAttributes(wrapper)).toEqual(['test1']);
 });
