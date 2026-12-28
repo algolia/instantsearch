@@ -2,7 +2,26 @@ import { connectDynamicWidgets } from 'instantsearch-core';
 
 import { createSuitMixin } from '../mixins/suit';
 import { createWidgetMixin } from '../mixins/widget';
-import { isVue3, renderCompat, getDefaultSlot } from '../util/vue-compat';
+import { Vue, isVue3, renderCompat, getDefaultSlot } from '../util/vue-compat';
+
+// In Vue 3, a `v-for` or `<template v-if>` is wrapped in a fragment, and the
+// children in a render function can be nested or empty.
+function flattenChildren(vnodes) {
+  return vnodes.reduce((acc, vnode) => {
+    if (Array.isArray(vnode)) {
+      return acc.concat(flattenChildren(vnode));
+    }
+    if (
+      isVue3 &&
+      vnode &&
+      vnode.type === Vue.Fragment &&
+      Array.isArray(vnode.children)
+    ) {
+      return acc.concat(flattenChildren(vnode.children));
+    }
+    return vnode ? acc.concat(vnode) : acc;
+  }, []);
+}
 
 function getWidgetAttribute(vnode) {
   const props = isVue3
@@ -19,8 +38,10 @@ function getWidgetAttribute(vnode) {
 
   let children;
   if (isVue3) {
-    children =
-      vnode.children && vnode.children.default && vnode.children.default();
+    // elements and fragments have an array of children, components have slots
+    children = Array.isArray(vnode.children)
+      ? vnode.children
+      : vnode.children && vnode.children.default && vnode.children.default();
   } else {
     children =
       vnode.componentOptions && vnode.componentOptions.children
@@ -30,7 +51,7 @@ function getWidgetAttribute(vnode) {
 
   if (Array.isArray(children)) {
     // return first child with a truthy attribute
-    return children.reduce(
+    return flattenChildren(children).reduce(
       (acc, curr) => acc || getWidgetAttribute(curr),
       undefined
     );
@@ -69,7 +90,7 @@ export default {
   render: renderCompat(function (h) {
     const components = new Map();
 
-    (getDefaultSlot(this) || []).forEach((vnode) => {
+    flattenChildren(getDefaultSlot(this) || []).forEach((vnode) => {
       const attribute = getWidgetAttribute(vnode);
       if (attribute) {
         components.set(
