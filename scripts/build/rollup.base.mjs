@@ -25,6 +25,8 @@ import { extname, join } from 'node:path';
 
 import { extensionResolver } from './rollup-plugin-extension-resolver.mjs';
 import {
+  createStripCommentsPlugin,
+  createSwcMinifyPlugin,
   createSwcPlugin,
   createCommonjsPlugin,
   createPackageJsonPlugin,
@@ -221,6 +223,7 @@ export function createUMDConfig({
     plugins: [
       ...basePlugins,
       createReplacePlugin({ mode: 'development' }),
+      createStripCommentsPlugin({ banner }),
       ...plugins,
     ],
   };
@@ -239,6 +242,7 @@ export function createUMDConfig({
     plugins: [
       ...basePlugins,
       createReplacePlugin({ mode: 'production' }),
+      createSwcMinifyPlugin(),
       createTerserPlugin({
         banner,
         compress: {
@@ -339,9 +343,11 @@ function getExternalDeps(pkg) {
  */
 export { createBanner } from './banner.mjs';
 export {
+  createStripCommentsPlugin,
   createSwcPlugin,
   createCommonjsPlugin,
   createJsxPragmaFixPlugins,
+  createSwcMinifyPlugin,
   createPackageJsonPlugin,
   createReplacePlugin,
   createResolvePlugin,

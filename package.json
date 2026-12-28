@@ -94,6 +94,7 @@
     "rollup-plugin-swc3": "0.12.1",
     "shelljs": "0.8.5",
     "shipjs": "0.28.4",
+    "terser": "5.49.0",
     "ts-jest": "27",
     "typescript": "5.5.2"
   },

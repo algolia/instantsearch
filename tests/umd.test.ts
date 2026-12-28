@@ -20,6 +20,17 @@ type UmdBundle = {
   assertions?: (global: unknown) => void;
 };
 
+function assertInstantSearch(global: unknown) {
+  const instantsearch = global as InstantSearchUmd;
+
+  expect(typeof instantsearch.version).toBe('string');
+  expect(instantsearch.widgets.searchBox).toBeDefined();
+  expect(instantsearch.connectors.connectSearchBox).toBeDefined();
+  expect(instantsearch.routers.history).toBeDefined();
+  expect(instantsearch.stateMappings.simple).toBeDefined();
+  expect(instantsearch.templates).toBeDefined();
+}
+
 const bundles: UmdBundle[] = [
   {
     name: 'algoliasearch-helper',
@@ -30,16 +41,13 @@ const bundles: UmdBundle[] = [
     name: 'instantsearch.js',
     bundle: 'dist/instantsearch.production.min.js',
     globalName: 'instantsearch',
-    assertions: (global) => {
-      const instantsearch = global as InstantSearchUmd;
-
-      expect(typeof instantsearch.version).toBe('string');
-      expect(instantsearch.widgets.searchBox).toBeDefined();
-      expect(instantsearch.connectors.connectSearchBox).toBeDefined();
-      expect(instantsearch.routers.history).toBeDefined();
-      expect(instantsearch.stateMappings.simple).toBeDefined();
-      expect(instantsearch.templates).toBeDefined();
-    },
+    assertions: assertInstantSearch,
+  },
+  {
+    name: 'instantsearch.js',
+    bundle: 'dist/instantsearch.development.js',
+    globalName: 'instantsearch',
+    assertions: assertInstantSearch,
   },
   {
     name: 'react-instantsearch-core',
@@ -90,6 +98,29 @@ describe('UMD bundle', () => {
           assertions(window[globalName]);
         }
       });
+    }
+  );
+});
+
+describe('instantsearch.js UMD comment and banner pipeline', () => {
+  test.each([
+    [
+      'development',
+      'packages/instantsearch.js/dist/instantsearch.development.js',
+    ],
+    [
+      'production',
+      'packages/instantsearch.js/dist/instantsearch.production.min.js',
+    ],
+  ])(
+    '%s bundle has comments removed and exactly one license banner',
+    (_, bundle) => {
+      const code = readFileSync(resolvePath(process.cwd(), bundle), 'utf8');
+
+      expect(code.startsWith('/*! InstantSearch.js ')).toBe(true);
+      expect(code.match(/\/\*/g)).toHaveLength(1);
+      expect(code).toMatch(/['"]use strict['"]/);
+      expect(code).not.toMatch(/eslint-disable|@param|@example/);
     }
   );
 });
