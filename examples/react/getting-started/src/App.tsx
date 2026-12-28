@@ -57,6 +57,9 @@ export function App() {
               <Panel header="categories">
                 <RefinementList attribute="categories" />
               </Panel>
+              <p>
+                <a href="./prompt-shortcuts.html">Chat prompt shortcuts</a>
+              </p>
             </div>
 
             <div className="search-panel__results">

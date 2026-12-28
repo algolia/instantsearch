@@ -70,6 +70,21 @@ em {
   margin-bottom: 2rem;
 }
 
+.prompt-shortcuts .searchbox {
+  margin-bottom: 1rem;
+}
+
+.prompt-shortcuts .ais-Hits {
+  margin-top: 1rem;
+}
+
+.shortcut-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
 .pagination {
   margin: 2rem auto;
   text-align: center;
@@ -143,6 +158,19 @@ em {
 .ais-Carousel-list {
   margin: -0.5rem;
   grid-auto-columns: calc(22% - 0.5rem) !important;
+}
+
+.ais-Carousel-list:has(.shortcut-product) {
+  grid-auto-columns: var(--ais-carousel-item-width) !important;
+}
+
+.shortcut-product {
+  overflow-wrap: anywhere;
+}
+
+.shortcut-product .ais-Carousel-hit-image img {
+  height: 6rem;
+  object-fit: contain;
 }
 
 .ais-Carousel::before,
