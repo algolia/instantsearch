@@ -14,11 +14,9 @@ const refineWithMap = ({ refine, mapInstance }) =>
 const collectMarkersForNextRender = (markers, nextIds) =>
   markers.reduce(
     ([update, exit], marker) => {
-      const persist = nextIds.includes(marker.__id);
+      (nextIds.has(marker.__id) ? update : exit).push(marker);
 
-      return persist
-        ? [update.concat(marker), exit]
-        : [update, exit.concat(marker)];
+      return [update, exit];
     },
     [[], []]
   );
@@ -142,16 +140,16 @@ const renderer = (
   }
 
   // Collect markers that need to be updated or removed
-  const nextItemsIds = items.map((_) => _.objectID);
+  const nextItemsIds = new Set(items.map((_) => _.objectID));
   const [updateMarkers, exitMarkers] = collectMarkersForNextRender(
     renderState.markers,
     nextItemsIds
   );
 
   // Collect items that will be added
-  const updateMarkerIds = updateMarkers.map((_) => _.__id);
+  const updateMarkerIds = new Set(updateMarkers.map((_) => _.__id));
   const nextPendingItems = items.filter(
-    (item) => !updateMarkerIds.includes(item.objectID)
+    (item) => !updateMarkerIds.has(item.objectID)
   );
 
   // Remove all markers that need to be removed
