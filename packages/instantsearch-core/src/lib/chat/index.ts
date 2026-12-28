@@ -6,6 +6,7 @@ export { Chat } from './chat';
 export { CACHE_KEY, CONVERSATION_ID_CACHE_KEY } from './chat';
 
 export {
+  PROMPT_SHORTCUT_DECLINE_CODES,
   isSilentUserMessage,
   isReasoningPartActive,
   isPartTextEmpty,

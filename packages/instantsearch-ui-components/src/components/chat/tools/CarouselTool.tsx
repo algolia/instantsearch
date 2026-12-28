@@ -10,6 +10,8 @@ import { createButtonComponent } from '../../Button';
 import { createCarouselComponent, generateCarouselId } from '../../Carousel';
 import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon } from '../icons';
 
+import { createUseViewEvent } from './createUseViewEvent';
+
 import type { Hooks, RecordWithObjectID, Renderer } from '../../../types';
 import type {
   CarouselProps,
@@ -170,6 +172,7 @@ export function createCarouselToolComponent<
   useState,
 }: Renderer & Pick<Hooks, 'useEffect' | 'useMemo' | 'useRef' | 'useState'>) {
   const DefaultHeader = createHeaderComponent({ createElement, Fragment });
+  const useViewEvent = createUseViewEvent({ useEffect, useRef });
   const Carousel = createCarouselComponent({
     createElement,
     Fragment,
@@ -218,29 +221,7 @@ export function createCarouselToolComponent<
       addAbsolutePosition(hits, 0, hits.length),
       output?.queryID
     );
-    const viewedItemsSignature = items
-      .map((item) => `${item.objectID}:${item.__position}`)
-      .join('|');
-    const lastViewedItemsSignatureRef = useRef<string | undefined>(undefined);
-
-    useEffect(() => {
-      if (
-        instantSearchStatus !== 'idle' ||
-        items.length === 0 ||
-        viewedItemsSignature === lastViewedItemsSignatureRef.current
-      ) {
-        return;
-      }
-
-      const timer = setTimeout(() => {
-        lastViewedItemsSignatureRef.current = viewedItemsSignature;
-        sendEvent('view:internal', items, 'items_shown');
-      }, 0);
-
-      return () => {
-        clearTimeout(timer);
-      };
-    }, [instantSearchStatus, items, sendEvent, viewedItemsSignature]);
+    useViewEvent({ items, sendEvent, instantSearchStatus });
 
     const [canScrollLeft, setCanScrollLeft] = useState(false);
     const [canScrollRight, setCanScrollRight] = useState(true);

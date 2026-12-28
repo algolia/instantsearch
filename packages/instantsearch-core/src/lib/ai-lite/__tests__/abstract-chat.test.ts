@@ -111,6 +111,7 @@ function createTestSetup(
     onToolCall,
     onFinish,
     onError,
+    onData,
     sendAutomaticallyWhen,
     resolveCancelledToolOutput,
     state = new InMemoryChatState(),
@@ -129,6 +130,7 @@ function createTestSetup(
     ) => void | Promise<void>;
     onFinish?: ChatOnFinishCallback<UIMessage>;
     onError?: ChatOnErrorCallback;
+    onData?: ChatInit<UIMessage>['onData'];
     sendAutomaticallyWhen?: (options: {
       messages: UIMessage[];
     }) => boolean | PromiseLike<boolean>;
@@ -169,6 +171,7 @@ function createTestSetup(
     onError,
     onFinish,
     onToolCall,
+    onData,
     sendAutomaticallyWhen,
     resolveCancelledToolOutput,
   });
@@ -1655,6 +1658,55 @@ describe('AbstractChat.processStreamWithCallbacks', () => {
       });
     });
 
+    it('keeps an active response when restored messages drop undefined properties', async () => {
+      let controller!: ReadableStreamDefaultController<UIMessageChunk>;
+      const setup = createTestSetup({
+        state: new RuntimeChatState<UIMessage>('test-chat', [], false),
+        streamFactory: () =>
+          new ReadableStream<UIMessageChunk>({
+            start(streamController) {
+              controller = streamController;
+              streamController.enqueue(startChunk('assistant-1'));
+              streamController.enqueue({ type: 'text-start', id: 'text-1' });
+              streamController.enqueue({
+                type: 'text-delta',
+                id: 'text-1',
+                delta: 'Hello',
+              });
+            },
+          }),
+        sendAutomaticallyWhen: () => false,
+      });
+
+      const send = setup.chat.sendMessage({ text: 'hi' });
+      let guard = 0;
+      while (
+        !messageById(setup.state, 'assistant-1')?.parts.some(
+          (part) => part.type === 'text' && part.text === 'Hello'
+        ) &&
+        guard++ < 500
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+
+      setup.chat.messages = JSON.parse(
+        JSON.stringify(setup.chat.messages)
+      ) as UIMessage[];
+
+      controller.enqueue({
+        type: 'text-delta',
+        id: 'text-1',
+        delta: ' world',
+      });
+      controller.enqueue(finishChunk());
+      controller.close();
+      await send;
+
+      expect(messageById(setup.state, 'assistant-1').parts).toEqual([
+        expect.objectContaining({ type: 'text', text: 'Hello world' }),
+      ]);
+    });
+
     it('does not let an old response retirement disturb a newer active response', async () => {
       let chat!: TestChat;
       let secondController!: ReadableStreamDefaultController<UIMessageChunk>;
@@ -2712,6 +2764,131 @@ describe('AbstractChat.processStreamWithCallbacks', () => {
         state: 'output-available',
         output: { owner: 'new' },
       });
+    });
+
+    it('isolates tool input from mutations in onToolCall', async () => {
+      const toolInput = { q: 'phone' };
+      const setup = createTestSetup({
+        state: new RuntimeChatState<UIMessage>('test-chat', [], false),
+        chunks: [
+          startChunk('assistant-1'),
+          {
+            type: 'tool-input-available',
+            toolName: 'search',
+            toolCallId: 'call-1',
+            input: toolInput,
+          },
+          finishChunk(),
+        ],
+        onToolCall: ({ toolCall }) => {
+          (toolCall.input as { q: string }).q = 'Mutated';
+        },
+        sendAutomaticallyWhen: () => false,
+      });
+
+      await setup.chat.sendMessage({ text: 'search' });
+
+      expect(assistantToolPart(setup.state, 'call-1')).toMatchObject({
+        state: 'input-available',
+        input: { q: 'phone' },
+      });
+    });
+
+    it('isolates addToolResult output from later caller mutations', async () => {
+      const setup = createTestSetup({
+        state: new RuntimeChatState<UIMessage>('test-chat', [], false),
+        chunks: [
+          startChunk('assistant-1'),
+          {
+            type: 'tool-input-available',
+            toolName: 'search',
+            toolCallId: 'call-1',
+            input: { q: 'phone' },
+          },
+          finishChunk(),
+        ],
+        onToolCall: () => undefined,
+        sendAutomaticallyWhen: () => false,
+      });
+      const output = {
+        hits: [{ objectID: '1', name: 'Original' }],
+      };
+
+      await setup.chat.sendMessage({ text: 'search' });
+      await setup.chat.addToolResult({
+        tool: 'search',
+        toolCallId: 'call-1',
+        output,
+      });
+
+      output.hits[0].name = 'Mutated';
+
+      expect(assistantToolPart(setup.state, 'call-1')).toMatchObject({
+        state: 'output-available',
+        output: { hits: [{ objectID: '1', name: 'Original' }] },
+      });
+    });
+
+    it('isolates stream payloads from later transport mutations', async () => {
+      const messageMetadata = { source: 'initial' };
+      const providerMetadata = { itemId: 'item-1' };
+      const setup = createTestSetup({
+        state: new RuntimeChatState<UIMessage>('test-chat', [], false),
+        chunks: [
+          {
+            ...startChunk('assistant-1'),
+            messageMetadata,
+          } as UIMessageChunk,
+          {
+            type: 'text-start',
+            id: 'text-1',
+            providerMetadata,
+          },
+          { type: 'text-delta', id: 'text-1', delta: 'Hello' },
+          finishChunk(),
+        ],
+      });
+
+      await setup.chat.sendMessage({ text: 'hi' });
+      messageMetadata.source = 'mutated';
+      providerMetadata.itemId = 'mutated';
+
+      const assistant = messageById(setup.state, 'assistant-1');
+      expect(assistant.metadata).toEqual({ source: 'initial' });
+      expect(assistant.parts[0]).toMatchObject({
+        providerMetadata: { itemId: 'item-1' },
+      });
+    });
+
+    it('isolates data parts from mutations made in onData', async () => {
+      const onData = jest.fn((dataPart: any) => {
+        dataPart.data.value = 'Mutated';
+        dataPart.data.extra = true;
+      });
+      const setup = createTestSetup({
+        state: new RuntimeChatState<UIMessage>('test-chat', [], false),
+        chunks: [
+          startChunk('assistant-1'),
+          {
+            type: 'data-custom',
+            id: 'data-1',
+            data: { value: 'Original' },
+          } as UIMessageChunk,
+          finishChunk(),
+        ],
+        onData,
+      });
+
+      await setup.chat.sendMessage({ text: 'hi' });
+
+      expect(onData).toHaveBeenCalled();
+      expect(messageById(setup.state, 'assistant-1').parts).toEqual([
+        {
+          type: 'data-custom',
+          id: 'data-1',
+          data: { value: 'Original' },
+        },
+      ]);
     });
 
     it('keeps identifier-only results available when state snapshots messages', async () => {

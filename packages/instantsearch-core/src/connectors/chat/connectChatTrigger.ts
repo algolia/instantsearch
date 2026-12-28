@@ -1,11 +1,14 @@
-import { isChatBusy, openChat } from '../../lib/chat/openChat';
+import {
+  getChatRenderState,
+  isChatBusy,
+  openChat,
+} from '../../lib/chat/openChat';
 import {
   checkRendering,
   createDocumentationMessageGenerator,
   noop,
 } from '../../lib/utils';
 
-import type { ChatRenderState } from './connectChat';
 import type { OpenChatOptions } from '../../lib/chat/openChat';
 import type {
   Connector,
@@ -76,17 +79,6 @@ export type ChatTriggerConnector = Connector<
   ChatTriggerWidgetDescription,
   ChatTriggerConnectorParams
 >;
-
-// Reads the sibling chat widget's render state from the live cross-index
-// `instantSearchInstance.renderState` map. We resolve at call time so that
-// `toggleOpen` always sees the latest `open`/`setOpen` values.
-function getChatRenderState(
-  options: InitOptions | RenderOptions
-): ChatRenderState | undefined {
-  const indexId = options.parent?.getIndexId();
-  if (!indexId) return undefined;
-  return options.instantSearchInstance.renderState[indexId]?.chat;
-}
 
 const connectChatTrigger: ChatTriggerConnector = function connectChatTrigger(
   renderFn,

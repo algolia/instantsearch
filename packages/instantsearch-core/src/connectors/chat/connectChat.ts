@@ -4,6 +4,7 @@ import {
 } from '../../lib/ai-lite';
 import { tryParseErrorMessage } from '../../lib/ai-lite/utils';
 import {
+  PROMPT_SHORTCUT_DECLINE_CODES,
   applyAgentFilters,
   Chat,
   matchesSearchIndexToolName,
@@ -68,10 +69,6 @@ const TOOL_TIMEOUT_ERROR_TEXT =
   'The tool call timed out before a result was received. The operation may have completed.';
 const TOOL_ABORTED_ERROR_TEXT =
   'The tool call was cancelled before a result was received.';
-const PROMPT_SHORTCUT_DECLINE_CODES = [
-  'prompt_shortcut_unavailable',
-  'prompt_shortcut_missing_value',
-];
 
 export type ChatRenderState<TUiMessage extends UIMessage = UIMessage> = {
   indexUiState: IndexUiState;
@@ -481,7 +478,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
     let setFeedbackState: (messageId: string, state: 'sending' | 0 | 1) => void;
     let hasValidatedEntryPoints = false;
 
-    const agentId = 'agentId' in options ? options.agentId : undefined;
+    const agentId = (options as { agentId?: string }).agentId;
     // Collected here rather than by the tool that searched: that tool renders
     // nothing while Grouped Results presents its records, and a record has to
     // outlive the render that produced it.
@@ -499,32 +496,30 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
         .forEach((unsubscribe) => unsubscribe());
     };
 
-    const findSuggestionsPart = (message: TUiMessage | undefined) =>
-      message?.parts?.find(
+    const findLastAssistantMessage = (messages: TUiMessage[]) => {
+      for (let index = messages.length - 1; index >= 0; index--) {
+        const message = messages[index];
+        if (message.role === 'assistant' && message.parts) {
+          return message;
+        }
+      }
+      return undefined;
+    };
+
+    // Extract suggestions from the last assistant message's data-suggestions part
+    const getSuggestionsFromMessages = (messages: TUiMessage[]) =>
+      findLastAssistantMessage(messages)?.parts?.find(
         (
           part
         ): part is {
           type: `data-${string}`;
           data: { suggestions: string[] };
         } =>
-          'type' in part &&
           part.type === 'data-suggestions' &&
-          'data' in part &&
           Array.isArray(
             (part as { data?: { suggestions?: unknown } }).data?.suggestions
           )
-      );
-
-    const findLastAssistantMessage = (messages: TUiMessage[]) =>
-      [...messages]
-        .reverse()
-        .find((message) => message.role === 'assistant' && message.parts);
-
-    // Extract suggestions from the last assistant message's data-suggestions part
-    const getSuggestionsFromMessages = (messages: TUiMessage[]) => {
-      return findSuggestionsPart(findLastAssistantMessage(messages))?.data
-        .suggestions;
-    };
+      )?.data.suggestions;
 
     const setMessages = (
       messagesParam: TUiMessage[] | ((m: TUiMessage[]) => TUiMessage[])
@@ -763,10 +758,10 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
             | undefined
         )?.promptShortcut?.sentinel === 'string';
       const text =
-        'text' in message && message.text !== undefined
-          ? message.text
+        (message as { text?: string }).text !== undefined
+          ? (message as { text?: string }).text!
           : (message.parts || [])
-              .map((part) => ('text' in part ? part.text : ''))
+              .map((part) => (part as { text?: string }).text ?? '')
               .join('');
       return new Promise<void>((resolve, reject) => {
         queue.push({
@@ -979,9 +974,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
                 }
               : {}),
             parts: message.parts
-              ?.filter(
-                (part) => !('type' in part && part.type.startsWith('data-'))
-              )
+              ?.filter((part) => !part.type.startsWith('data-'))
               .map((part) =>
                 sentinel && part.type === 'text'
                   ? { ...part, text: sentinel }
@@ -990,7 +983,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           };
         });
 
-      if ('transport' in options && options.transport) {
+      if (options.transport) {
         const originalPrepare = options.transport.prepareSendMessagesRequest;
         transport = new DefaultChatTransport({
           ...options.transport,
@@ -1031,7 +1024,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       }
       // A custom `transport` wins: `agentId` alongside it only serves feedback
       // (and, for the result card, the Rule context).
-      if (!transport && 'agentId' in options && options.agentId) {
+      if (!transport && options.agentId) {
         if (!appId || !apiKey) {
           throw new Error(
             withUsage(
@@ -1312,6 +1305,14 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
               resolveExecution = resolve;
               rejectExecution = reject;
             });
+            const abortToolCall = () => {
+              const submission = addToolResult({
+                state: 'output-error',
+                errorText: TOOL_ABORTED_ERROR_TEXT,
+              });
+              toolAbortController.abort();
+              void submission.catch(() => undefined);
+            };
             const cleanup = () => {
               if (timeoutId !== undefined) {
                 clearTimeout(timeoutId);
@@ -1340,14 +1341,6 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
                 errorText: errorText || 'Tool call failed.',
               });
             };
-            function abortToolCall() {
-              const submission = addToolResult({
-                state: 'output-error',
-                errorText: TOOL_ABORTED_ERROR_TEXT,
-              });
-              toolAbortController.abort();
-              void submission.catch(() => undefined);
-            }
 
             if (signal.aborted) {
               abortToolCall();
@@ -1464,7 +1457,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           render();
         };
 
-        const feedback = 'feedback' in options ? options.feedback : undefined;
+        const feedback = (options as { feedback?: boolean }).feedback;
         if (agentId && feedback) {
           const [appId, apiKey] = getAppIdAndApiKey(
             initOptions.instantSearchInstance.client

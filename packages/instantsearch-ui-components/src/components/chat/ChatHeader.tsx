@@ -137,12 +137,6 @@ export function createChatHeaderComponent({ createElement }: Renderer) {
       ...userTranslations,
     };
 
-    const defaultMaximizeIcon = maximized ? (
-      <MinimizeIconDefault createElement={createElement} />
-    ) : (
-      <MaximizeIconDefault createElement={createElement} />
-    );
-
     return (
       <div
         className={cx('ais-ChatHeader', classNames.root, props.className)}
@@ -160,7 +154,7 @@ export function createChatHeaderComponent({ createElement }: Renderer) {
           </span>
           {translations.title}
         </span>
-        <div className={cx('ais-ChatHeader-actions')}>
+        <div className="ais-ChatHeader-actions">
           {onClear && (
             <Button
               variant="ghost"
@@ -186,8 +180,10 @@ export function createChatHeaderComponent({ createElement }: Renderer) {
           >
             {MaximizeIcon ? (
               <MaximizeIcon maximized={maximized} />
+            ) : maximized ? (
+              <MinimizeIconDefault createElement={createElement} />
             ) : (
-              defaultMaximizeIcon
+              <MaximizeIconDefault createElement={createElement} />
             )}
           </Button>
           <Button

@@ -406,7 +406,11 @@ export interface ChatState<UI_MESSAGE extends UIMessage> {
   messages: UI_MESSAGE[];
   pushMessage: (message: UI_MESSAGE) => void;
   popMessage: () => void;
-  replaceMessage: (index: number, message: UI_MESSAGE) => void;
+  replaceMessage: (
+    index: number,
+    message: UI_MESSAGE,
+    skipSnapshot?: boolean
+  ) => void;
   snapshot: <T>(thing: T) => T;
 }
 

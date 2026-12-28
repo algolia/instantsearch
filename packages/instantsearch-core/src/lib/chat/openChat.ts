@@ -1,6 +1,18 @@
 import { warning } from '../utils';
 
 import type { ChatRenderState } from '../../connectors/chat/connectChat';
+import type { InitOptions, RenderOptions } from '../../types';
+
+// Reads the sibling chat widget's render state from the live cross-index
+// `instantSearchInstance.renderState` map. Resolved at call time so callers
+// always see the latest `open`/`setOpen` values.
+export function getChatRenderState(
+  options: InitOptions | RenderOptions
+): ChatRenderState | undefined {
+  const indexId = options.parent?.getIndexId();
+  if (!indexId) return undefined;
+  return options.instantSearchInstance.renderState[indexId]?.chat;
+}
 
 /**
  * Identifies which entry point triggered the chat completion request.
