@@ -383,6 +383,34 @@ describe('mergeSearchParameters', () => {
     );
   });
 
+  it('rejects conflicting tag filters and managed tag refinements', () => {
+    expect(() =>
+      mergeSearchParameters(
+        algoliasearchHelper.SearchParameters.make({}),
+        algoliasearchHelper.SearchParameters.make({
+          tagRefinements: ['featured'],
+          tagFilters: 'sale',
+        })
+      )
+    ).toThrow(/advanced tag API to the managed API/);
+  });
+
+  it('rejects conflicting numeric filters and managed numeric refinements', () => {
+    expect(() =>
+      mergeSearchParameters(
+        algoliasearchHelper.SearchParameters.make({}),
+        algoliasearchHelper.SearchParameters.make({
+          numericRefinements: {
+            price: {
+              '=': [10],
+            },
+          },
+          numericFilters: 'price=10',
+        })
+      )
+    ).toThrow(/managed API to the advanced/);
+  });
+
   it('merges and dedupes `ruleContexts` parameters', () => {
     const actual = mergeSearchParameters(
       algoliasearchHelper.SearchParameters.make({
