@@ -21,7 +21,7 @@ module.exports = function (opts) {
     var files = metalsmith.path(opts.src);
     return jsdoc.getTemplateData({ files: files }).then((data) => {
       var filteredData = data.filter(function (o) {
-        return !o.deprecated;
+        return !o.deprecated && (!opts.filter || opts.filter(o));
       });
       var metadata = metalsmith.metadata();
       if (!namespace) metadata.jsdoc = keyBy(filteredData, 'longname');

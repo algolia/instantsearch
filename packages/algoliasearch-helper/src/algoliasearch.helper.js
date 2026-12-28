@@ -1,15 +1,18 @@
 'use strict';
 
-var DerivedHelper = require('./DerivedHelper');
-var EventEmitter = require('./EventEmitter');
-var fv = require('./functions/escapeFacetValue');
-var inherits = require('./functions/inherits');
-var RecommendParameters = require('./RecommendParameters');
-var RecommendResults = require('./RecommendResults');
-var requestBuilder = require('./requestBuilder');
-var SearchParameters = require('./SearchParameters');
-var SearchResults = require('./SearchResults');
-var sortAndMergeRecommendations = require('./utils/sortAndMergeRecommendations');
+var functions = require('./functions');
+var DerivedHelper = functions.DerivedHelper;
+var EventEmitter = functions.EventEmitter;
+var inherits = functions.inherits;
+var RecommendParameters = functions.RecommendParameters;
+var RecommendResults = functions.RecommendResults;
+var getQueries = functions.getQueries;
+var getCompositionQueries = functions.getCompositionQueries;
+var getHitsSearchParams = functions.getHitsSearchParams;
+var getCompositionHitsSearchParams = functions.getCompositionHitsSearchParams;
+var getSearchForFacetQuery = functions.getSearchForFacetQuery;
+var SearchParameters = functions.SearchParameters;
+var SearchResults = functions.SearchResults;
 var version = require('./version');
 
 /**
@@ -142,6 +145,54 @@ function AlgoliaSearchHelper(client, index, options, searchResultsOptions) {
 
 inherits(AlgoliaSearchHelper, EventEmitter);
 
+function decrementQueries(helper) {
+  helper._currentNbQueries--;
+  if (helper._currentNbQueries === 0) helper.emit('searchQueueEmpty');
+}
+
+function refineFacetHits(content, state, facet, isDisjunctive, hide) {
+  if (hide) {
+    content.facetHits = content.facetHits.filter(function (f) {
+      return hide.indexOf(f.value) === -1;
+    });
+  }
+  content.facetHits.forEach(function (f) {
+    f.escapedValue = functions.escapeFacetValue(f.value);
+    f.isRefined = isDisjunctive
+      ? state.isDisjunctiveFacetRefined(facet, f.escapedValue)
+      : state.isFacetRefined(facet, f.escapedValue);
+  });
+  return content;
+}
+
+function whenFacetSearchDone(helper, promise, onSuccess) {
+  return promise.then(
+    function (response) {
+      decrementQueries(helper);
+      return onSuccess(response.results[0]);
+    },
+    function (e) {
+      decrementQueries(helper);
+      throw e;
+    }
+  );
+}
+
+function createResults(state, results, rawContent, options) {
+  var searchResults = new SearchResults(state, results, options);
+  if (rawContent !== undefined) searchResults._rawContent = rawContent;
+  return searchResults;
+}
+
+function assertClientMethod(helper, name) {
+  if (typeof helper.client[name] !== 'function') {
+    throw new Error(
+      'search for facet values (searchable) was called, but this client does not have a function client.' +
+        name
+    );
+  }
+}
+
 /**
  * Start the search with the parameters set in the state. When the
  * method is called, it triggers a `search` event. The results will
@@ -189,7 +240,7 @@ AlgoliaSearchHelper.prototype.recommend = function () {
  */
 AlgoliaSearchHelper.prototype.getQuery = function () {
   var state = this.state;
-  return requestBuilder._getHitsSearchParams(state);
+  return getHitsSearchParams(state);
 };
 
 /**
@@ -219,7 +270,7 @@ AlgoliaSearchHelper.prototype.searchOnce = function (options) {
   var tempState = !options
     ? this.state
     : this.state.setQueryParameters(options);
-  var queries = requestBuilder._getQueries(tempState.index, tempState);
+  var queries = getQueries(tempState.index, tempState);
   // eslint-disable-next-line consistent-this
   var self = this;
 
@@ -231,8 +282,7 @@ AlgoliaSearchHelper.prototype.searchOnce = function (options) {
 
   return this.client.search(queries).then(
     function (content) {
-      self._currentNbQueries--;
-      if (self._currentNbQueries === 0) self.emit('searchQueueEmpty');
+      decrementQueries(self);
       return {
         content: new SearchResults(tempState, content.results),
         state: tempState,
@@ -240,8 +290,7 @@ AlgoliaSearchHelper.prototype.searchOnce = function (options) {
       };
     },
     function (e) {
-      self._currentNbQueries--;
-      if (self._currentNbQueries === 0) self.emit('searchQueueEmpty');
+      decrementQueries(self);
       throw e;
     }
   );
@@ -287,24 +336,13 @@ AlgoliaSearchHelper.prototype.searchForFacetValues = function (
   maxFacetHits,
   userState
 ) {
-  if (typeof this.client.search !== 'function') {
-    throw new Error(
-      'search for facet values (searchable) was called, but this client does not have a function client.search'
-    );
-  }
+  assertClientMethod(this, 'search');
 
   var state = this.state.setQueryParameters(userState || {});
   var isDisjunctive = state.isDisjunctiveFacet(facet);
-  var algoliaQuery = requestBuilder.getSearchForFacetQuery(
-    facet,
-    query,
-    maxFacetHits,
-    state
-  );
+  var algoliaQuery = getSearchForFacetQuery(facet, query, maxFacetHits, state);
 
   this._currentNbQueries++;
-  // eslint-disable-next-line consistent-this
-  var self = this;
   var searchForFacetValuesPromise = this.client.search([
     {
       type: 'facet',
@@ -320,43 +358,26 @@ AlgoliaSearchHelper.prototype.searchForFacetValues = function (
     query: query,
   });
 
+  var lastResults = this.lastResults;
+  var renderingContent =
+    lastResults &&
+    lastResults.index === state.index &&
+    lastResults.renderingContent;
+  var facetOrderingValues =
+    renderingContent &&
+    renderingContent.facetOrdering &&
+    renderingContent.facetOrdering.values;
   var hide =
-    (this.lastResults &&
-      this.lastResults.index === state.index &&
-      this.lastResults.renderingContent &&
-      this.lastResults.renderingContent.facetOrdering &&
-      this.lastResults.renderingContent.facetOrdering.values &&
-      this.lastResults.renderingContent.facetOrdering.values[facet] &&
-      this.lastResults.renderingContent.facetOrdering.values[facet].hide) ||
+    (facetOrderingValues &&
+      facetOrderingValues[facet] &&
+      facetOrderingValues[facet].hide) ||
     [];
 
-  return searchForFacetValuesPromise.then(
-    function addIsRefined(response) {
-      self._currentNbQueries--;
-      if (self._currentNbQueries === 0) self.emit('searchQueueEmpty');
-
-      var content = response.results[0];
-
-      content.facetHits = content.facetHits.reduce(function (acc, f) {
-        if (hide.indexOf(f.value) > -1) {
-          return acc;
-        }
-
-        f.escapedValue = fv.escapeFacetValue(f.value);
-        f.isRefined = isDisjunctive
-          ? state.isDisjunctiveFacetRefined(facet, f.escapedValue)
-          : state.isFacetRefined(facet, f.escapedValue);
-
-        acc.push(f);
-        return acc;
-      }, []);
-
-      return content;
-    },
-    function (e) {
-      self._currentNbQueries--;
-      if (self._currentNbQueries === 0) self.emit('searchQueueEmpty');
-      throw e;
+  return whenFacetSearchDone(
+    this,
+    searchForFacetValuesPromise,
+    function (content) {
+      return refineFacetHits(content, state, facet, isDisjunctive, hide);
     }
   );
 };
@@ -380,28 +401,20 @@ AlgoliaSearchHelper.prototype.searchForCompositionFacetValues = function (
   maxFacetHits,
   userState
 ) {
-  if (typeof this.client.searchForFacetValues !== 'function') {
-    throw new Error(
-      'search for facet values (searchable) was called, but this client does not have a function client.searchForFacetValues'
-    );
-  }
+  assertClientMethod(this, 'searchForFacetValues');
 
   var state = this.state.setQueryParameters(userState || {});
   var isDisjunctive = state.isDisjunctiveFacet(facet);
 
   this._currentNbQueries++;
-  // eslint-disable-next-line consistent-this
-  var self = this;
-  var searchForFacetValuesPromise;
-
-  searchForFacetValuesPromise = this.client.searchForFacetValues({
+  var searchForFacetValuesPromise = this.client.searchForFacetValues({
     compositionID: state.index,
     facetName: facet,
     searchForFacetValuesRequest: {
       params: {
         query: query,
         maxFacetHits: maxFacetHits,
-        searchQuery: requestBuilder._getCompositionHitsSearchParams(state),
+        searchQuery: getCompositionHitsSearchParams(state),
       },
     },
   });
@@ -412,28 +425,36 @@ AlgoliaSearchHelper.prototype.searchForCompositionFacetValues = function (
     query: query,
   });
 
-  return searchForFacetValuesPromise.then(
-    function addIsRefined(content) {
-      self._currentNbQueries--;
-      if (self._currentNbQueries === 0) self.emit('searchQueueEmpty');
-
-      content = content.results[0];
-
-      content.facetHits.forEach(function (f) {
-        f.escapedValue = fv.escapeFacetValue(f.value);
-        f.isRefined = isDisjunctive
-          ? state.isDisjunctiveFacetRefined(facet, f.escapedValue)
-          : state.isFacetRefined(facet, f.escapedValue);
-      });
-
-      return content;
-    },
-    function (e) {
-      self._currentNbQueries--;
-      if (self._currentNbQueries === 0) self.emit('searchQueueEmpty');
-      throw e;
+  return whenFacetSearchDone(
+    this,
+    searchForFacetValuesPromise,
+    function (content) {
+      return refineFacetHits(content, state, facet, isDisjunctive);
     }
   );
+};
+
+// Chainable state mutators: every method resets the page, runs the matching
+// SearchParameters method and emits the pending change.
+var STATE_MUTATOR_METHODS = {
+  setQuery: 0,
+  clearRefinements: 0,
+  clearTags: 0,
+  addDisjunctiveFacetRefinement: 0,
+  addHierarchicalFacetRefinement: 0,
+  addNumericRefinement: 0,
+  addFacetRefinement: 0,
+  addFacetExclusion: 'addExcludeRefinement',
+  addTag: 'addTagRefinement',
+  removeNumericRefinement: 0,
+  removeDisjunctiveFacetRefinement: 0,
+  removeHierarchicalFacetRefinement: 0,
+  removeFacetRefinement: 0,
+  removeFacetExclusion: 'removeExcludeRefinement',
+  removeTag: 'removeTagRefinement',
+  toggleFacetExclusion: 'toggleExcludeFacetRefinement',
+  toggleFacetRefinement: 0,
+  toggleTag: 'toggleTagRefinement',
 };
 
 /**
@@ -444,15 +465,11 @@ AlgoliaSearchHelper.prototype.searchForCompositionFacetValues = function (
  * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#setQuery
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.setQuery = function (q) {
-  this._change({
-    state: this.state.resetPage().setQuery(q),
-    isPageReset: true,
-  });
-
-  return this;
-};
 
 /**
  * Remove all the types of refinements except tags. A string can be provided to remove
@@ -476,15 +493,11 @@ AlgoliaSearchHelper.prototype.setQuery = function (q) {
  * helper.clearRefinements(function(value, attribute, type) {
  *   return type === 'exclude' && attribute === 'category';
  * }).search();
+ * @function
+ * @name AlgoliaSearchHelper#clearRefinements
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.clearRefinements = function (name) {
-  this._change({
-    state: this.state.resetPage().clearRefinements(name),
-    isPageReset: true,
-  });
-
-  return this;
-};
 
 /**
  * Remove all the tag filters.
@@ -493,15 +506,11 @@ AlgoliaSearchHelper.prototype.clearRefinements = function (name) {
  * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#clearTags
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.clearTags = function () {
-  this._change({
-    state: this.state.resetPage().clearTags(),
-    isPageReset: true,
-  });
-
-  return this;
-};
 
 /**
  * Adds a disjunctive filter to a faceted attribute with the `value` provided. If the
@@ -513,18 +522,11 @@ AlgoliaSearchHelper.prototype.clearTags = function () {
  * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#addDisjunctiveFacetRefinement
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.addDisjunctiveFacetRefinement = function (
-  facet,
-  value
-) {
-  this._change({
-    state: this.state.resetPage().addDisjunctiveFacetRefinement(facet, value),
-    isPageReset: true,
-  });
-
-  return this;
-};
 
 /**
  * Adds a refinement on a hierarchical facet. It will throw
@@ -538,18 +540,11 @@ AlgoliaSearchHelper.prototype.addDisjunctiveFacetRefinement = function (
  * @throws Error if the facet is not defined or if the facet is refined
  * @chainable
  * @fires change
+ * @function
+ * @name AlgoliaSearchHelper#addHierarchicalFacetRefinement
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.addHierarchicalFacetRefinement = function (
-  facet,
-  path
-) {
-  this._change({
-    state: this.state.resetPage().addHierarchicalFacetRefinement(facet, path),
-    isPageReset: true,
-  });
-
-  return this;
-};
 
 /**
  * Adds a an numeric filter to an attribute with the `operator` and `value` provided. If the
@@ -562,21 +557,11 @@ AlgoliaSearchHelper.prototype.addHierarchicalFacetRefinement = function (
  * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#addNumericRefinement
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.addNumericRefinement = function (
-  attribute,
-  operator,
-  value
-) {
-  this._change({
-    state: this.state
-      .resetPage()
-      .addNumericRefinement(attribute, operator, value),
-    isPageReset: true,
-  });
-
-  return this;
-};
 
 /**
  * Adds a filter to a faceted attribute with the `value` provided. If the
@@ -588,15 +573,11 @@ AlgoliaSearchHelper.prototype.addNumericRefinement = function (
  * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#addFacetRefinement
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.addFacetRefinement = function (facet, value) {
-  this._change({
-    state: this.state.resetPage().addFacetRefinement(facet, value),
-    isPageReset: true,
-  });
-
-  return this;
-};
 
 /**
  * Adds a an exclusion filter to a faceted attribute with the `value` provided. If the
@@ -608,15 +589,11 @@ AlgoliaSearchHelper.prototype.addFacetRefinement = function (facet, value) {
  * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#addFacetExclusion
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.addFacetExclusion = function (facet, value) {
-  this._change({
-    state: this.state.resetPage().addExcludeRefinement(facet, value),
-    isPageReset: true,
-  });
-
-  return this;
-};
 
 /**
  * Adds a tag filter with the `tag` provided. If the
@@ -627,15 +604,11 @@ AlgoliaSearchHelper.prototype.addFacetExclusion = function (facet, value) {
  * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#addTag
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.addTag = function (tag) {
-  this._change({
-    state: this.state.resetPage().addTagRefinement(tag),
-    isPageReset: true,
-  });
-
-  return this;
-};
 
 /**
  * Adds a "frequently bought together" recommendation query.
@@ -644,14 +617,11 @@ AlgoliaSearchHelper.prototype.addTag = function (tag) {
  * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#addFrequentlyBoughtTogether
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.addFrequentlyBoughtTogether = function (params) {
-  this._recommendChange({
-    state: this.recommendState.addFrequentlyBoughtTogether(params),
-  });
-
-  return this;
-};
 
 /**
  * Adds a "related products" recommendation query.
@@ -660,14 +630,11 @@ AlgoliaSearchHelper.prototype.addFrequentlyBoughtTogether = function (params) {
  * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#addRelatedProducts
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.addRelatedProducts = function (params) {
-  this._recommendChange({
-    state: this.recommendState.addRelatedProducts(params),
-  });
-
-  return this;
-};
 
 /**
  * Adds a "trending items" recommendation query.
@@ -676,14 +643,11 @@ AlgoliaSearchHelper.prototype.addRelatedProducts = function (params) {
  * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#addTrendingItems
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.addTrendingItems = function (params) {
-  this._recommendChange({
-    state: this.recommendState.addTrendingItems(params),
-  });
-
-  return this;
-};
 
 /**
  * Adds a "trending facets" recommendation query.
@@ -692,14 +656,11 @@ AlgoliaSearchHelper.prototype.addTrendingItems = function (params) {
  * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#addTrendingFacets
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.addTrendingFacets = function (params) {
-  this._recommendChange({
-    state: this.recommendState.addTrendingFacets(params),
-  });
-
-  return this;
-};
 
 /**
  * Adds a "looking similar" recommendation query.
@@ -708,14 +669,11 @@ AlgoliaSearchHelper.prototype.addTrendingFacets = function (params) {
  * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#addLookingSimilar
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.addLookingSimilar = function (params) {
-  this._recommendChange({
-    state: this.recommendState.addLookingSimilar(params),
-  });
-
-  return this;
-};
 
 /**
  * Adds a "recommended for you" recommendation query.
@@ -724,14 +682,11 @@ AlgoliaSearchHelper.prototype.addLookingSimilar = function (params) {
  * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#addRecommendedForYou
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.addRecommendedForYou = function (params) {
-  this._recommendChange({
-    state: this.recommendState.addRecommendedForYou(params),
-  });
-
-  return this;
-};
 
 /**
  * Removes an numeric filter to an attribute with the `operator` and `value` provided. If the
@@ -750,21 +705,11 @@ AlgoliaSearchHelper.prototype.addRecommendedForYou = function (params) {
  * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#removeNumericRefinement
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.removeNumericRefinement = function (
-  attribute,
-  operator,
-  value
-) {
-  this._change({
-    state: this.state
-      .resetPage()
-      .removeNumericRefinement(attribute, operator, value),
-    isPageReset: true,
-  });
-
-  return this;
-};
 
 /**
  * Removes a disjunctive filter to a faceted attribute with the `value` provided. If the
@@ -779,20 +724,11 @@ AlgoliaSearchHelper.prototype.removeNumericRefinement = function (
  * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#removeDisjunctiveFacetRefinement
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.removeDisjunctiveFacetRefinement = function (
-  facet,
-  value
-) {
-  this._change({
-    state: this.state
-      .resetPage()
-      .removeDisjunctiveFacetRefinement(facet, value),
-    isPageReset: true,
-  });
-
-  return this;
-};
 
 /**
  * Removes the refinement set on a hierarchical facet.
@@ -801,17 +737,11 @@ AlgoliaSearchHelper.prototype.removeDisjunctiveFacetRefinement = function (
  * @throws Error if the facet is not defined or if the facet is not refined
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#removeHierarchicalFacetRefinement
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.removeHierarchicalFacetRefinement = function (
-  facet
-) {
-  this._change({
-    state: this.state.resetPage().removeHierarchicalFacetRefinement(facet),
-    isPageReset: true,
-  });
-
-  return this;
-};
 
 /**
  * Removes a filter to a faceted attribute with the `value` provided. If the
@@ -826,15 +756,11 @@ AlgoliaSearchHelper.prototype.removeHierarchicalFacetRefinement = function (
  * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#removeFacetRefinement
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.removeFacetRefinement = function (facet, value) {
-  this._change({
-    state: this.state.resetPage().removeFacetRefinement(facet, value),
-    isPageReset: true,
-  });
-
-  return this;
-};
 
 /**
  * Removes an exclusion filter to a faceted attribute with the `value` provided. If the
@@ -849,15 +775,11 @@ AlgoliaSearchHelper.prototype.removeFacetRefinement = function (facet, value) {
  * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#removeFacetExclusion
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.removeFacetExclusion = function (facet, value) {
-  this._change({
-    state: this.state.resetPage().removeExcludeRefinement(facet, value),
-    isPageReset: true,
-  });
-
-  return this;
-};
 
 /**
  * Removes a tag filter with the `tag` provided. If the
@@ -868,15 +790,11 @@ AlgoliaSearchHelper.prototype.removeFacetExclusion = function (facet, value) {
  * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#removeTag
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.removeTag = function (tag) {
-  this._change({
-    state: this.state.resetPage().removeTagRefinement(tag),
-    isPageReset: true,
-  });
-
-  return this;
-};
 
 /**
  * Removes a "frequently bought together" recommendation query.
@@ -885,14 +803,11 @@ AlgoliaSearchHelper.prototype.removeTag = function (tag) {
  * @returns {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#removeFrequentlyBoughtTogether
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.removeFrequentlyBoughtTogether = function (id) {
-  this._recommendChange({
-    state: this.recommendState.removeParams(id),
-  });
-
-  return this;
-};
 
 /**
  * Removes a "related products" recommendation query.
@@ -901,14 +816,11 @@ AlgoliaSearchHelper.prototype.removeFrequentlyBoughtTogether = function (id) {
  * @returns {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#removeRelatedProducts
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.removeRelatedProducts = function (id) {
-  this._recommendChange({
-    state: this.recommendState.removeParams(id),
-  });
-
-  return this;
-};
 
 /**
  * Removes a "trending items" recommendation query.
@@ -917,14 +829,11 @@ AlgoliaSearchHelper.prototype.removeRelatedProducts = function (id) {
  * @returns {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#removeTrendingItems
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.removeTrendingItems = function (id) {
-  this._recommendChange({
-    state: this.recommendState.removeParams(id),
-  });
-
-  return this;
-};
 
 /**
  * Removes a "trending facets" recommendation query.
@@ -933,14 +842,11 @@ AlgoliaSearchHelper.prototype.removeTrendingItems = function (id) {
  * @returns {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#removeTrendingFacets
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.removeTrendingFacets = function (id) {
-  this._recommendChange({
-    state: this.recommendState.removeParams(id),
-  });
-
-  return this;
-};
 
 /**
  * Removes a "looking similar" recommendation query.
@@ -949,14 +855,11 @@ AlgoliaSearchHelper.prototype.removeTrendingFacets = function (id) {
  * @returns {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#removeLookingSimilar
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.removeLookingSimilar = function (id) {
-  this._recommendChange({
-    state: this.recommendState.removeParams(id),
-  });
-
-  return this;
-};
 
 /**
  * Removes a "recommended for you" recommendation query.
@@ -965,14 +868,11 @@ AlgoliaSearchHelper.prototype.removeLookingSimilar = function (id) {
  * @returns {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#removeRecommendedForYou
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.removeRecommendedForYou = function (id) {
-  this._recommendChange({
-    state: this.recommendState.removeParams(id),
-  });
-
-  return this;
-};
 
 /**
  * Adds or removes an exclusion filter to a faceted attribute with the `value` provided. If
@@ -984,15 +884,11 @@ AlgoliaSearchHelper.prototype.removeRecommendedForYou = function (id) {
  * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#toggleFacetExclusion
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.toggleFacetExclusion = function (facet, value) {
-  this._change({
-    state: this.state.resetPage().toggleExcludeFacetRefinement(facet, value),
-    isPageReset: true,
-  });
-
-  return this;
-};
 
 /**
  * Adds or removes a filter to a faceted attribute with the `value` provided. If
@@ -1007,15 +903,11 @@ AlgoliaSearchHelper.prototype.toggleFacetExclusion = function (facet, value) {
  * @throws Error will throw an error if the facet is not declared in the settings of the helper
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#toggleFacetRefinement
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.toggleFacetRefinement = function (facet, value) {
-  this._change({
-    state: this.state.resetPage().toggleFacetRefinement(facet, value),
-    isPageReset: true,
-  });
-
-  return this;
-};
 
 /**
  * Adds or removes a tag filter with the `value` provided. If
@@ -1026,15 +918,53 @@ AlgoliaSearchHelper.prototype.toggleFacetRefinement = function (facet, value) {
  * @return {AlgoliaSearchHelper} Method is chainable, it returns itself
  * @fires change
  * @chainable
+ * @function
+ * @name AlgoliaSearchHelper#toggleTag
+ * @instance
+ * @memberof AlgoliaSearchHelper
  */
-AlgoliaSearchHelper.prototype.toggleTag = function (tag) {
-  this._change({
-    state: this.state.resetPage().toggleTagRefinement(tag),
-    isPageReset: true,
-  });
 
-  return this;
-};
+Object.keys(STATE_MUTATOR_METHODS).forEach(function (method) {
+  AlgoliaSearchHelper.prototype[method] = function () {
+    var state = this.state.resetPage();
+    var stateMethod = STATE_MUTATOR_METHODS[method] || method;
+    this._change({
+      state: state[stateMethod].apply(state, arguments),
+      isPageReset: true,
+    });
+
+    return this;
+  };
+});
+
+var RECOMMEND_PARAMS_METHODS = [
+  'addFrequentlyBoughtTogether',
+  'addRelatedProducts',
+  'addTrendingItems',
+  'addTrendingFacets',
+  'addLookingSimilar',
+  'addRecommendedForYou',
+];
+
+RECOMMEND_PARAMS_METHODS.forEach(function (method) {
+  AlgoliaSearchHelper.prototype[method] = function (params) {
+    this._recommendChange({
+      state: this.recommendState[method](params),
+    });
+
+    return this;
+  };
+
+  AlgoliaSearchHelper.prototype[method.replace('add', 'remove')] = function (
+    id
+  ) {
+    this._recommendChange({
+      state: this.recommendState.removeParams(id),
+    });
+
+    return this;
+  };
+});
 
 /**
  * Updates the current page.
@@ -1236,14 +1166,14 @@ AlgoliaSearchHelper.prototype.getHierarchicalFacetBreadcrumb = function (
 AlgoliaSearchHelper.prototype._search = function (options) {
   var state = this.state;
   var states = [];
-  var mainQueries = [];
+  var queries = [];
 
   if (!options.onlyWithDerivedHelpers) {
-    mainQueries = requestBuilder._getQueries(state.index, state);
+    queries = getQueries(state.index, state);
 
     states.push({
       state: state,
-      queriesCount: mainQueries.length,
+      queriesCount: queries.length,
       helper: this,
     });
 
@@ -1256,7 +1186,7 @@ AlgoliaSearchHelper.prototype._search = function (options) {
   var derivedQueries = this.derivedHelpers.map(function (derivedHelper) {
     var derivedState = derivedHelper.getModifiedState(state);
     var derivedStateQueries = derivedState.index
-      ? requestBuilder._getQueries(derivedState.index, derivedState)
+      ? getQueries(derivedState.index, derivedState)
       : [];
 
     states.push({
@@ -1273,30 +1203,29 @@ AlgoliaSearchHelper.prototype._search = function (options) {
     return derivedStateQueries;
   });
 
-  var queries = Array.prototype.concat.apply(mainQueries, derivedQueries);
+  queries = [].concat.apply(queries, derivedQueries);
 
   var uniqueQueries = [];
   var deduplicationMap = [];
   var deduplicated = false;
 
-  var queryKeys = {};
+  var queryKeys = Object.create(null);
 
   queries.forEach(function (query) {
     var key = JSON.stringify({
       indexName: query.indexName,
       params: query.params,
     });
+    var existingIndex = queryKeys[key];
 
-    if (Object.prototype.hasOwnProperty.call(queryKeys, key)) {
-      var index = queryKeys[key];
-      deduplicationMap.push(index);
-      deduplicated = true;
-    } else {
-      var newIndex = uniqueQueries.length;
+    if (existingIndex === undefined) {
+      existingIndex = uniqueQueries.length;
       uniqueQueries.push(query);
-      queryKeys[key] = newIndex;
-      deduplicationMap.push(newIndex);
+      queryKeys[key] = existingIndex;
+    } else {
+      deduplicated = true;
     }
+    deduplicationMap.push(existingIndex);
   });
 
   var queryId = this._queryId++;
@@ -1344,12 +1273,10 @@ AlgoliaSearchHelper.prototype._search = function (options) {
 AlgoliaSearchHelper.prototype._runComposition = function () {
   var state = this.state;
   var states = [];
-  var mainQueries = [];
 
   var derivedQueries = this.derivedHelpers.map(function (derivedHelper) {
     var derivedState = derivedHelper.getModifiedState(state);
-    var derivedStateQueries =
-      requestBuilder._getCompositionQueries(derivedState);
+    var derivedStateQueries = getCompositionQueries(derivedState);
 
     states.push({
       state: derivedState,
@@ -1364,7 +1291,7 @@ AlgoliaSearchHelper.prototype._runComposition = function () {
     return derivedStateQueries;
   });
 
-  var queries = Array.prototype.concat.apply(mainQueries, derivedQueries);
+  var queries = [].concat.apply([], derivedQueries);
 
   var queryId = this._queryId++;
   this._currentNbQueries++;
@@ -1379,11 +1306,9 @@ AlgoliaSearchHelper.prototype._runComposition = function () {
     throw new Error('Only one query is allowed when using a composition.');
   }
 
-  var query = queries[0];
-
   try {
     this.client
-      .search(query)
+      .search(queries[0])
       .then(this._dispatchAlgoliaResponse.bind(this, states, queryId))
       .catch(this._dispatchAlgoliaError.bind(this, queryId));
   } catch (error) {
@@ -1430,8 +1355,7 @@ AlgoliaSearchHelper.prototype._recommend = function () {
       helper: derivedHelper,
     });
 
-    ids = Array.prototype.concat.apply(
-      ids,
+    ids = ids.concat(
       derivedState.params.map(function (param) {
         return param.$$id;
       })
@@ -1447,7 +1371,7 @@ AlgoliaSearchHelper.prototype._recommend = function () {
     return derivedState._buildQueries(derivedIndex, cache);
   });
 
-  var queries = Array.prototype.concat.apply(
+  var queries = [].concat.apply(
     this.recommendState._buildQueries(index, cache),
     derivedQueries
   );
@@ -1456,10 +1380,7 @@ AlgoliaSearchHelper.prototype._recommend = function () {
     return;
   }
 
-  if (
-    queries.length > 0 &&
-    typeof this.client.getRecommendations === 'undefined'
-  ) {
+  if (typeof this.client.getRecommendations === 'undefined') {
     // eslint-disable-next-line no-console
     console.warn(
       'Please update algoliasearch/lite to the latest version in order to use recommend widgets.'
@@ -1469,18 +1390,12 @@ AlgoliaSearchHelper.prototype._recommend = function () {
 
   // The response is matched to the ids sent, in the order of the queries: the
   // cache can change while the request is in flight.
-  var sentIds = Array.prototype.concat.apply(
-    [],
-    states.map(function (s) {
-      return s.state.params
-        .filter(function (param) {
-          return cache[param.$$id] === undefined;
-        })
-        .map(function (param) {
-          return param.$$id;
-        });
-    })
-  );
+  var sentIds = [];
+  states.forEach(function (s) {
+    s.state.params.forEach(function (param) {
+      if (cache[param.$$id] === undefined) sentIds.push(param.$$id);
+    });
+  });
 
   var queryId = this._recommendQueryId++;
   this._currentNbRecommendQueries++;
@@ -1521,9 +1436,6 @@ AlgoliaSearchHelper.prototype._dispatchAlgoliaResponse = function (
   queryId,
   content
 ) {
-  // eslint-disable-next-line consistent-this
-  var self = this;
-
   // @TODO remove the number of outdated queries discarded instead of just one
 
   if (queryId < this._lastQueryIdReceived) {
@@ -1537,14 +1449,14 @@ AlgoliaSearchHelper.prototype._dispatchAlgoliaResponse = function (
   if (this._currentNbQueries === 0) this.emit('searchQueueEmpty');
 
   var results = content.results.slice();
-  var rawContent = Object.keys(content).reduce(function (value, key) {
-    if (key !== 'results') value[key] = content[key];
-    return value;
-  }, {});
+  var rawContent = Object.assign({}, content);
+  delete rawContent.results;
 
-  if (Object.keys(rawContent).length <= 0) {
+  if (!Object.keys(rawContent).length) {
     rawContent = undefined;
   }
+
+  var searchResultsOptions = this._searchResultsOptions;
 
   states.forEach(function (s) {
     var state = s.state;
@@ -1564,24 +1476,22 @@ AlgoliaSearchHelper.prototype._dispatchAlgoliaResponse = function (
     // Multifeed composition: build ordered SearchResults array on lastResults
     if (specificResults.length > 0 && specificResults[0].feedID) {
       var feeds = specificResults.map(function (r) {
-        var sr = new SearchResults(state, [r], self._searchResultsOptions);
-        if (rawContent !== undefined) sr._rawContent = rawContent;
-        return sr;
+        return createResults(state, [r], rawContent, searchResultsOptions);
       });
-      helper.lastResults = new SearchResults(
+      helper.lastResults = createResults(
         state,
         [specificResults[0]],
-        self._searchResultsOptions
+        rawContent,
+        searchResultsOptions
       );
       helper.lastResults.feeds = feeds;
-      if (rawContent !== undefined) helper.lastResults._rawContent = rawContent;
     } else {
-      helper.lastResults = new SearchResults(
+      helper.lastResults = createResults(
         state,
         specificResults,
-        self._searchResultsOptions
+        rawContent,
+        searchResultsOptions
       );
-      if (rawContent !== undefined) helper.lastResults._rawContent = rawContent;
     }
 
     helper.emit('result', {
@@ -1615,9 +1525,7 @@ AlgoliaSearchHelper.prototype._dispatchRecommendResponse = function (
 
   var idsMap = {};
   sentIds.forEach(function (id, index) {
-    if (!idsMap[id]) idsMap[id] = [];
-
-    idsMap[id].push(index);
+    (idsMap[id] || (idsMap[id] = [])).push(index);
   });
 
   Object.keys(idsMap).forEach(function (id) {
@@ -1637,7 +1545,7 @@ AlgoliaSearchHelper.prototype._dispatchRecommendResponse = function (
       });
     });
     cache[id] = Object.assign({}, firstResult, {
-      hits: sortAndMergeRecommendations(
+      hits: functions.sortAndMergeRecommendations(
         inputObjectIDs,
         indices.map(function (idx) {
           return content.results[idx].hits;
@@ -1714,19 +1622,6 @@ AlgoliaSearchHelper.prototype._dispatchRecommendError = function (
   this.emit('error', error);
 
   if (this._currentNbRecommendQueries === 0) this.emit('recommendQueueEmpty');
-};
-
-/**
- * Test if there are some disjunctive refinements on the facet
- * @private
- * @param {string} facet the attribute to test
- * @return {boolean} true if there are refinements on this attribute
- */
-AlgoliaSearchHelper.prototype._hasDisjunctiveRefinements = function (facet) {
-  return (
-    this.state.disjunctiveRefinements[facet] &&
-    this.state.disjunctiveRefinements[facet].length > 0
-  );
 };
 
 AlgoliaSearchHelper.prototype._change = function (event) {

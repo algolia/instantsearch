@@ -201,3 +201,22 @@ test('leaves hits untouched when responses have no queryID', () => {
     expect(hit).not.toHaveProperty('__queryID');
   });
 });
+
+test('handles objectIDs inherited from Object.prototype', () => {
+  const result = sortAndMergeRecommendations(
+    [],
+    [
+      [
+        { objectID: 'toString' },
+        { objectID: 'constructor' },
+        { objectID: '__proto__' },
+      ],
+    ]
+  );
+
+  expect(result.map((hit) => hit.objectID)).toEqual([
+    'toString',
+    'constructor',
+    '__proto__',
+  ]);
+});
