@@ -1,4 +1,5 @@
 import {
+  removeEmptyRefinementsFromUiState,
   TAG_PLACEHOLDER,
   checkRendering,
   createDocumentationMessageGenerator,
@@ -18,7 +19,6 @@ import type {
   FacetHit,
   CreateURL,
   WidgetRenderState,
-  IndexUiState,
 } from '../../types';
 import type { AlgoliaSearchHelper, SearchResults } from 'algoliasearch-helper';
 
@@ -26,6 +26,9 @@ const withUsage = createDocumentationMessageGenerator({
   name: 'refinement-list',
   connector: true,
 });
+function isEmptyArray(value: unknown): boolean {
+  return !(value as unknown[] | undefined)?.length;
+}
 
 const DEFAULT_SORT = ['isRefined', 'count:desc', 'name:asc'];
 
@@ -457,7 +460,9 @@ const connectRefinementList: RefinementListConnector =
                 [attribute]: values,
               },
             },
-            attribute
+            attribute,
+            'refinementList',
+            isEmptyArray
           );
         },
 
@@ -536,27 +541,5 @@ As this is not supported, please make sure to only use this attribute with one o
       };
     };
   };
-
-function removeEmptyRefinementsFromUiState(
-  indexUiState: IndexUiState,
-  attribute: string
-): IndexUiState {
-  if (!indexUiState.refinementList) {
-    return indexUiState;
-  }
-
-  if (
-    !indexUiState.refinementList[attribute] ||
-    indexUiState.refinementList[attribute].length === 0
-  ) {
-    delete indexUiState.refinementList[attribute];
-  }
-
-  if (Object.keys(indexUiState.refinementList).length === 0) {
-    delete indexUiState.refinementList;
-  }
-
-  return indexUiState;
-}
 
 export default connectRefinementList;
