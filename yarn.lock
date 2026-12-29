@@ -10401,7 +10401,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"algoliasearch-helper@npm:*, algoliasearch-helper@npm:4.0.1, algoliasearch-helper@workspace:*, algoliasearch-helper@workspace:packages/algoliasearch-helper":
+"algoliasearch-helper@npm:*, algoliasearch-helper@npm:4.0.2, algoliasearch-helper@workspace:*, algoliasearch-helper@workspace:packages/algoliasearch-helper":
   version: 0.0.0-use.local
   resolution: "algoliasearch-helper@workspace:packages/algoliasearch-helper"
   dependencies:
@@ -20817,26 +20817,26 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"instantsearch-core@npm:*, instantsearch-core@npm:1.0.1, instantsearch-core@workspace:*, instantsearch-core@workspace:packages/instantsearch-core":
+"instantsearch-core@npm:*, instantsearch-core@npm:1.0.2, instantsearch-core@workspace:*, instantsearch-core@workspace:packages/instantsearch-core":
   version: 0.0.0-use.local
   resolution: "instantsearch-core@workspace:packages/instantsearch-core"
   dependencies:
     "@swc/helpers": "npm:0.5.18"
     "@types/dom-speech-recognition": "npm:^0.0.1"
     "@types/qs": "npm:^6.5.3"
-    algoliasearch-helper: "npm:4.0.1"
+    algoliasearch-helper: "npm:4.0.2"
     preact: "npm:^10.10.0"
     qs: "npm:6.9.7"
     search-insights: "npm:^2.17.2"
   languageName: unknown
   linkType: soft
 
-"instantsearch-ui-components@npm:*, instantsearch-ui-components@npm:1.0.1, instantsearch-ui-components@workspace:*, instantsearch-ui-components@workspace:packages/instantsearch-ui-components":
+"instantsearch-ui-components@npm:*, instantsearch-ui-components@npm:1.0.2, instantsearch-ui-components@workspace:*, instantsearch-ui-components@workspace:packages/instantsearch-ui-components":
   version: 0.0.0-use.local
   resolution: "instantsearch-ui-components@workspace:packages/instantsearch-ui-components"
   dependencies:
     "@swc/helpers": "npm:0.5.18"
-    instantsearch-core: "npm:1.0.1"
+    instantsearch-core: "npm:1.0.2"
   languageName: unknown
   linkType: soft
 
@@ -20947,10 +20947,10 @@ __metadata:
     "@types/dom-speech-recognition": "npm:^0.0.1"
     "@types/google.maps": "npm:^3.55.12"
     algoliasearch: "npm:5.67.0"
-    algoliasearch-helper: "npm:4.0.1"
+    algoliasearch-helper: "npm:4.0.2"
     htm: "npm:^3.0.0"
-    instantsearch-core: "npm:1.0.1"
-    instantsearch-ui-components: "npm:1.0.1"
+    instantsearch-core: "npm:1.0.2"
+    instantsearch-ui-components: "npm:1.0.2"
     preact: "npm:^10.10.0"
     react: "npm:>= 0.14.0"
     search-insights: "npm:^2.17.2"
@@ -31388,14 +31388,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-instantsearch-core@npm:*, react-instantsearch-core@npm:8.0.1, react-instantsearch-core@workspace:packages/react-instantsearch-core":
+"react-instantsearch-core@npm:*, react-instantsearch-core@npm:8.0.2, react-instantsearch-core@workspace:packages/react-instantsearch-core":
   version: 0.0.0-use.local
   resolution: "react-instantsearch-core@workspace:packages/react-instantsearch-core"
   dependencies:
     "@swc/helpers": "npm:0.5.18"
     "@types/use-sync-external-store": "npm:0.0.3"
-    algoliasearch-helper: "npm:4.0.1"
-    instantsearch-core: "npm:1.0.1"
+    algoliasearch-helper: "npm:4.0.2"
+    instantsearch-core: "npm:1.0.2"
     react-instantsearch-core-v6: "npm:react-instantsearch-core@6.40.4"
     use-sync-external-store: "npm:^1.0.0"
   peerDependencies:
@@ -31410,9 +31410,9 @@ __metadata:
   dependencies:
     "@playwright/test": "npm:1.49.1"
     "@swc/helpers": "npm:0.5.18"
-    instantsearch-core: "npm:1.0.1"
+    instantsearch-core: "npm:1.0.2"
     next: "npm:16.0.7"
-    react-instantsearch-core: "npm:8.0.1"
+    react-instantsearch-core: "npm:8.0.2"
     start-server-and-test: "npm:1.15.3"
     ts-node: "npm:8.4.1"
   peerDependencies:
@@ -31427,8 +31427,8 @@ __metadata:
   dependencies:
     "@playwright/test": "npm:1.49.1"
     "@swc/helpers": "npm:0.5.18"
-    instantsearch-core: "npm:1.0.1"
-    react-instantsearch-core: "npm:8.0.1"
+    instantsearch-core: "npm:1.0.2"
+    react-instantsearch-core: "npm:8.0.2"
   peerDependencies:
     next: ">= 9 < 17"
   languageName: unknown
@@ -31439,9 +31439,9 @@ __metadata:
   resolution: "react-instantsearch@workspace:packages/react-instantsearch"
   dependencies:
     "@swc/helpers": "npm:0.5.18"
-    instantsearch-core: "npm:1.0.1"
-    instantsearch-ui-components: "npm:1.0.1"
-    react-instantsearch-core: "npm:8.0.1"
+    instantsearch-core: "npm:1.0.2"
+    instantsearch-ui-components: "npm:1.0.2"
+    react-instantsearch-core: "npm:8.0.2"
   peerDependencies:
     algoliasearch: ">= 4 < 6"
     react: ">= 16.8.0 < 20"
@@ -37717,10 +37717,10 @@ __metadata:
     "@vue/test-utils": "npm:1.3.0"
     "@vue/test-utils2": "npm:@vue/test-utils@2.0.0-rc.11"
     algoliasearch: "npm:5.67.0"
-    algoliasearch-helper: "npm:4.0.1"
+    algoliasearch-helper: "npm:4.0.2"
     babel-preset-vue: "npm:2.0.2"
-    instantsearch-core: "npm:1.0.1"
-    instantsearch-ui-components: "npm:1.0.1"
+    instantsearch-core: "npm:1.0.2"
+    instantsearch-ui-components: "npm:1.0.2"
     mitt: "npm:^2.1.0"
     rollup-plugin-vue2: "npm:rollup-plugin-vue@4.3.2"
     rollup-plugin-vue3: "npm:rollup-plugin-vue@6.0.0"
