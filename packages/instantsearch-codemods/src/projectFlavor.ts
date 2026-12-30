@@ -108,10 +108,11 @@ function allowsMajor(range: string | undefined, major: number) {
   const version = (range || '').replace(/^(npm:.*@|workspace:)/, '');
   const valid = validRange(version);
   if (!valid || valid === '*') return undefined;
-  return (
-    intersects(version, `>=${major}.0.0`) ||
-    // A prerelease of the major, like `3.0.0-rc.1`, comes before `3.0.0`.
-    (minVersion(version)?.major ?? 0) >= major
+  return version.split('||').some(
+    (alternative) =>
+      intersects(alternative, `>=${major}.0.0`) ||
+      // A prerelease of the major, like `3.0.0-rc.1`, comes before `3.0.0`.
+      (minVersion(alternative)?.major ?? 0) >= major
   );
 }
 
