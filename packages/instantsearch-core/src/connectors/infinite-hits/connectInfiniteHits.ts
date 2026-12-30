@@ -352,9 +352,17 @@ export default (function connectInfiniteHits<
         const getCacheHits = () => {
           const state = parent.getPreviousState() || existingState;
           const params = { state: normalizeState(state) };
-          // `cache` can already have hits for this state, from before the
-          // two-pass widgets were added.
-          return getCache(state).read(params) || cache.read(params) || {};
+          const primaryCache = getCache(state);
+          const fallbackCache =
+            primaryCache === incompleteStateCache
+              ? cache
+              : incompleteStateCache;
+          // Fall back to the other cache so loaded pages aren't dropped when
+          // two-pass widgets are added or removed, and clone so writing a new
+          // page doesn't mutate the fallback cache's stored map.
+          return {
+            ...(primaryCache.read(params) || fallbackCache.read(params) || {}),
+          };
         };
 
         let isFirstPage: boolean;

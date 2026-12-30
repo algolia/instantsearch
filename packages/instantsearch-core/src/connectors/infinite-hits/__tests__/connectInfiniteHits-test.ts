@@ -18,6 +18,7 @@ import {
 import InstantSearch from '../../../instantsearch';
 import { createInfiniteHitsSessionStorageCache } from '../../../lib/infiniteHitsCache';
 import { TAG_PLACEHOLDER } from '../../../lib/utils';
+import index from '../../../widgets/index/index';
 import connectDynamicWidgets from '../../dynamic-widgets/connectDynamicWidgets';
 import connectMenu from '../../menu/connectMenu';
 import connectInfiniteHits from '../connectInfiniteHits';
@@ -1140,6 +1141,65 @@ See documentation: https://www.algolia.com/doc/api-reference/widgets/infinite-hi
       // The first render happens before the new results are received.
       expect(renderedItems[0]).toEqual(['page-0', 'page-1']);
       expect(renderedItems).not.toContainEqual([]);
+    });
+
+    it('keeps the loaded pages when the last two-pass widget is removed', async () => {
+      const dynamicWidgets = createDynamicWidgets();
+      const childIndex = index({ indexName: 'childIndex' }).addWidgets([
+        dynamicWidgets,
+      ]);
+      const { getRenderState } = await setup({
+        widget: childIndex,
+      });
+
+      getRenderState().showMore();
+      await wait(0);
+
+      expect(
+        getRenderState().items.map(({ objectID }: Hit) => objectID)
+      ).toEqual(['page-0', 'page-1']);
+
+      childIndex.removeWidgets([dynamicWidgets]);
+      await wait(0);
+
+      expect(
+        getRenderState().items.map(({ objectID }: Hit) => objectID)
+      ).toEqual(['page-0', 'page-1']);
+
+      getRenderState().showMore();
+      await wait(0);
+
+      expect(
+        getRenderState().items.map(({ objectID }: Hit) => objectID)
+      ).toEqual(['page-0', 'page-1', 'page-2']);
+    });
+
+    it('does not mutate the custom cache hits when falling back during an incomplete state', async () => {
+      const storedHits: Record<number, Hit[]> = {};
+      const cache = {
+        read: jest.fn(() =>
+          Object.keys(storedHits).length ? storedHits : null
+        ),
+        write: jest.fn(({ hits }) => {
+          Object.assign(storedHits, hits);
+        }),
+      };
+
+      const { search, getRenderState } = await setup({ cache });
+      expect(Object.keys(storedHits)).toEqual(['0']);
+
+      search.addWidgets([createDynamicWidgets()]);
+      await wait(0);
+      cache.write.mockClear();
+
+      getRenderState().showMore();
+      await wait(0);
+
+      expect(
+        getRenderState().items.map(({ objectID }: Hit) => objectID)
+      ).toEqual(['page-0', 'page-1']);
+      expect(cache.write).not.toHaveBeenCalled();
+      expect(Object.keys(storedHits)).toEqual(['0']);
     });
   });
 
