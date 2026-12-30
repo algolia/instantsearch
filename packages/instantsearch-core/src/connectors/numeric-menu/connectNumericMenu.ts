@@ -399,68 +399,71 @@ function getRefinedState(
   const currentRefinements = resolvedState.getNumericRefinements(attribute);
 
   if (refinedOption.start === undefined && refinedOption.end === undefined) {
-    return resolvedState.removeNumericRefinement(attribute);
-  }
-
-  if (!isRefined(resolvedState, attribute, refinedOption)) {
     resolvedState = resolvedState.removeNumericRefinement(attribute);
-  }
-
-  if (refinedOption.start !== undefined && refinedOption.end !== undefined) {
-    if (refinedOption.start > refinedOption.end) {
-      throw new Error('option.start should be > to option.end');
+  } else {
+    if (!isRefined(resolvedState, attribute, refinedOption)) {
+      resolvedState = resolvedState.removeNumericRefinement(attribute);
     }
 
-    if (refinedOption.start === refinedOption.end) {
-      if (hasNumericRefinement(currentRefinements, '=', refinedOption.start)) {
-        resolvedState = resolvedState.removeNumericRefinement(
-          attribute,
-          '=',
-          refinedOption.start
-        );
-      } else {
+    if (refinedOption.start !== undefined && refinedOption.end !== undefined) {
+      if (refinedOption.start > refinedOption.end) {
+        throw new Error('option.start should be > to option.end');
+      }
+
+      if (refinedOption.start === refinedOption.end) {
+        if (hasNumericRefinement(currentRefinements, '=', refinedOption.start)) {
+          resolvedState = resolvedState.removeNumericRefinement(
+            attribute,
+            '=',
+            refinedOption.start
+          );
+        } else {
+          resolvedState = resolvedState.addNumericRefinement(
+            attribute,
+            '=',
+            refinedOption.start
+          );
+        }
+      }
+    }
+
+    if (refinedOption.start !== refinedOption.end) {
+      if (refinedOption.start !== undefined) {
+        if (
+          hasNumericRefinement(currentRefinements, '>=', refinedOption.start)
+        ) {
+          resolvedState = resolvedState.removeNumericRefinement(
+            attribute,
+            '>=',
+            refinedOption.start
+          );
+        }
         resolvedState = resolvedState.addNumericRefinement(
           attribute,
-          '=',
+          '>=',
           refinedOption.start
         );
       }
-      return resolvedState;
-    }
-  }
 
-  if (refinedOption.start !== undefined) {
-    if (hasNumericRefinement(currentRefinements, '>=', refinedOption.start)) {
-      resolvedState = resolvedState.removeNumericRefinement(
-        attribute,
-        '>=',
-        refinedOption.start
-      );
+      if (refinedOption.end !== undefined) {
+        if (hasNumericRefinement(currentRefinements, '<=', refinedOption.end)) {
+          resolvedState = resolvedState.removeNumericRefinement(
+            attribute,
+            '<=',
+            refinedOption.end
+          );
+        }
+        resolvedState = resolvedState.addNumericRefinement(
+          attribute,
+          '<=',
+          refinedOption.end
+        );
+      }
     }
-    resolvedState = resolvedState.addNumericRefinement(
-      attribute,
-      '>=',
-      refinedOption.start
-    );
-  }
-
-  if (refinedOption.end !== undefined) {
-    if (hasNumericRefinement(currentRefinements, '<=', refinedOption.end)) {
-      resolvedState = resolvedState.removeNumericRefinement(
-        attribute,
-        '<=',
-        refinedOption.end
-      );
-    }
-    resolvedState = resolvedState.addNumericRefinement(
-      attribute,
-      '<=',
-      refinedOption.end
-    );
   }
 
   if (typeof resolvedState.page === 'number') {
-    resolvedState.page = 0;
+    resolvedState = resolvedState.resetPage();
   }
 
   return resolvedState;
