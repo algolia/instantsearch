@@ -100,6 +100,10 @@ const INTENTIONAL_DIFFERENCES: Record<string, string[]> = {
   // Vue-only component: the `StateResults` render-prop helper.
   stateresults: ['javascript', 'react'],
 
+  // Vue-only renderless `AisTask` around `connectTask`: JS uses the connector
+  // directly and React exposes the `useTask` hook, with no widget in either.
+  task: ['javascript', 'react'],
+
   // SSR / server plumbing, which lives in a different entry point per flavor:
   // React exports its provider/context/server-state helpers from the root;
   // Vue has the dedicated `AisInstantSearchSsr`; JS re-exports the shared
