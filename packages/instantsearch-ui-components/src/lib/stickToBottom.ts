@@ -18,10 +18,29 @@ export interface StickToBottomState {
     behavior: 'instant' | Required<SpringAnimation>;
     ignoreEscapes: boolean;
     promise: Promise<boolean>;
+
+    /**
+     * The `scrollToBottom()` call driving this animation. A call that gets
+     * superseded needs to know whether the animation is its own to clear.
+     */
+    scrollId: number;
   };
   lastTick?: number;
   velocity: number;
   accumulated: number;
+
+  /**
+   * Whether a `scrollToBottom()` call that wasn't automatic (sending a
+   * message, clicking the scroll-to-bottom button) is still running. Content
+   * growth must not cancel it when `autoScroll` is off.
+   */
+  explicitScrolling: boolean;
+
+  /**
+   * Id of the newest `scrollToBottom()` call that started a scroll of its own.
+   * Only that call's release frame may clear the scroll state.
+   */
+  latestScrollId: number;
 
   escapedFromLock: boolean;
   isAtBottom: boolean;
@@ -73,6 +92,18 @@ export interface StickToBottomOptions extends SpringAnimation {
   resize?: Animation;
   initial?: Animation | boolean;
   targetScrollTop?: GetTargetScrollTop;
+
+  /**
+   * Whether to follow content that grows below the scroll viewport.
+   *
+   * When `false`, content that grows after the initial layout stays where it
+   * is: the reader is not dragged to the bottom while a reply streams in.
+   * Explicit calls to `scrollToBottom()` (sending a message, the
+   * scroll-to-bottom button) still scroll.
+   *
+   * @default true
+   */
+  autoScroll?: boolean;
 }
 
 export type ScrollToBottomOptions =
@@ -209,6 +240,8 @@ export function createStickToBottom({
         resizeDifference: 0,
         accumulated: 0,
         velocity: 0,
+        explicitScrolling: false,
+        latestScrollId: 0,
 
         get scrollTop() {
           return scrollRef.current?.scrollTop ?? 0;
@@ -297,8 +330,26 @@ export function createStickToBottom({
           scrollOptions = { animation: scrollOptions };
         }
 
+        // Automatic calls (content growth, streaming updates) pass
+        // `preserveScrollPosition`. When auto-scroll is off they must not move
+        // the reader; explicit calls, and the one initial scroll the resize
+        // observer lets through, still do.
+        if (
+          optionsRef.current.autoScroll === false &&
+          scrollOptions.preserveScrollPosition
+        ) {
+          return false;
+        }
+
+        // Set once this call starts its own scroll, below: it makes the release
+        // frame further down this call's, and not a stale one from a scroll
+        // that already resolved. A call that joins the animation already
+        // running never claims it, because it registers no release frame.
+        let scrollId = 0;
+
         if (!scrollOptions.preserveScrollPosition) {
           setIsAtBottom(true);
+          state.explicitScrolling = true;
         }
 
         const waitElapsed = Date.now() + (Number(scrollOptions.wait) || 0);
@@ -326,6 +377,19 @@ export function createStickToBottom({
 
         const next = (): Promise<boolean> => {
           const promise = new Promise(requestAnimationFrame).then(() => {
+            // A newer call has taken the scroll, so this one stops driving it —
+            // and takes the animation it installed with it. Left behind, that
+            // record of a scroll which no longer runs is what the next call
+            // joins, and nothing would move again. The newer call owns the
+            // timing from here, so nothing is released here.
+            if (scrollId !== state.latestScrollId) {
+              if (state.animation?.scrollId === scrollId) {
+                state.animation = undefined;
+              }
+
+              return state.isAtBottom;
+            }
+
             if (!state.isAtBottom) {
               state.animation = undefined;
 
@@ -336,7 +400,12 @@ export function createStickToBottom({
             const tick = performance.now();
             const tickDelta =
               (tick - (state.lastTick ?? tick)) / SIXTY_FPS_INTERVAL_MS;
-            state.animation ||= { behavior, promise, ignoreEscapes };
+            state.animation ||= {
+              behavior,
+              promise,
+              ignoreEscapes,
+              scrollId,
+            };
 
             if (state.animation.behavior === behavior) {
               state.lastTick = tick;
@@ -404,9 +473,13 @@ export function createStickToBottom({
 
           return promise.then((result) => {
             requestAnimationFrame(() => {
-              if (!state.animation) {
+              // A scroll started in this frame keeps its own velocity and its
+              // protection against content growth, so only the newest call
+              // clears anything.
+              if (!state.animation && scrollId === state.latestScrollId) {
                 state.lastTick = undefined;
                 state.velocity = 0;
+                state.explicitScrolling = false;
               }
             });
 
@@ -419,8 +492,12 @@ export function createStickToBottom({
         }
 
         if (state.animation?.behavior === behavior) {
+          // The request that started this animation still owns the release
+          // frame, so joining it takes nothing.
           return state.animation.promise;
         }
+
+        scrollId = ++state.latestScrollId;
 
         return next();
       },
@@ -638,26 +715,47 @@ export function createStickToBottom({
         setIsNearBottom(state.isNearBottom);
 
         if (difference >= 0) {
-          /**
-           * If it's a positive resize, scroll to the bottom when
-           * we're already at the bottom.
-           */
-          const animation = mergeAnimations(
-            optionsRef.current,
-            previousHeight
-              ? optionsRef.current.resize
-              : optionsRef.current.initial
-          );
+          const autoScroll = optionsRef.current.autoScroll !== false;
 
-          scrollToBottom({
-            animation,
-            wait: true,
-            preserveScrollPosition: true,
-            duration:
-              animation === 'instant'
-                ? undefined
-                : RETAIN_ANIMATION_DURATION_MS,
-          });
+          if (!autoScroll && previousHeight !== undefined) {
+            /**
+             * Auto-scroll is off: content that grows after the initial layout
+             * stays below the viewport. Don't interrupt an explicit scroll
+             * (send, scroll-to-bottom button) that is still running; otherwise
+             * expose the scroll-to-bottom affordance.
+             */
+            if (!state.explicitScrolling) {
+              setEscapedFromLock(true);
+              setIsAtBottom(false);
+            }
+          } else {
+            /**
+             * If it's a positive resize, scroll to the bottom when we're
+             * already at the bottom. With auto-scroll off, the first layout is
+             * the only automatic scroll the reader gets, so it goes through
+             * even though nothing has scrolled yet — unless `initial` is off
+             * too: that leaves `isAtBottom` false, which is exactly the gate
+             * `preserveScrollPosition` respects.
+             */
+            const animation = mergeAnimations(
+              optionsRef.current,
+              previousHeight
+                ? optionsRef.current.resize
+                : optionsRef.current.initial
+            );
+            const forceToBottom =
+              !autoScroll && optionsRef.current.initial !== false;
+
+            scrollToBottom({
+              animation,
+              wait: true,
+              preserveScrollPosition: !forceToBottom,
+              duration:
+                animation === 'instant'
+                  ? undefined
+                  : RETAIN_ANIMATION_DURATION_MS,
+            });
+          }
         } else if (state.isNearBottom) {
           /**
            * Else if it's a negative resize, check if we're near the bottom

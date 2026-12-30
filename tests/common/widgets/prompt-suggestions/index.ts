@@ -1,11 +1,13 @@
 import { fakeAct, skippableDescribe } from '../../common';
 
 import { createOptionsTests } from './options';
+import { createQueueTests } from './queue';
 import { createTemplatesTests } from './templates';
 
 import type { TestOptions, TestSetup } from '../../common';
-import type { PromptSuggestionsConnectorParams } from 'instantsearch.js/es/connectors/prompt-suggestions/connectPromptSuggestions';
-import type { PromptSuggestionsWidget } from 'instantsearch.js/es/widgets/prompt-suggestions/prompt-suggestions';
+import type { Chat } from 'instantsearch-core/internal';
+import type { PromptSuggestionsConnectorParams } from 'instantsearch.js';
+import type { PromptSuggestionsWidget } from 'instantsearch.js';
 import type { PromptSuggestionsProps } from 'react-instantsearch';
 
 type JSBaseWidgetParams = Parameters<PromptSuggestionsWidget>[0];
@@ -14,8 +16,11 @@ type JSBaseWidgetParams = Parameters<PromptSuggestionsWidget>[0];
  * default: with no chat and no `onSuggestionClick` override the widget errors,
  * since a clicked suggestion has nowhere to go. Set it to `false` for a test
  * that passes its own `onSuggestionClick`, or one that asserts the error.
+ *
+ * `chat` passes a chat instance to the mounted `chat` widget instead of an
+ * `agentId`, so a test can drive its state (e.g. hold a reply open).
  */
-type ChatPresenceParams = { renderChat?: boolean };
+type ChatPresenceParams = { renderChat?: boolean; chat?: Chat<any> };
 
 export type JSPromptSuggestionsWidgetParams = Omit<
   JSBaseWidgetParams,
@@ -26,10 +31,26 @@ export type JSPromptSuggestionsWidgetParams = Omit<
 export type ReactPromptSuggestionsWidgetParams = PromptSuggestionsProps &
   ChatPresenceParams;
 
+/**
+ * Scoped slots for the Vue widget: `layout` owns the full markup, `header`
+ * replaces the default header.
+ */
+type PromptSuggestionsScopedSlots = {
+  layout?: (props: { suggestions: string[] }) => unknown;
+  header?: (props: unknown) => unknown;
+};
+
 type PromptSuggestionsWidgetParams = {
   javascript: JSPromptSuggestionsWidgetParams;
   react: ReactPromptSuggestionsWidgetParams;
-  vue: Record<string, never>;
+  /**
+   * The Vue widget takes the same props as the React one (`agentId`,
+   * `transport`, `onSuggestionClick`, …), plus `scopedSlots` for custom
+   * rendering.
+   */
+  vue?: ReactPromptSuggestionsWidgetParams & {
+    scopedSlots?: PromptSuggestionsScopedSlots;
+  };
 };
 
 declare module '../../common' {
@@ -59,6 +80,7 @@ export function createPromptSuggestionsWidgetTests(
     skippedTests,
     () => {
       createOptionsTests(setup, { act, skippedTests, flavor });
+      createQueueTests(setup, { act, skippedTests, flavor });
       createTemplatesTests(setup, { act, skippedTests, flavor });
     }
   );

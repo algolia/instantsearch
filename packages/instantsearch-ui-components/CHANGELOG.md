@@ -3,6 +3,94 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.0.1](https://github.com/algolia/instantsearch/compare/instantsearch-ui-components@1.0.0...instantsearch-ui-components@1.0.1) (2026-12-22)
+
+**Note:** Version bump only for package instantsearch-ui-components
+
+
+
+
+
+# [1.0.0](https://github.com/algolia/instantsearch/compare/instantsearch-ui-components@0.48.0...instantsearch-ui-components@1.0.0) (2026-12-14)
+
+
+### Bug Fixes
+
+* **chat:** queue entry-point messages while a reply runs ([#7482](https://github.com/algolia/instantsearch/issues/7482)) ([72dedce](https://github.com/algolia/instantsearch/commit/72dedce66369b30ce84da43ca97829f0b499caa6))
+* **widgets:** remove deprecated autocomplete aliases and chat shims ([1560e90](https://github.com/algolia/instantsearch/commit/1560e90a5595492a3d1047beee9ba19704694981))
+* **widgets:** remove filter suggestions ([4f485cb](https://github.com/algolia/instantsearch/commit/4f485cb3081ecef2f9724ee88156702e72112721))
+
+
+### chore
+
+* introduce instantsearch-core ([#7018](https://github.com/algolia/instantsearch/issues/7018)) ([53f37db](https://github.com/algolia/instantsearch/commit/53f37dba5965149f76ef24b1857760d6c1c41f12))
+
+
+### Code Refactoring
+
+* **core:** replace IE11 polyfills with native methods ([#7399](https://github.com/algolia/instantsearch/issues/7399)) ([55e383d](https://github.com/algolia/instantsearch/commit/55e383df70a2b4d408de0b03f242674055ed8e92))
+* **hits:** share the default hit component across flavors ([#7411](https://github.com/algolia/instantsearch/issues/7411)) ([3a254ba](https://github.com/algolia/instantsearch/commit/3a254ba6518710bb1e4bcd7d265e6f75cee0ac91))
+* **stats:** render the shared Stats markup in every flavor ([#7451](https://github.com/algolia/instantsearch/issues/7451)) ([08cb7d6](https://github.com/algolia/instantsearch/commit/08cb7d6fb02bc3a8784b873f04a322aa37b35037))
+
+
+### Features
+
+* **chat:** adopt the shared chat components in Vue ([#7412](https://github.com/algolia/instantsearch/issues/7412)) ([47a4954](https://github.com/algolia/instantsearch/commit/47a495431d4661c9bccc0e13d950f354f191c359)), closes [#7425](https://github.com/algolia/instantsearch/issues/7425)
+* **ui-components:** shared factories for the classic refinement widgets ([#7413](https://github.com/algolia/instantsearch/issues/7413)) ([da4efad](https://github.com/algolia/instantsearch/commit/da4efad02c2fd3618eb9d07e96a89d49df28235e))
+
+
+### BREAKING CHANGES
+
+* `find`, `findIndex` and `isFiniteNumber` are no longer exported from `instantsearch-core`. Use `Array.prototype.find`, `Array.prototype.findIndex` and `Number.isFinite` instead.
+
+* `EXPERIMENTAL_autocomplete` (instantsearch.js) and `EXPERIMENTAL_Autocomplete` (React InstantSearch) are removed; use `autocomplete` and `Autocomplete`. Chat tool `layout` templates and the `empty` template now only receive a `context` object; the deprecated root props (`message`, `status`, `onClose`, `sendMessage`, `setInput`), `ChatEmptyProps` and the `DisplayResultsToolType` export are removed.
+
+* the filterSuggestions widget, connectFilterSuggestions, useFilterSuggestions and FilterSuggestions no longer exist, with no replacement. If you use TypeScript, also remove the `FilterSuggestions*` and `Suggestion` types.
+
+* instantsearch.js no longer exposes the modules that moved to instantsearch-core at their old deep paths (`instantsearch.js/es/connectors/<name>/connect<Name>`, `es/lib/utils/*`, `es/lib/chat`, `es/lib/ai-lite`, `es/lib/tasks`, `es/lib/infiniteHitsCache`, `es/middlewares`, and the type modules under `es/types`). Import them from `instantsearch.js` instead. instantsearch-ui-components no longer re-exports the chat types and helpers that moved to core (`find`, `startsWith`, `addAbsolutePosition`, `collectChatRecords`, `getPromptSuggestionHits`, `ChatState`, ...). These helpers aren't public API in v5: copy their code into your project. `UIMessage` is still exported as a type from `instantsearch.js`.
+
+
+
+
+
+
+# [0.48.0](https://github.com/algolia/instantsearch/compare/instantsearch-ui-components@0.47.0...instantsearch-ui-components@0.48.0) (2026-12-14)
+
+
+### Bug Fixes
+
+* **autocomplete:** dedupe recent searches case-insensitively ([#7489](https://github.com/algolia/instantsearch/issues/7489)) ([4fa568c](https://github.com/algolia/instantsearch/commit/4fa568c8c22af15442792f22c7978285b58c00c0))
+* **autocomplete:** match recent searches case-insensitively ([#7483](https://github.com/algolia/instantsearch/issues/7483)) ([b4fd631](https://github.com/algolia/instantsearch/commit/b4fd63192728f440a779cf8e708a02cb434fea49))
+* **chat:** handle both shortcut decline codes ([#7485](https://github.com/algolia/instantsearch/issues/7485)) ([5a7389c](https://github.com/algolia/instantsearch/commit/5a7389c184d177737b155d1f9f3bb41884a97746))
+* **recommend:** fix issues shared by the Recommend widgets ([#7496](https://github.com/algolia/instantsearch/issues/7496)) ([f4e6b0f](https://github.com/algolia/instantsearch/commit/f4e6b0fe557f5569f4e95868adfeb29a5f86f0a0))
+
+
+### Features
+
+* **recommend:** add Recommended-For-You JS widget ([#7493](https://github.com/algolia/instantsearch/issues/7493)) ([77421f4](https://github.com/algolia/instantsearch/commit/77421f44d4576b4cb296ef7ce0ca3d893a6e2ad1))
+
+
+
+
+
+# [0.47.0](https://github.com/algolia/instantsearch/compare/instantsearch-ui-components@0.46.1...instantsearch-ui-components@0.47.0) (2026-12-08)
+
+
+### Bug Fixes
+
+* **autocomplete:** navigate to the search page on free-text submission ([#7473](https://github.com/algolia/instantsearch/issues/7473)) ([dd6b60d](https://github.com/algolia/instantsearch/commit/dd6b60defc81db66c1c39bd083fdd02d72001fe7))
+
+
+### Features
+
+* **chat:** expose stick-to-bottom scroll options ([#7471](https://github.com/algolia/instantsearch/issues/7471)) ([65658c8](https://github.com/algolia/instantsearch/commit/65658c8e516982215c149203a76931c2146b37fc))
+* **chat:** show a declined shortcut in the chat ([#7466](https://github.com/algolia/instantsearch/issues/7466)) ([a000c0d](https://github.com/algolia/instantsearch/commit/a000c0d2632b49749895d394c651f485dfef441e))
+* **chat:** show queued messages and queue sends while a reply runs ([#7462](https://github.com/algolia/instantsearch/issues/7462)) ([da834a6](https://github.com/algolia/instantsearch/commit/da834a6358b0fd69493ab4289a480b08dfc5898f))
+
+
+
+
+
 ## [0.46.1](https://github.com/algolia/instantsearch/compare/instantsearch-ui-components@0.46.0...instantsearch-ui-components@0.46.1) (2026-11-17)
 
 **Note:** Version bump only for package instantsearch-ui-components
@@ -16,13 +104,13 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes
 
-* **chat:** keep the place when scrolling up with the keyboard while a reply streams [FX-4080] ([#7336](https://github.com/algolia/instantsearch/issues/7336)) ([913e83b](https://github.com/algolia/instantsearch/commit/913e83b453ba6ca183da4fc6ab45f225cfa21b5f))
-* **chat:** type provider metadata as JSON so messages fit AI SDK types [FX-4077] ([#7352](https://github.com/algolia/instantsearch/issues/7352)) ([d5fd7bb](https://github.com/algolia/instantsearch/commit/d5fd7bb282f394bc9ce4ccd7a4f5e1b429dd9417))
+* **chat:** keep the place when scrolling up with the keyboard while a reply streams ([#7336](https://github.com/algolia/instantsearch/issues/7336)) ([913e83b](https://github.com/algolia/instantsearch/commit/913e83b453ba6ca183da4fc6ab45f225cfa21b5f))
+* **chat:** type provider metadata as JSON so messages fit AI SDK types ([#7352](https://github.com/algolia/instantsearch/issues/7352)) ([d5fd7bb](https://github.com/algolia/instantsearch/commit/d5fd7bb282f394bc9ce4ccd7a4f5e1b429dd9417))
 
 
 ### Features
 
-* **autocomplete:** add submitTarget option to keep queries in the autocomplete [FX-4090] ([#7372](https://github.com/algolia/instantsearch/issues/7372)) ([8a54a31](https://github.com/algolia/instantsearch/commit/8a54a31f58abae4e4bc835fd4e382ea01e49c6d6))
+* **autocomplete:** add submitTarget option to keep queries in the autocomplete ([#7372](https://github.com/algolia/instantsearch/issues/7372)) ([8a54a31](https://github.com/algolia/instantsearch/commit/8a54a31f58abae4e4bc835fd4e382ea01e49c6d6))
 
 
 
@@ -33,11 +121,11 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes
 
-* **chat:** don't send on Enter when the page already handled the key [FX-4055] ([#7327](https://github.com/algolia/instantsearch/issues/7327)) ([ee2f8de](https://github.com/algolia/instantsearch/commit/ee2f8de2bd2e2526b1922ed74bbefb7ddf537815))
-* **chat:** don't send when Enter confirms an accent or IME text [FX-4054] ([#7329](https://github.com/algolia/instantsearch/issues/7329)) ([4dc32e8](https://github.com/algolia/instantsearch/commit/4dc32e87beb315eece06639109eb58942bdc4236))
-* **chat:** end bare URLs where CJK text starts [FX-4061] ([#7321](https://github.com/algolia/instantsearch/issues/7321)) ([437ab83](https://github.com/algolia/instantsearch/commit/437ab83992020e2214c1e761e5f8be5e1c1b52a5))
+* **chat:** don't send on Enter when the page already handled the key ([#7327](https://github.com/algolia/instantsearch/issues/7327)) ([ee2f8de](https://github.com/algolia/instantsearch/commit/ee2f8de2bd2e2526b1922ed74bbefb7ddf537815))
+* **chat:** don't send when Enter confirms an accent or IME text ([#7329](https://github.com/algolia/instantsearch/issues/7329)) ([4dc32e8](https://github.com/algolia/instantsearch/commit/4dc32e87beb315eece06639109eb58942bdc4236))
+* **chat:** end bare URLs where CJK text starts ([#7321](https://github.com/algolia/instantsearch/issues/7321)) ([437ab83](https://github.com/algolia/instantsearch/commit/437ab83992020e2214c1e761e5f8be5e1c1b52a5))
 * **chat:** hide decorative icons from screen readers ([#7330](https://github.com/algolia/instantsearch/issues/7330)) ([f2ee627](https://github.com/algolia/instantsearch/commit/f2ee62716f621237902df4e310039e1ccd6b6aab))
-* **chat:** hide half-written markdown while a reply streams [FX-4059] ([#7346](https://github.com/algolia/instantsearch/issues/7346)) ([b482aa9](https://github.com/algolia/instantsearch/commit/b482aa998a06257d0361da0e91c57137100161a1))
+* **chat:** hide half-written markdown while a reply streams ([#7346](https://github.com/algolia/instantsearch/issues/7346)) ([b482aa9](https://github.com/algolia/instantsearch/commit/b482aa998a06257d0361da0e91c57137100161a1))
 
 
 ### Features
@@ -53,7 +141,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes
 
-* **chat:** keep the scroll position when the chat is hidden and shown again [FX-4058] ([#7322](https://github.com/algolia/instantsearch/issues/7322)) ([a3484e1](https://github.com/algolia/instantsearch/commit/a3484e1b32f663be6ab36bdccbd47d7a3109e9bf))
+* **chat:** keep the scroll position when the chat is hidden and shown again ([#7322](https://github.com/algolia/instantsearch/issues/7322)) ([a3484e1](https://github.com/algolia/instantsearch/commit/a3484e1b32f663be6ab36bdccbd47d7a3109e9bf))
 * **compareBar:** keep focus in the bar after removing an item ([#7303](https://github.com/algolia/instantsearch/issues/7303)) ([ac71f2e](https://github.com/algolia/instantsearch/commit/ac71f2e0dd28e5b9275432be5433d7b00f606122))
 * **compareBar:** render the title as a heading ([#7301](https://github.com/algolia/instantsearch/issues/7301)) ([0d5c338](https://github.com/algolia/instantsearch/commit/0d5c338cc0ae48b3b0d323835ca64b71bfd7ced6))
 
@@ -108,7 +196,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes
 
-* **chat:** Grouped Results renaming follow up [FX-4013] ([#7245](https://github.com/algolia/instantsearch/issues/7245)) ([9471c07](https://github.com/algolia/instantsearch/commit/9471c078b8c34dc6d87caf4fcbbb65e6b27da8cb))
+* **chat:** Grouped Results renaming follow up ([#7245](https://github.com/algolia/instantsearch/issues/7245)) ([9471c07](https://github.com/algolia/instantsearch/commit/9471c078b8c34dc6d87caf4fcbbb65e6b27da8cb))
 
 
 ### Features

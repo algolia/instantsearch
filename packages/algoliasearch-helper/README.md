@@ -2,6 +2,8 @@ _Coming from V1 (or js client v2)?_ Read the [migration guide](https://github.co
 
 _Coming from V2?_ Read the [migration guide](https://github.com/algolia/algoliasearch-helper-js/wiki/Migration-guide-:-V2-to-V3) to the new version of the Helper.
 
+_Coming from V3?_ Read the [migration guide](https://community.algolia.com/algoliasearch-helper-js/upgrade.html#upgrade-to-version-4) to the new version of the Helper.
+
 **The JavaScript helper is an advanced library we provide to our users. If you are looking to build a complete search interface, we recommend you to use [InstantSearch](https://www.algolia.com/doc/guides/building-search-ui/what-is-instantsearch/js/). If you want to build an autocomplete menu, see [Autocomplete](https://github.com/algolia/autocomplete).**
 
 # algoliasearch-helper
@@ -27,7 +29,6 @@ This module is the companion of the [algolia/algoliasearch-client-javascript](ht
 - [Features](#features)
 - [Examples](#examples)
   - [Vanilla JavaScript](#vanilla-javascript)
-  - [AngularJS module](#angularjs-module)
 - [Helper cheatsheet](#helper-cheatsheet)
   - [Add the helper in your project](#add-the-helper-in-your-project)
   - [Regular `<script>` tag](#regular-script-tag)
@@ -61,10 +62,10 @@ This module is the companion of the [algolia/algoliasearch-client-javascript](ht
 
 ### Vanilla JavaScript
 
-A small example that uses Browserify to manage modules.
+A small example that uses Browserify to manage modules. This example uses the `algoliasearch` v5 client; with v4, use `var algoliasearch = require('algoliasearch');` instead.
 
 ```js
-var algoliasearch = require('algoliasearch');
+var { algoliasearch } = require('algoliasearch');
 var algoliasearchHelper = require('algoliasearch-helper');
 
 var client = algoliasearch('appId', 'apiKey');
@@ -89,42 +90,6 @@ helper.search();
 
 See more examples in the [examples folder](examples/)
 
-### AngularJS module
-
-```js
-<script src="https://cdn.jsdelivr.net/algoliasearch/3/algoliasearch.angular.js"></script>
-<script src="dist/algoliasearch.helper.min.js"></script>
-
-<script type="text/javascript">
-angular.module('searchApp', ['ngSanitize', 'algoliasearch'])
-.controller('searchController', ['$scope', '$sce', 'algolia', function($scope, $sce, algolia) {
-  var algolia = algolia.Client('applicationId', 'apiKey');
-  $scope.q = '';
-  $scope.content = null;
-  $scope.helper = algoliasearchHelper(algolia, 'indexName', {
-    facets: ['type', 'shipping'],
-    disjunctiveFacets: ['category', 'manufacturer'],
-    hitsPerPage: 5,
-  });
-  $scope.helper.on('result', function(event) {
-    $scope.$apply(function() {
-      $scope.content = event.results;
-    });
-  });
-  $scope.toggleRefine = function($event, facet, value) {
-    $event.preventDefault();
-    $scope.helper.toggleRefine(facet, value).search();
-  };
-  $scope.$watch('q', function(q) {
-    $scope.helper.setQuery(q).search();
-  });
-  $scope.helper.search();
-}]);
-</script>
-```
-
-You can see the full [Angular example here](https://codepen.io/Algolia/pen/PzZobK)
-
 ## Helper cheatsheet
 
 [There is also a complete JSDoc](https://community.algolia.com/algoliasearch-helper-js/reference.html)
@@ -135,7 +100,7 @@ You can see the full [Angular example here](https://codepen.io/Algolia/pen/PzZob
 
 Use our [jsDelivr](http://www.jsdelivr.com/) build:
 
-`<script src="https://cdn.jsdelivr.net/algoliasearch.helper/2/algoliasearch.helper.min.js"></script>`
+`<script src="https://cdn.jsdelivr.net/npm/algoliasearch-helper@4/dist/algoliasearch.helper.min.js"></script>`
 
 ### With npm
 
@@ -732,21 +697,6 @@ Sometime it's convenient to reuse the current search parameters with small chang
 
 In the following, we are using `searchOnce` to fetch only a single element using all the other parameters already set in the search parameters.
 
-#### Using searchOnce with a callback
-
-```js
-var state = helper.searchOnce(
-  { hitsPerPage: 1 },
-  function (error, content, state) {
-    // if an error occured it will be passed in error, otherwise its value is null
-    // content contains the results formatted as a SearchResults
-    // state is the instance of SearchParameters used for this search
-  }
-);
-```
-
-#### Using searchOnce with a promise
-
 ```js
 var state1 = helper.searchOnce({ hitsPerPage: 1 }).then(function (res) {
   // res contains
@@ -1328,4 +1278,4 @@ Here is an example of a result object you get with the `result` event.
 
 ## Browser support
 
-This project works on any [ES5](https://en.wikipedia.org/wiki/ECMAScript#5th_Edition) browser, basically >= IE9+.
+We support Chrome 87 or later, Firefox 78 or later, and Safari 14 or later. Edge uses the Chromium version of Chrome.

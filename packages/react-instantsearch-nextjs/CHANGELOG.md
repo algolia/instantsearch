@@ -3,6 +3,70 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.0.1](https://github.com/algolia/instantsearch/compare/react-instantsearch-nextjs@2.0.0...react-instantsearch-nextjs@2.0.1) (2026-12-22)
+
+**Note:** Version bump only for package react-instantsearch-nextjs
+
+
+
+
+
+# [2.0.0](https://github.com/algolia/instantsearch/compare/react-instantsearch-nextjs@1.5.0...react-instantsearch-nextjs@2.0.0) (2026-12-14)
+
+
+### Bug Fixes
+
+* **instantsearch:** make search.helper the helper that sends the requests ([#7392](https://github.com/algolia/instantsearch/issues/7392)) ([8328ec9](https://github.com/algolia/instantsearch/commit/8328ec9884e56878e91475ca9769e33253b35966)), closes [#6516](https://github.com/algolia/instantsearch/issues/6516)
+* **widgets:** remove deprecated autocomplete aliases and chat shims ([1560e90](https://github.com/algolia/instantsearch/commit/1560e90a5595492a3d1047beee9ba19704694981))
+
+
+### chore
+
+* introduce instantsearch-core ([#7018](https://github.com/algolia/instantsearch/issues/7018)) ([53f37db](https://github.com/algolia/instantsearch/commit/53f37dba5965149f76ef24b1857760d6c1c41f12))
+
+
+### Features
+
+* drop ie11 support ([#7113](https://github.com/algolia/instantsearch/issues/7113)) ([a616450](https://github.com/algolia/instantsearch/commit/a616450eccd621665b17c844c1972570e07e0d8d))
+
+
+### BREAKING CHANGES
+
+* `search.mainHelper` is removed, and `search.helper` is now the helper that sends the requests, which `search.mainHelper` was. Replace `search.mainHelper` with `search.helper`, and use `search.mainIndex.getHelper()` where you read the state or the results of the main index from `search.helper`.
+
+* `EXPERIMENTAL_autocomplete` (instantsearch.js) and `EXPERIMENTAL_Autocomplete` (React InstantSearch) are removed; use `autocomplete` and `Autocomplete`. Chat `layoutComponent` and `emptyComponent` now only receive a `context` prop; the deprecated root props (`message`, `messages`, `status`, `onClose`, `addToolResult`, `applyFilters`, `sendEvent`, `sendMessage`, `setInput`), `ChatEmptyProps` and the `DisplayResultsToolType` export are removed.
+
+* instantsearch.js no longer exposes the modules that moved to instantsearch-core at their old deep paths (`instantsearch.js/es/connectors/<name>/connect<Name>`, `es/lib/utils/*`, `es/lib/chat`, `es/lib/ai-lite`, `es/lib/tasks`, `es/lib/infiniteHitsCache`, `es/middlewares`, and the type modules under `es/types`). Import them from `instantsearch.js` instead. instantsearch-ui-components no longer re-exports the chat types and helpers that moved to core (`find`, `startsWith`, `addAbsolutePosition`, `collectChatRecords`, `getPromptSuggestionHits`, `ChatState`, ...). These helpers aren't public API in v5: copy their code into your project. `UIMessage` is still exported as a type from `instantsearch.js`.
+
+
+
+
+
+
+# [1.5.0](https://github.com/algolia/instantsearch/compare/react-instantsearch-nextjs@1.4.18...react-instantsearch-nextjs@1.5.0) (2026-12-14)
+
+
+### Bug Fixes
+
+* **recommend:** hydrate Recommend widgets with InstantSearchNext ([#7487](https://github.com/algolia/instantsearch/issues/7487)) ([6f55651](https://github.com/algolia/instantsearch/commit/6f55651faa60d707708cee489b6afa985972add2))
+
+
+### Features
+
+* **recommend:** add Recommended-For-You connector ([#7492](https://github.com/algolia/instantsearch/issues/7492)) ([781d33e](https://github.com/algolia/instantsearch/commit/781d33e4ff72c5f7c5c7252ba33530b72f04d36a))
+
+
+
+
+
+## [1.4.18](https://github.com/algolia/instantsearch/compare/react-instantsearch-nextjs@1.4.17...react-instantsearch-nextjs@1.4.18) (2026-12-08)
+
+**Note:** Version bump only for package react-instantsearch-nextjs
+
+
+
+
+
 ## [1.4.17](https://github.com/algolia/instantsearch/compare/react-instantsearch-nextjs@1.4.16...react-instantsearch-nextjs@1.4.17) (2026-11-17)
 
 **Note:** Version bump only for package react-instantsearch-nextjs

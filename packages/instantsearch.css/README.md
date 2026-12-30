@@ -60,7 +60,7 @@ If you don't need a theme, you can still use the [reset styles](src/themes/reset
 
 ## Browser support
 
-We support the **last two versions of major browsers** (Chrome, Edge, Firefox, Safari).
+We support Chrome 87 or later, Firefox 78 or later, and Safari 14 or later. Edge uses the Chromium version of Chrome.
 
 ## Implemented versions
 
@@ -68,9 +68,9 @@ InstantSearch.css is a living standard. This table tracks down the version imple
 
 | Project             | Version |
 | ------------------- | ------- |
-| InstantSearch.js    | 7       |
-| React InstantSearch | 7       |
-| Vue InstantSearch   | 7       |
+| InstantSearch.js    | 9       |
+| React InstantSearch | 9       |
+| Vue InstantSearch   | 9       |
 
 ## Contributing
 

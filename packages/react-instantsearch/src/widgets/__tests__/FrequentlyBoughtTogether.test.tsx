@@ -139,6 +139,46 @@ describe('FrequentlyBoughtTogether', () => {
     });
   });
 
+  test('keeps a custom layout mounted across renders', async () => {
+    const client = createRecommendSearchClient({
+      minimal: true,
+    });
+    const itemComponent = ({ item }: { item: { objectID: string } }) => (
+      <p>{item.objectID}</p>
+    );
+    const { container, rerender } = render(
+      <InstantSearchTestWrapper searchClient={client}>
+        <FrequentlyBoughtTogether
+          objectIDs={['1']}
+          itemComponent={itemComponent}
+          layoutComponent={Carousel}
+          translations={{ title: 'First' }}
+        />
+      </InstantSearchTestWrapper>
+    );
+
+    await waitFor(() => {
+      expect(container.querySelector('.ais-Carousel')).not.toBeNull();
+    });
+    const carousel = container.querySelector('.ais-Carousel');
+
+    rerender(
+      <InstantSearchTestWrapper searchClient={client}>
+        <FrequentlyBoughtTogether
+          objectIDs={['1']}
+          itemComponent={itemComponent}
+          layoutComponent={Carousel}
+          translations={{ title: 'Second' }}
+        />
+      </InstantSearchTestWrapper>
+    );
+
+    expect(
+      container.querySelector('.ais-FrequentlyBoughtTogether-title')
+    ).toHaveTextContent('Second');
+    expect(container.querySelector('.ais-Carousel')).toBe(carousel);
+  });
+
   test('renders Carousel as a layout component', async () => {
     const client = createRecommendSearchClient({
       minimal: true,
@@ -302,7 +342,7 @@ describe('FrequentlyBoughtTogether', () => {
             class="ais-Carousel ROOT"
           >
             <button
-              aria-controls="ais-Carousel-1"
+              aria-controls="ais-Carousel-0"
               aria-label="PREVIOUS_BUTTON_LABEL"
               class="ais-Carousel-navigation NAVIGATION ais-Carousel-navigation--previous NAVIGATION_PREVIOUS"
               hidden=""
@@ -317,7 +357,7 @@ describe('FrequentlyBoughtTogether', () => {
               aria-live="polite"
               aria-roledescription="carousel"
               class="ais-Carousel-list LIST ais-FrequentlyBoughtTogether-list"
-              id="ais-Carousel-1"
+              id="ais-Carousel-0"
               tabindex="0"
             >
               <li
@@ -340,7 +380,7 @@ describe('FrequentlyBoughtTogether', () => {
               </li>
             </ol>
             <button
-              aria-controls="ais-Carousel-1"
+              aria-controls="ais-Carousel-0"
               aria-label="NEXT_BUTTON_LABEL"
               class="ais-Carousel-navigation NAVIGATION ais-Carousel-navigation--next NAVIGATION_NEXT"
               title="NEXT_BUTTON_TITLE"

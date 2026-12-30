@@ -96,7 +96,7 @@ Can be leveraged to display instructions to run the app.
   name: 'app-name',
   path: '/dev/app-name',
   template: 'InstantSearch.js',
-  libraryVersion: '2.9.0',
+  libraryVersion: '5.0.0',
   appId: 'APP_ID',
   apiKey: 'API_KEY',
   indexName: 'INDEX_NAME',
@@ -114,7 +114,7 @@ By default, the `build` task supports the [Handlebars](https://handlebarsjs.com)
 
 ```handlebars
 import React, { Component } from 'react';
-import algoliasearch from 'algoliasearch/lite';
+import { liteClient as algoliasearch } from 'algoliasearch/lite';
 import {
   InstantSearch,
   Hits,
@@ -122,7 +122,7 @@ import {
   {{#if attributesToDisplay}}
   Highlight,
   {{/if}}
-} from 'react-instantsearch-dom';
+} from 'react-instantsearch';
 
 const searchClient = algoliasearch(
   '{{appId}}',

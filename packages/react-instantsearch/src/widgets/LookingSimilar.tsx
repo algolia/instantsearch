@@ -2,11 +2,11 @@ import { createLookingSimilarComponent } from 'instantsearch-ui-components';
 import React, { createElement, Fragment, useMemo } from 'react';
 import { useLookingSimilar, useInstantSearch } from 'react-instantsearch-core';
 
+import type { Hit, BaseHit } from 'instantsearch-core';
 import type {
   LookingSimilarProps as LookingSimilarPropsUiComponentProps,
   Pragma,
 } from 'instantsearch-ui-components';
-import type { Hit, BaseHit } from 'instantsearch.js';
 import type { UseLookingSimilarProps } from 'react-instantsearch-core';
 
 type UiProps<THit extends BaseHit> = Pick<
@@ -42,7 +42,6 @@ export function LookingSimilar<THit extends BaseHit = BaseHit>({
   threshold,
   queryParameters,
   fallbackParameters,
-  escapeHTML,
   transformItems,
   itemComponent,
   headerComponent,
@@ -58,22 +57,27 @@ export function LookingSimilar<THit extends BaseHit = BaseHit>({
       threshold,
       queryParameters,
       fallbackParameters,
-      escapeHTML,
       transformItems,
     },
     { $$widgetType: 'ais.lookingSimilar' }
   );
 
-  const layout: typeof layoutComponent = layoutComponent
-    ? (layoutProps) =>
-        layoutComponent({
-          ...layoutProps,
-          classNames: {
-            list: layoutProps.classNames.list,
-            item: layoutProps.classNames.item,
-          },
-        })
-    : undefined;
+  // Memoized: a new function each render would be a new component type, and
+  // React would remount the layout, losing a carousel's scroll position.
+  const layout: typeof layoutComponent = useMemo(
+    () =>
+      layoutComponent
+        ? (layoutProps) =>
+            layoutComponent({
+              ...layoutProps,
+              classNames: {
+                list: layoutProps.classNames.list,
+                item: layoutProps.classNames.item,
+              },
+            })
+        : undefined,
+    [layoutComponent]
+  );
 
   const _itemComponent: typeof itemComponent = useMemo(
     () =>

@@ -15,7 +15,7 @@ import type {
   UiState,
   Widget,
   WidgetDescription,
-} from 'instantsearch.js';
+} from 'instantsearch-core';
 
 export type AdditionalWidgetProperties = Partial<Widget<WidgetDescription>> & {
   skipSuspense?: boolean;
@@ -46,6 +46,9 @@ export function useConnector<
     null
   );
   const previousStatusRef = useRef(search.status);
+  // Strict Mode calls the `useState` initializer twice, so the widget keeps
+  // the server Recommend results slot it took the first time.
+  const recommendIdxRef = useRef<number | null>(null);
 
   const widget = useMemo(() => {
     const createWidget = connector(
@@ -118,6 +121,14 @@ export function useConnector<
         helper.state;
       const { results, scopedResults, recommendResults } =
         getIndexSearchResults(parentIndex);
+      if (
+        widget.dependsOn === 'recommend' &&
+        recommendResults &&
+        ssrContext &&
+        recommendIdxRef.current === null
+      ) {
+        recommendIdxRef.current = ssrContext.recommendIdx.current++;
+      }
 
       // We get the widget render state by providing the same parameters as
       // InstantSearch provides to the widget's `render` method.
@@ -126,20 +137,21 @@ export function useConnector<
         helper,
         parent: parentIndex,
         instantSearchInstance: search,
+        // Without Recommend results, a Recommend widget gets none rather than
+        // the search results: a RecommendedForYou query held back for lack of
+        // a user token would otherwise render the search hits.
         results:
-          widget.dependsOn === 'recommend' && recommendResults && ssrContext
-            ? (recommendResults[
-                ssrContext.recommendIdx.current++
-              ] as unknown as SearchResults)
+          widget.dependsOn === 'recommend'
+            ? recommendResults && ssrContext
+              ? (recommendResults[
+                  recommendIdxRef.current!
+                ] as unknown as SearchResults)
+              : null
             : results,
         scopedResults,
         state: helper.state,
         renderState: search.renderState,
-        templatesConfig: search.templatesConfig,
         createURL: parentIndex.createURL,
-        searchMetadata: {
-          isSearchStalled: search.status === 'stalled',
-        },
         status: search.status,
         error: search.error,
       });

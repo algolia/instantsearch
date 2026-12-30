@@ -14,7 +14,7 @@ import React from 'react';
 import { InfiniteHits } from '../InfiniteHits';
 
 import type { MockSearchClient } from '@instantsearch/mocks';
-import type { AlgoliaHit } from 'instantsearch.js';
+import type { AlgoliaHit } from 'instantsearch-core';
 
 type CustomHit = { somethingSpecial: string };
 
@@ -57,8 +57,7 @@ function getSearchClient(withBannerWidget = false) {
                 nbPages: 10,
                 hitsPerPage,
                 index: request.indexName,
-                // @TODO: remove once algoliasearch js client has been updated
-                // @ts-expect-error
+                // @ts-ignore v4 client types have no banner widgets in renderingContent
                 renderingContent: withBannerWidget
                   ? bannerWidgetRenderingContent
                   : undefined,
@@ -283,32 +282,29 @@ describe('InfiniteHits', () => {
               <li
                 class="ais-InfiniteHits-item"
               >
-                <div
-                  style="word-break: break-all;"
-                >
-                  {"objectID":"0","somethingSpecial":"a","__position":1}
-                  …
-                </div>
+                {
+            "objectID": "0",
+            "somethingSpecial": "a",
+            "__position": 1
+          }
               </li>
               <li
                 class="ais-InfiniteHits-item"
               >
-                <div
-                  style="word-break: break-all;"
-                >
-                  {"objectID":"1","somethingSpecial":"b","__position":2}
-                  …
-                </div>
+                {
+            "objectID": "1",
+            "somethingSpecial": "b",
+            "__position": 2
+          }
               </li>
               <li
                 class="ais-InfiniteHits-item"
               >
-                <div
-                  style="word-break: break-all;"
-                >
-                  {"objectID":"2","somethingSpecial":"c","__position":3}
-                  …
-                </div>
+                {
+            "objectID": "2",
+            "somethingSpecial": "c",
+            "__position": 3
+          }
               </li>
             </ol>
             <button

@@ -12,9 +12,9 @@ import {
   type TaskRunnerOptions,
   type TaskTransport,
   type TaskTransportOptions,
-} from 'instantsearch.js/es/lib/tasks';
+} from 'instantsearch-core';
 
-import type { TaskConnectorParams } from 'instantsearch.js/es/connectors/task/connectTask';
+import type { TaskConnectorParams } from 'instantsearch-core';
 
 describe('tasks public types', () => {
   it('supports default, custom, prepared, and combined agent configuration', () => {

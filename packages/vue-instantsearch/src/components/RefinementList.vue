@@ -1,101 +1,25 @@
-<template>
-  <div
-    :class="[suit(), items.length === 0 && suit('', 'noRefinement')]"
-    v-if="state"
-  >
-    <slot
-      :items="items"
-      :refine="refine"
-      :search-for-items="state.searchForItems"
-      :search-for-items-query="searchForFacetValuesQuery"
-      :toggle-show-more="toggleShowMore"
-      :can-toggle-show-more="state.canToggleShowMore"
-      :is-showing-more="state.isShowingMore"
-      :createURL="state.createURL"
-      :is-from-search="state.isFromSearch"
-      :can-refine="state.canRefine"
-      :send-event="state.sendEvent"
-    >
-      <div :class="suit('searchBox')" v-if="searchable">
-        <search-input
-          v-model="searchForFacetValues"
-          :show-loading-indicator="true"
-          :placeholder="searchablePlaceholder"
-          :class-names="classNames"
-        />
-      </div>
-      <slot
-        name="noResults"
-        :query="searchForFacetValues"
-        v-if="state.isFromSearch && items.length === 0"
-      >
-        <div :class="suit('noResults')">No results.</div>
-      </slot>
-      <ul v-if="items.length > 0" :class="suit('list')">
-        <li
-          :class="[suit('item'), item.isRefined && suit('item', 'selected')]"
-          v-for="item in items"
-          :key="item.value"
-        >
-          <slot
-            name="item"
-            :item="item"
-            :refine="refine"
-            :createURL="state.createURL"
-          >
-            <label :class="suit('label')">
-              <input
-                :class="suit('checkbox')"
-                type="checkbox"
-                :value="item.value"
-                :checked="item.isRefined"
-                @change="refine(item.value)"
-              />
-              <span v-if="searchable" :class="suit('labelText')">
-                <ais-highlight attribute="item" :hit="item" />
-              </span>
-              <span v-else :class="suit('labelText')">{{ item.label }}</span>
-              <span :class="suit('count')">{{ item.count }}</span>
-            </label>
-          </slot>
-        </li>
-      </ul>
-      <button
-        :class="[
-          suit('showMore'),
-          {
-            [suit('showMore', 'disabled')]: !state.canToggleShowMore,
-          },
-        ]"
-        @click="toggleShowMore"
-        v-if="showMore"
-        :disabled="!state.canToggleShowMore"
-        :aria-expanded="state.isShowingMore ? 'true' : 'false'"
-        :aria-label="showMoreButtonLabel"
-      >
-        <slot name="showMoreLabel" :is-showing-more="state.isShowingMore">
-          Show {{ state.isShowingMore ? 'less' : 'more' }}
-        </slot>
-      </button>
-    </slot>
-  </div>
-</template>
-
 <script>
-import { connectRefinementList } from 'instantsearch.js/es/connectors/index';
+import { connectRefinementList } from 'instantsearch-core';
+import {
+  createRefinementListComponent,
+  createSearchBoxComponent,
+} from 'instantsearch-ui-components';
 
 import { createPanelConsumerMixin } from '../mixins/panel';
 import { createSuitMixin } from '../mixins/suit';
 import { createWidgetMixin } from '../mixins/widget';
-
-import AisHighlight from './Highlight.vue';
-import SearchInput from './SearchInput.vue';
+import { getSearchBoxClassNames } from '../util/searchBoxClassNames';
+import {
+  Fragment,
+  getScopedSlot,
+  renderReactCompat,
+  renderScopedSlot,
+} from '../util/vue-compat';
 
 const noop = () => {};
 
 export default {
   name: 'AisRefinementList',
-  components: { SearchInput, AisHighlight },
   mixins: [
     createSuitMixin({ name: 'RefinementList' }),
     createWidgetMixin(
@@ -160,6 +84,9 @@ export default {
       default: undefined,
     },
   },
+  created() {
+    this.searchInputRef = { current: null };
+  },
   data() {
     return {
       searchForFacetValuesQuery: '',
@@ -197,7 +124,6 @@ export default {
         showMore: this.showMore,
         showMoreLimit: this.showMoreLimit,
         sortBy: this.sortBy,
-        escapeFacetValues: true,
         transformItems: this.transformItems,
       };
     },
@@ -208,5 +134,122 @@ export default {
       this.searchForFacetValuesQuery = '';
     },
   },
+  render: renderReactCompat(function (h) {
+    if (!this.state) {
+      return null;
+    }
+
+    // An empty slot renders the default content, like `<slot>` does.
+    const defaultSlotContent = renderScopedSlot(
+      getScopedSlot(this, 'default'),
+      {
+        items: this.items,
+        refine: this.refine,
+        searchForItems: this.state.searchForItems,
+        searchForItemsQuery: this.searchForFacetValuesQuery,
+        toggleShowMore: this.toggleShowMore,
+        canToggleShowMore: this.state.canToggleShowMore,
+        isShowingMore: this.state.isShowingMore,
+        createURL: this.state.createURL,
+        isFromSearch: this.state.isFromSearch,
+        canRefine: this.state.canRefine,
+        sendEvent: this.state.sendEvent,
+      }
+    );
+    if (defaultSlotContent !== undefined) {
+      return h(
+        'div',
+        {
+          className: [
+            this.suit(),
+            this.items.length === 0 && this.suit('', 'noRefinement'),
+          ],
+        },
+        [defaultSlotContent]
+      );
+    }
+
+    const itemSlot = getScopedSlot(this, 'item');
+    const noResults = renderScopedSlot(getScopedSlot(this, 'noResults'), {
+      query: this.searchForFacetValues,
+    });
+    const showMoreLabel = renderScopedSlot(
+      getScopedSlot(this, 'showMoreLabel'),
+      { isShowingMore: this.state.isShowingMore }
+    );
+
+    const RefinementList = createRefinementListComponent({
+      createElement: h,
+      Fragment,
+    });
+    const SearchBox = createSearchBoxComponent({
+      createElement: h,
+      Fragment,
+    });
+    const onSearchInput = (event) => {
+      this.searchForFacetValues = event.target.value;
+    };
+
+    return h(RefinementList, {
+      items: this.items,
+      onRefine: (item) => this.refine(item.value),
+      isFromSearch: this.state.isFromSearch,
+      searchBoxComponent: this.searchable
+        ? () =>
+            h(SearchBox, {
+              value: this.searchForFacetValues,
+              placeholder: this.searchablePlaceholder,
+              inputRef: this.searchInputRef,
+              inputProps: {
+                onInput: onSearchInput,
+                onCompositionEnd: onSearchInput,
+              },
+              onReset: () => {
+                this.searchForFacetValues = '';
+              },
+              classNames: getSearchBoxClassNames(this.classNames),
+              translations: { inputAriaLabel: 'Search for filters' },
+            })
+        : undefined,
+      showNoResults: Boolean(
+        this.searchable && this.state.isFromSearch && this.items.length === 0
+      ),
+      noResultsComponent: noResults && (() => noResults),
+      itemComponent:
+        itemSlot &&
+        (({ item, className, children }) => {
+          const content = renderScopedSlot(itemSlot, {
+            item,
+            refine: this.refine,
+            createURL: this.state.createURL,
+          });
+          return h('li', { className, key: item.value }, [
+            content === undefined ? children : content,
+          ]);
+        }),
+      showMore: this.showMore,
+      canToggleShowMore: this.state.canToggleShowMore,
+      isShowingMore: this.state.isShowingMore,
+      onToggleShowMore: this.toggleShowMore,
+      showMoreTextComponent: showMoreLabel && (() => showMoreLabel),
+      translations: { showMoreButtonLabel: this.showMoreButtonLabel },
+      classNames: this.classNames && {
+        root: this.classNames['ais-RefinementList'],
+        noRefinementRoot: this.classNames['ais-RefinementList--noRefinement'],
+        searchBox: this.classNames['ais-RefinementList-searchBox'],
+        noResults: this.classNames['ais-RefinementList-noResults'],
+        list: this.classNames['ais-RefinementList-list'],
+        item: this.classNames['ais-RefinementList-item'],
+        selectedItem: this.classNames['ais-RefinementList-item--selected'],
+        label: this.classNames['ais-RefinementList-label'],
+        checkbox: this.classNames['ais-RefinementList-checkbox'],
+        labelText: this.classNames['ais-RefinementList-labelText'],
+        count: this.classNames['ais-RefinementList-count'],
+        showMore: this.classNames['ais-RefinementList-showMore'],
+        disabledShowMore:
+          this.classNames['ais-RefinementList-showMore--disabled'],
+      },
+    });
+  }),
 };
 </script>

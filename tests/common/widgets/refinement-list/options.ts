@@ -16,38 +16,16 @@ import type { RefinementListWidgetSetup } from '.';
 import type { TestOptions } from '../../common';
 
 function normalizeSnapshot(html: string) {
-  // Each flavor has its own way to render the widget by default.
-  // @MAJOR: Remove this once all flavors are aligned.
+  // Every flavor renders the shared markup; what's left is how Vue 2
+  // serializes the search box DOM, not a markup difference.
   return (
     commonNormalizeSnapshot(html)
-      .replace(
-        '<mark>',
-        '<span class="ais-Highlight"><mark class="ais-Highlight-highlighted">'
-      )
-      .replace(
-        /<\/mark>(\w*?)<\/span>/,
-        '</mark><span class="ais-Highlight-nonHighlighted">$1</span></span>'
-      )
-      .replace('No results.', 'No results')
-      .replace('aria-label="Search"', 'aria-label="Search for filters"')
+      // Vue 2 reflects the input's `value` (bound through `domProps`) as an
+      // attribute; the other flavors only set the property.
       .replace('value="nothing"', '')
+      // Vue 2 serializes boolean attributes with their name as value.
       .replace('novalidate="novalidate"', 'novalidate=""')
       .replace('hidden="hidden"', 'hidden=""')
-      .replace('title="Search"', 'title="Submit the search query"')
-      .replace('title="Clear"', 'title="Clear the search query"')
-      // The input's `aria-label="Search"` is already normalized above, so these
-      // target the submit/reset buttons, whose titles differ across flavors.
-      .replace('aria-label="Search"', 'aria-label="Submit the search query"')
-      .replace('aria-label="Clear"', 'aria-label="Clear the search query"')
-      .replace(/<div>(.*?)<\/div>/gs, '$1')
-      .replace(
-        /(<div class="ais-RefinementList-searchBox">)(<form.+?>.+?<\/form>)(<\/div>)/s,
-        '$1<div class="ais-SearchBox">$2</div>$3'
-      )
-      .replace(
-        /<span class="ais-RefinementList-labelText"><span class="ais-Highlight">([\w™]+)<\/span><\/span>/gs,
-        '<span class="ais-RefinementList-labelText">$1</span>'
-      )
   );
 }
 
@@ -588,6 +566,34 @@ export function createOptionsTests(
       ]);
     });
 
+    test('formats the counts with the locale', async () => {
+      const searchClient = createMockedSearchClient(
+        {},
+        {
+          Samsung: 12345,
+          Apple: 42,
+        }
+      );
+
+      await setup({
+        instantSearchOptions: {
+          indexName: 'indexName',
+          searchClient,
+        },
+        widgetParams: { attribute: 'brand' },
+      });
+
+      await act(async () => {
+        await wait(0);
+      });
+
+      expect(
+        Array.from(document.querySelectorAll('.ais-RefinementList-count')).map(
+          (item) => item.textContent
+        )
+      ).toEqual([(12345).toLocaleString(), '42']);
+    });
+
     test('keeps focus on toggled input between re-renders', async () => {
       const searchClient = createMockedSearchClient(
         {},
@@ -1010,18 +1016,17 @@ export function createOptionsTests(
           await wait(0);
         });
 
-        // One call per keystroke
-        expect(searchClient.searchForFacetValues).toHaveBeenCalledTimes(3);
-        expect(searchClient.searchForFacetValues).toHaveBeenLastCalledWith(
-          expect.arrayContaining([
-            expect.objectContaining({
-              params: expect.objectContaining({
-                facetName: 'brand',
-                facetQuery: 'app',
-              }),
-            }),
-          ])
-        );
+        // One facet search per keystroke
+        const facetSearches = getFacetSearches(searchClient);
+        expect(facetSearches).toHaveLength('app'.length);
+        expect(facetSearches[facetSearches.length - 1]).toEqual([
+          {
+            type: 'facet',
+            indexName: 'indexName',
+            facet: 'brand',
+            params: expect.objectContaining({ facetQuery: 'app' }),
+          },
+        ]);
         expect(
           document.querySelector('.ais-RefinementList-labelText')
         ).toMatchNormalizedInlineSnapshot(
@@ -1066,11 +1071,7 @@ export function createOptionsTests(
       });
 
       test('displays a fallback when there are no results', async () => {
-        const searchClient = createMockedSearchClient({
-          searchForFacetValues: jest.fn(() =>
-            Promise.resolve([createSFFVResponse({ facetHits: [] })])
-          ),
-        });
+        const searchClient = createMockedSearchClient();
 
         await setup({
           instantSearchOptions: {
@@ -1099,11 +1100,11 @@ export function createOptionsTests(
           await wait(0);
         });
 
-        expect(searchClient.searchForFacetValues).toHaveBeenCalledTimes(7);
+        expect(getFacetSearches(searchClient)).toHaveLength('nothing'.length);
 
         expect(
           document.querySelector('.ais-RefinementList-noResults')
-        ).toHaveTextContent('No results');
+        ).toHaveTextContent('No results.');
 
         expect(document.querySelector('.ais-RefinementList-list')).toBeNull();
         expect(
@@ -1222,7 +1223,7 @@ export function createOptionsTests(
             <div
               class="ais-RefinementList-noResults"
             >
-              No results
+              No results.
             </div>
           </div>
         `
@@ -1738,6 +1739,7 @@ export function createOptionsTests(
             <button
               aria-expanded="false"
               class="ais-RefinementList-showMore"
+              type="button"
             >
               Show more
             </button>
@@ -1801,6 +1803,65 @@ export function createOptionsTests(
         expect(
           document.querySelector('.ais-RefinementList-showMore')
         ).toBeInTheDocument();
+      });
+
+      test('hides the "Show more" button while searching', async () => {
+        const searchClient = createMockedSearchClient();
+
+        await setup({
+          instantSearchOptions: {
+            indexName: 'indexName',
+            searchClient,
+          },
+          widgetParams: {
+            attribute: 'brand',
+            showMore: true,
+            searchable: true,
+          },
+        });
+
+        await act(async () => {
+          await wait(0);
+        });
+
+        expect(
+          document.querySelector('.ais-RefinementList-showMore')
+        ).toBeInTheDocument();
+
+        userEvent.type(
+          document.querySelector('.ais-SearchBox-input') as HTMLInputElement,
+          'app'
+        );
+
+        await act(async () => {
+          await wait(0);
+        });
+
+        expect(
+          document.querySelectorAll('.ais-RefinementList-item').length
+        ).toBeGreaterThan(0);
+        expect(
+          document.querySelector('.ais-RefinementList-showMore')
+        ).toBeNull();
+
+        userEvent.clear(
+          document.querySelector('.ais-SearchBox-input') as HTMLInputElement
+        );
+        userEvent.type(
+          document.querySelector('.ais-SearchBox-input') as HTMLInputElement,
+          'nothing'
+        );
+
+        await act(async () => {
+          await wait(0);
+        });
+
+        expect(
+          document.querySelector('.ais-RefinementList-noResults')
+        ).toBeInTheDocument();
+        expect(
+          document.querySelector('.ais-RefinementList-showMore')
+        ).toBeNull();
       });
 
       test.skip('does not accept a `showMoreLimit` limit below `limit`', async () => {
@@ -1913,26 +1974,37 @@ function createMockedSearchClient(
     search: jest.fn((requests) => {
       return Promise.resolve(
         createMultiSearchResponse(
-          ...requests.map(() =>
-            createSingleSearchResponse({
-              renderingContent,
-              facets: {
-                brand: values,
-              },
-            })
+          ...requests.map((request) =>
+            'type' in request && request.type === 'facet'
+              ? createSFFVResponse({
+                  facetHits:
+                    request.params.facetQuery === 'nothing' ? [] : FACET_HITS,
+                })
+              : createSingleSearchResponse({
+                  renderingContent,
+                  facets: {
+                    brand: values,
+                  },
+                })
           )
         )
       );
     }),
-    searchForFacetValues: jest.fn(() =>
-      Promise.resolve([
-        createSFFVResponse({
-          facetHits: FACET_HITS,
-        }),
-      ])
-    ) as any, // @TODO: for now casted as any, because v5 only has `type: facet` in search
     ...parameters,
   });
+}
+
+/**
+ * The facet search requests sent through `searchClient.search`.
+ */
+function getFacetSearches(
+  searchClient: ReturnType<typeof createMockedSearchClient>
+) {
+  return (searchClient.search as jest.Mock).mock.calls
+    .map(([requests]) => requests)
+    .filter((requests: Array<{ type?: string }>) =>
+      requests.some((request) => request.type === 'facet')
+    );
 }
 
 /**

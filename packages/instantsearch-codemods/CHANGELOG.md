@@ -3,6 +3,41 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.0.1](https://github.com/algolia/instantsearch/compare/instantsearch-codemods@1.0.0...instantsearch-codemods@1.0.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **codemods:** harden is-v4-to-v5 and emit all transforms ([#7501](https://github.com/algolia/instantsearch/issues/7501)) ([ffd5572](https://github.com/algolia/instantsearch/commit/ffd5572626fc2caae9846e38d0a15907592469af))
+
+
+
+
+
+# [1.0.0](https://github.com/algolia/instantsearch/compare/instantsearch-codemods@0.2.2...instantsearch-codemods@1.0.0) (2026-12-14)
+
+
+### Bug Fixes
+
+* **codemods:** update is-v4-to-v5 to the single root entry ([#7431](https://github.com/algolia/instantsearch/issues/7431)) ([0ccd432](https://github.com/algolia/instantsearch/commit/0ccd4328e86d9c122718abc08f7c709350ac634d))
+
+
+### Features
+
+* **codemods:** add is-v4-to-v5 ([#7386](https://github.com/algolia/instantsearch/issues/7386)) ([4a64b75](https://github.com/algolia/instantsearch/commit/4a64b75b0121e56eaad1817316b38d2bd2a5bd5e))
+
+
+### BREAKING CHANGES
+
+* `AisExperimentalAutocomplete` (`<ais-experimental-autocomplete>`) is now `AisAutocomplete` (`<ais-autocomplete>`). The previous renderless `AisAutocomplete` (slot wrapper around `connectAutocomplete`) is removed; build it with `connectAutocomplete` and `createWidgetMixin` if needed. The `is-v4-to-v5` codemod renames the identifier and flags imports of the old component.
+
+* the `item` template of `hits` and `infiniteHits` no longer receives `__hitIndex`. Use `__position`, the position of the hit across pages, starting at 1. The `is-v4-to-v5` codemod rewrites `hit.__hitIndex` to `hit.__position - 1` and `hit.__hitIndex + 1` to `hit.__position`; where it can't rewrite the access, such as with destructuring or optional chaining, it adds a TODO.
+
+
+
+
+
+
 ## [0.2.2](https://github.com/algolia/instantsearch/compare/instantsearch-codemods@0.2.1...instantsearch-codemods@0.2.2) (2026-08-06)
 
 **Note:** Version bump only for package instantsearch-codemods

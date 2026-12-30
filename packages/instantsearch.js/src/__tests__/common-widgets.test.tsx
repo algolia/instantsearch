@@ -4,10 +4,10 @@
 
 import { runTestSuites } from '@instantsearch/tests';
 import * as suites from '@instantsearch/tests/widgets';
+import { connectChatTrigger, connectCompare } from 'instantsearch-core';
+import { Chat as InstantSearchChat } from 'instantsearch-core/internal';
 
-import { connectCompare } from '../connectors';
-import instantsearch from '../index.es';
-import { Chat as InstantSearchChat } from '../lib/chat';
+import { instantsearch } from '../index.es';
 import {
   hierarchicalMenu,
   breadcrumb,
@@ -33,6 +33,7 @@ import {
   trendingItems,
   trendingFacets,
   lookingSimilar,
+  recommendedForYou,
   poweredBy,
   menuSelect,
   dynamicWidgets,
@@ -41,7 +42,6 @@ import {
   promptSuggestions,
   resultCard,
   autocomplete,
-  filterSuggestions,
   compareBar,
 } from '../widgets';
 
@@ -347,20 +347,32 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
     };
   },
   createHitsPerPageWidgetTests({ instantSearchOptions, widgetParams }) {
-    instantsearch(instantSearchOptions)
-      .addWidgets([
-        hitsPerPage({
-          container: document.body.appendChild(document.createElement('div')),
-          ...widgetParams,
-        }),
-      ])
-      .on('error', () => {
-        /*
-         * prevent rethrowing InstantSearch errors, so tests can be asserted.
-         * IRL this isn't needed, as the error doesn't stop execution.
-         */
-      })
-      .start();
+    const search = instantsearch(instantSearchOptions);
+    search.addWidgets([
+      hitsPerPage({
+        container: document.body.appendChild(document.createElement('div')),
+        ...widgetParams,
+      }),
+    ]);
+    search.on('error', () => {
+      /*
+       * prevent rethrowing InstantSearch errors, so tests can be asserted.
+       * IRL this isn't needed, as the error doesn't stop execution.
+       */
+    });
+    search.start();
+
+    return {
+      setHitsPerPage(hitsPerPageValue) {
+        search.setUiState((uiState) => ({
+          ...uiState,
+          indexName: {
+            ...uiState.indexName,
+            hitsPerPage: hitsPerPageValue,
+          },
+        }));
+      },
+    };
   },
   createClearRefinementsWidgetTests({ instantSearchOptions, widgetParams }) {
     const refinementListAttributes = Object.keys(
@@ -594,6 +606,22 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
       })
       .start();
   },
+  createRecommendedForYouWidgetTests({ instantSearchOptions, widgetParams }) {
+    instantsearch(instantSearchOptions)
+      .addWidgets([
+        recommendedForYou({
+          container: document.body.appendChild(document.createElement('div')),
+          ...widgetParams,
+        }),
+      ])
+      .on('error', () => {
+        /*
+         * prevent rethrowing InstantSearch errors, so tests can be asserted.
+         * IRL this isn't needed, as the error doesn't stop execution.
+         */
+      })
+      .start();
+  },
   createLookingSimilarWidgetTests({ instantSearchOptions, widgetParams }) {
     instantsearch(instantSearchOptions)
       .addWidgets([
@@ -665,6 +693,7 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
     const {
       renderChat = true,
       renderRefinements,
+      captureOpenChat,
       ...chatWidgetParams
     } = widgetParams;
 
@@ -723,6 +752,13 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
         chatTrigger({
           container: document.body.appendChild(document.createElement('div')),
         }),
+        ...(captureOpenChat
+          ? [
+              connectChatTrigger(({ openChat }) => captureOpenChat(openChat))(
+                {}
+              ),
+            ]
+          : []),
         ...(renderChat ? [createChatWidget()] : []),
       ])
       .on('error', () => {
@@ -734,7 +770,12 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
       .start();
   },
   createAutocompleteWidgetTests({ instantSearchOptions, widgetParams }) {
-    const { renderChat = false, ...autocompleteWidgetParams } = widgetParams;
+    const {
+      renderChat = false,
+      renderHits,
+      chat: chatInstance,
+      ...autocompleteWidgetParams
+    } = widgetParams;
 
     instantsearch(instantSearchOptions)
       .addWidgets([
@@ -742,16 +783,23 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
           container: document.body.appendChild(document.createElement('div')),
           ...autocompleteWidgetParams,
         } as Parameters<typeof autocomplete>[0]),
+        ...(renderHits
+          ? [hits({ container: document.createElement('div') })]
+          : []),
         ...(renderChat
           ? [
               chat({
                 container: document.body.appendChild(
                   document.createElement('div')
                 ),
-                // A dedicated id: the `agentId` the chat suites use keys
-                // persisted messages in `sessionStorage` that leak across tests
-                // in this file.
-                agentId: 'autocompleteChatAgentId',
+                ...(chatInstance
+                  ? { chat: chatInstance }
+                  : {
+                      // A dedicated id: the `agentId` the chat suites use keys
+                      // persisted messages in `sessionStorage` that leak across
+                      // tests in this file.
+                      agentId: 'autocompleteChatAgentId',
+                    }),
               }),
             ]
           : []),
@@ -764,28 +812,16 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
       })
       .start();
   },
-  createFilterSuggestionsWidgetTests({ instantSearchOptions, widgetParams }) {
-    instantsearch(instantSearchOptions)
-      .addWidgets([
-        filterSuggestions({
-          container: document.body.appendChild(document.createElement('div')),
-          ...widgetParams,
-        }),
-      ])
-      .on('error', () => {
-        /*
-         * prevent rethrowing InstantSearch errors, so tests can be asserted.
-         * IRL this isn't needed, as the error doesn't stop execution.
-         */
-      })
-      .start();
-  },
   createPromptSuggestionsWidgetTests({ instantSearchOptions, widgetParams }) {
     // The widget hands clicked suggestions to a `chat` on the same index, and
     // errors without one, so the default setup mounts both. `renderChat: false`
-    // is how a test asks for the unconfigured page.
-    const { renderChat = true, ...promptSuggestionsWidgetParams } =
-      widgetParams;
+    // is how a test asks for the unconfigured page; `chat` supplies the
+    // mounted chat's instance instead of its default `agentId`.
+    const {
+      renderChat = true,
+      chat: chatInstance,
+      ...promptSuggestionsWidgetParams
+    } = widgetParams;
 
     instantsearch(instantSearchOptions)
       .addWidgets([
@@ -799,10 +835,14 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
                 container: document.body.appendChild(
                   document.createElement('div')
                 ),
-                // A dedicated id: the `agentId` the chat suites use keys
-                // persisted messages in `sessionStorage` that leak across tests
-                // in this file.
-                agentId: 'promptSuggestionsChatAgentId',
+                ...(chatInstance
+                  ? { chat: chatInstance }
+                  : {
+                      // A dedicated id: the `agentId` the chat suites use keys
+                      // persisted messages in `sessionStorage` that leak across
+                      // tests in this file.
+                      agentId: 'promptSuggestionsChatAgentId',
+                    }),
               }),
             ]
           : []),
@@ -938,12 +978,12 @@ const testOptions: TestOptionsMap<TestSuites> = {
   createTrendingItemsWidgetTests: undefined,
   createTrendingFacetsWidgetTests: undefined,
   createLookingSimilarWidgetTests: undefined,
+  createRecommendedForYouWidgetTests: undefined,
   createPoweredByWidgetTests: undefined,
   createMenuSelectWidgetTests: undefined,
   createDynamicWidgetsWidgetTests: undefined,
   createChatWidgetTests: undefined,
   createAutocompleteWidgetTests: undefined,
-  createFilterSuggestionsWidgetTests: undefined,
   createPromptSuggestionsWidgetTests: undefined,
   createResultCardWidgetTests: undefined,
   createCompareBarWidgetTests: undefined,

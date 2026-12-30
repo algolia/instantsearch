@@ -100,7 +100,7 @@ Open http://localhost:3000 to see your app."
 
 exports[`Templates Autocomplete File content: app.js 1`] = `
 "import { autocomplete, getAlgoliaResults } from '@algolia/autocomplete-js';
-import algoliasearch from 'algoliasearch';
+import { liteClient as algoliasearch } from 'algoliasearch/lite';
 import { h } from 'preact';
 
 import '@algolia/autocomplete-theme-classic';
@@ -1768,10 +1768,10 @@ exports[`Templates InstantSearch.js File content: index.html 1`] = `
   <link rel=\\"shortcut icon\\" href=\\"./favicon.png\\">
 
   <!--
-    Do not use @8 in production, use a complete version like x.x.x, see website for latest version:
+    Do not use @9 in production, use a complete version like x.x.x, see website for latest version:
     https://www.algolia.com/doc/guides/building-search-ui/installation/js/#load-the-styles
   -->
-  <link rel=\\"stylesheet\\" href=\\"https://cdn.jsdelivr.net/npm/instantsearch.css@8/themes/satellite-min.css\\">
+  <link rel=\\"stylesheet\\" href=\\"https://cdn.jsdelivr.net/npm/instantsearch.css@9/themes/satellite-min.css\\">
   <link rel=\\"stylesheet\\" href=\\"./src/index.css\\">
   <link rel=\\"stylesheet\\" href=\\"./src/app.css\\">
 
@@ -1806,7 +1806,7 @@ exports[`Templates InstantSearch.js File content: index.html 1`] = `
   </div>
 
   <script src=\\"https://cdn.jsdelivr.net/npm/algoliasearch@5/dist/lite/builds/browser.umd.js\\"></script>
-  <script src=\\"https://cdn.jsdelivr.net/npm/instantsearch.js@4.73.1\\"></script>
+  <script src=\\"https://cdn.jsdelivr.net/npm/instantsearch.js@5.0.0/dist/instantsearch.production.min.js\\"></script>
   <script src=\\"./src/app.js\\"></script>
 </body>
 
@@ -1825,7 +1825,7 @@ exports[`Templates InstantSearch.js File content: package.json 1`] = `
     \\"lint:fix\\": \\"eslint . --fix && prettier --write .\\"
   },
   \\"partialDependencies\\": {
-    \\"instantsearch.js\\": \\"4.73.1\\"
+    \\"instantsearch.js\\": \\"5.0.0\\"
   }
 }"
 `;
@@ -1911,7 +1911,6 @@ const searchClient = algoliasearch('appId', 'apiKey');
 const search = instantsearch({
   indexName: 'indexName',
   searchClient,
-  future: { preserveSharedStateOnUnmount: true },
   insights: true,
 });
 
@@ -2181,8 +2180,8 @@ yarn add @algolia/instantsearch-widget-date-picker
 ### Usage
 
 \`\`\`js
-import instantsearch from 'instantsearch.js';
-import algoliasearch from 'algoliasearch/lite';
+import { instantsearch } from 'instantsearch.js';
+import { liteClient as algoliasearch } from 'algoliasearch/lite';
 import { datePicker } from '@algolia/instantsearch-widget-date-picker';
 
 const searchClient = algoliasearch('appId', 'apiKey');
@@ -2784,7 +2783,7 @@ exports[`Templates InstantSearch.js widget File content: example/index.html 1`] 
     <meta name=\\"viewport\\" content=\\"width=device-width, initial-scale=1.0\\" />
     <link
       rel=\\"stylesheet\\"
-      href=\\"https://cdn.jsdelivr.net/npm/instantsearch.css@8/themes/algolia-min.css\\"
+      href=\\"https://cdn.jsdelivr.net/npm/instantsearch.css@9/themes/algolia-min.css\\"
     />
     <link rel=\\"stylesheet\\" href=\\"style.css\\" />
     <title>date-picker example</title>
@@ -2799,9 +2798,8 @@ exports[`Templates InstantSearch.js widget File content: example/index.html 1`] 
 `;
 
 exports[`Templates InstantSearch.js widget File content: example/index.ts 1`] = `
-"import algoliasearch from 'algoliasearch/lite';
-import instantsearch from 'instantsearch.js/es';
-import { configure, hits, searchBox } from 'instantsearch.js/es/widgets';
+"import { liteClient as algoliasearch } from 'algoliasearch/lite';
+import { configure, hits, instantsearch, searchBox } from 'instantsearch.js';
 
 import { datePicker } from '../src';
 
@@ -2873,14 +2871,13 @@ exports[`Templates InstantSearch.js widget File content: package.json 1`] = `
     \\"dist\\"
   ],
   \\"peerDependencies\\": {
-    \\"instantsearch.js\\": \\"^4.27.1\\"
+    \\"instantsearch.js\\": \\"^5.0.0\\"
   },
   \\"browserslist\\": [
-    \\"last 2 chrome versions\\",
-    \\"last 2 firefox versions\\",
-    \\"last 2 edge versions\\",
-    \\"last 2 safari versions\\",
-    \\"IE 11\\"
+    \\"chrome >= 87\\",
+    \\"firefox >= 78\\",
+    \\"safari >= 14\\",
+    \\"not op_mini all\\"
   ],
   \\"partialDependencies\\": {}
 }"
@@ -3076,7 +3073,7 @@ export const createDatePickerRenderer: DatePickerRendererCreator = ({
 `;
 
 exports[`Templates InstantSearch.js widget File content: src/types.ts 1`] = `
-"import type { Renderer, Connector, WidgetFactory } from 'instantsearch.js/es';
+"import type { Renderer, Connector, WidgetFactory } from 'instantsearch.js';
 
 /*
  * Parameters send only to the widget creator function
@@ -3434,7 +3431,7 @@ exports[`Templates JavaScript Client File content: package.json 1`] = `
     \\"lint:fix\\": \\"npm run lint -- --fix\\"
   },
   \\"partialDependencies\\": {
-    \\"algoliasearch\\": \\"2.1.0\\"
+    \\"algoliasearch\\": \\"5.0.0\\"
   }
 }"
 `;
@@ -3527,18 +3524,22 @@ exports[`Templates JavaScript Client File content: src/app.css 1`] = `
 `;
 
 exports[`Templates JavaScript Client File content: src/app.js 1`] = `
-"import algoliasearch from 'algoliasearch';
+"import { algoliasearch } from 'algoliasearch';
 
 const client = algoliasearch('appId', 'apiKey');
-const index = client.initIndex('indexName');
 
 const $searchBox = document.querySelector('#searchBox input[type=search]');
 const $hits = document.querySelector('#hits');
 
 function renderHits(query) {
-  index.search(query).then((result) => {
-    // Please sanitize user-provided data when using \`innerHTML\` to avoid XSS
-    $hits.innerHTML = \`
+  client
+    .searchSingleIndex({
+      indexName: 'indexName',
+      searchParams: { query },
+    })
+    .then((result) => {
+      // Please sanitize user-provided data when using \`innerHTML\` to avoid XSS
+      $hits.innerHTML = \`
       <ol class=\\"ais-hits\\">
         \${result.hits
           .map(
@@ -3555,7 +3556,7 @@ function renderHits(query) {
           )
           .join('')}
       </ol>\`;
-  });
+    });
 }
 
 $searchBox.addEventListener('input', (event) => {
@@ -3847,7 +3848,7 @@ exports[`Templates JavaScript Helper File content: src/app.css 1`] = `
 `;
 
 exports[`Templates JavaScript Helper File content: src/app.js 1`] = `
-"import algoliasearch from 'algoliasearch';
+"import { algoliasearch } from 'algoliasearch';
 import algoliasearchHelper from 'algoliasearch-helper';
 
 const client = algoliasearch('appId', 'apiKey');
@@ -3997,12 +3998,12 @@ exports[`Templates React InstantSearch File content: index.html 1`] = `
     <link rel=\\"shortcut icon\\" href=\\"favicon.png\\" />
 
     <!--
-      Do not use @8 in production, use a complete version like x.x.x, see website for latest version:
+      Do not use @9 in production, use a complete version like x.x.x, see website for latest version:
       https://www.algolia.com/doc/guides/building-search-ui/installation/js/#load-the-styles
     -->
     <link
       rel=\\"stylesheet\\"
-      href=\\"https://cdn.jsdelivr.net/npm/instantsearch.css@8/themes/satellite-min.css\\"
+      href=\\"https://cdn.jsdelivr.net/npm/instantsearch.css@9/themes/satellite-min.css\\"
     />
 
     <title>react-instantsearch-app</title>
@@ -4028,7 +4029,7 @@ exports[`Templates React InstantSearch File content: package.json 1`] = `
     \\"start\\": \\"parcel index.html\\"
   },
   \\"partialDependencies\\": {
-    \\"react-instantsearch\\": \\"7.0.0\\"
+    \\"react-instantsearch\\": \\"8.0.0\\"
   }
 }"
 `;
@@ -4118,7 +4119,7 @@ em {
 
 exports[`Templates React InstantSearch File content: src/App.tsx 1`] = `
 "import React from 'react';
-import algoliasearch from 'algoliasearch/lite';
+import { liteClient as algoliasearch } from 'algoliasearch/lite';
 import {
   Configure,
   DynamicWidgets,
@@ -4132,13 +4133,11 @@ import {
 
 import { Panel } from './Panel';
 
-import type { Hit } from 'instantsearch.js';
+import type { Hit } from 'react-instantsearch';
 
 import './App.css';
 
 const searchClient = algoliasearch('appId', 'apiKey');
-
-const future = { preserveSharedStateOnUnmount: true };
 
 export function App() {
   return (
@@ -4159,7 +4158,6 @@ export function App() {
         <InstantSearch
           searchClient={searchClient}
           indexName=\\"indexName\\"
-          future={future}
           insights
         >
           <Configure hitsPerPage={8} />
@@ -4293,8 +4291,6 @@ const searchClient = algoliasearch(
   'apiKey'
 );
 
-const future = { preserveSharedStateOnUnmount: true };
-
 export default function App() {
   const listRef = useRef<FlatList<ProductHit>>(null);
 
@@ -4306,7 +4302,6 @@ export default function App() {
           <InstantSearch
             searchClient={searchClient}
             indexName=\\"indexName\\"
-            future={future}
           >
             <SearchBox
               onChange={() =>
@@ -4436,17 +4431,17 @@ exports[`Templates React InstantSearch Native File content: package.json 1`] = `
     \\"web\\": \\"expo start --web\\"
   },
   \\"partialDependencies\\": {
-    \\"react-instantsearch-core\\": \\"7.0.0\\"
+    \\"react-instantsearch-core\\": \\"8.0.0\\"
   }
 }"
 `;
 
 exports[`Templates React InstantSearch Native File content: src/Highlight.tsx 1`] = `
-"import { Hit as AlgoliaHit } from 'instantsearch.js';
-import {
+"import {
   getHighlightedParts,
   getPropertyByPath,
-} from 'instantsearch.js/es/lib/utils';
+  Hit as AlgoliaHit,
+} from 'react-instantsearch-core';
 import React, { Fragment } from 'react';
 import { StyleSheet, Text } from 'react-native';
 
@@ -4526,9 +4521,9 @@ const styles = StyleSheet.create({
 `;
 
 exports[`Templates React InstantSearch Native File content: src/InfiniteHits.tsx 1`] = `
-"import { Hit as AlgoliaHit } from 'instantsearch.js';
-import React from 'react';
+"import React from 'react';
 import {
+  Hit as AlgoliaHit,
   useInfiniteHits,
   UseInfiniteHitsProps,
 } from 'react-instantsearch-core';
@@ -4662,7 +4657,7 @@ exports[`Templates React InstantSearch Native File content: tsconfig.json 1`] = 
 `;
 
 exports[`Templates React InstantSearch Native File content: types/ProductHit.ts 1`] = `
-"import { Hit as AlgoliaHit } from 'instantsearch.js';
+"import { Hit as AlgoliaHit } from 'react-instantsearch-core';
 
 export type ProductHit = AlgoliaHit<{
   brand: string;
@@ -4811,9 +4806,10 @@ exports[`Templates Vue InstantSearch File content: package.json 1`] = `
     \\"lint:fix\\": \\"npm run lint -- --fix\\"
   },
   \\"browserslist\\": [
-    \\"> 1%\\",
-    \\"last 2 versions\\",
-    \\"not ie <= 8\\"
+    \\"chrome >= 87\\",
+    \\"firefox >= 78\\",
+    \\"safari >= 14\\",
+    \\"not op_mini all\\"
   ],
   \\"partialDependencies\\": {
     \\"vue-instantsearch\\": \\"3.0.0\\"
@@ -4830,12 +4826,12 @@ exports[`Templates Vue InstantSearch File content: public/index.html 1`] = `
     <meta name=\\"viewport\\" content=\\"width=device-width,initial-scale=1.0\\" />
     <link rel=\\"icon\\" href=\\"<%= BASE_URL %>favicon.png\\" />
     <!--
-      Do not use @8 in production, use a complete version like x.x.x, see website for latest version:
+      Do not use @9 in production, use a complete version like x.x.x, see website for latest version:
       https://www.algolia.com/doc/guides/building-search-ui/installation/js/#load-the-styles
     -->
     <link
       rel=\\"stylesheet\\"
-      href=\\"https://cdn.jsdelivr.net/npm/instantsearch.css@8/themes/satellite-min.css\\"
+      href=\\"https://cdn.jsdelivr.net/npm/instantsearch.css@9/themes/satellite-min.css\\"
     />
     <title>vue-instantsearch-app</title>
   </head>
@@ -4921,7 +4917,7 @@ exports[`Templates Vue InstantSearch File content: src/App.vue 1`] = `
 </template>
 
 <script>
-import algoliasearch from 'algoliasearch/lite';
+import { liteClient as algoliasearch } from 'algoliasearch/lite';
 
 export default {
   data() {
@@ -5125,12 +5121,12 @@ exports[`Templates Vue InstantSearch with Vue 3 File content: index.html 1`] = `
     <meta name=\\"viewport\\" content=\\"width=device-width, initial-scale=1.0\\" />
     <link rel=\\"icon\\" href=\\"/favicon.png\\" />
     <!--
-      Do not use @8 in production, use a complete version like x.x.x, see website for latest version:
+      Do not use @9 in production, use a complete version like x.x.x, see website for latest version:
       https://www.algolia.com/doc/guides/building-search-ui/installation/js/#load-the-styles
     -->
     <link
       rel=\\"stylesheet\\"
-      href=\\"https://cdn.jsdelivr.net/npm/instantsearch.css@8/themes/satellite-min.css\\"
+      href=\\"https://cdn.jsdelivr.net/npm/instantsearch.css@9/themes/satellite-min.css\\"
     />
     <title>vue-instantsearch-app</title>
   </head>
@@ -5179,7 +5175,6 @@ exports[`Templates Vue InstantSearch with Vue 3 File content: src/App.vue 1`] = 
       <ais-instant-search
         :search-client=\\"searchClient\\"
         index-name=\\"indexName\\"
-        :future=\\"future\\"
         insights
       >
         <ais-configure :hits-per-page.camel=\\"8\\" />
@@ -5228,13 +5223,12 @@ exports[`Templates Vue InstantSearch with Vue 3 File content: src/App.vue 1`] = 
 </template>
 
 <script>
-import algoliasearch from 'algoliasearch/lite';
+import { liteClient as algoliasearch } from 'algoliasearch/lite';
 
 export default {
   data() {
     return {
       searchClient: algoliasearch('appId', 'apiKey'),
-      future: { preserveSharedStateOnUnmount: true },
     };
   },
 };

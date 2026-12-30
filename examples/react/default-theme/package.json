@@ -1,6 +1,6 @@
 {
   "name": "example-react-instantsearch-default-theme",
-  "version": "122.0.0",
+  "version": "124.0.0",
   "private": true,
   "scripts": {
     "dev": "vite",
@@ -10,15 +10,14 @@
     "website:examples": "vite build --outDir ../../../website/examples/react/default-theme --base /examples/react/default-theme"
   },
   "dependencies": {
-    "algoliasearch": "5.1.1",
-    "algoliasearch-helper": "3.30.3",
-    "instantsearch-ui-components": "0.46.1",
-    "instantsearch.css": "8.25.1",
-    "instantsearch.js": "4.123.1",
+    "algoliasearch": "5.67.0",
+    "algoliasearch-helper": "*",
+    "instantsearch-ui-components": "*",
+    "instantsearch.css": "*",
     "react": "19.0.0",
     "react-dom": "19.0.0",
-    "react-instantsearch": "7.55.1",
-    "react-instantsearch-core": "7.55.1"
+    "react-instantsearch": "*",
+    "react-instantsearch-core": "*"
   },
   "devDependencies": {
     "@types/react": "19.0.3",

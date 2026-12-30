@@ -3,59 +3,126 @@ import { resolve as resolvePath } from 'path';
 
 import { JSDOM } from 'jsdom';
 
-describe('UMD bundle', () => {
-  describe.each([
-    {
-      name: 'algoliasearch-helper',
-      bundle: 'dist/algoliasearch.helper.min.js',
-      globalName: 'algoliasearchHelper',
-    },
-    {
-      name: 'instantsearch.js',
-      bundle: 'dist/instantsearch.production.min.js',
-      globalName: 'instantsearch',
-    },
-    {
-      name: 'react-instantsearch-core',
-      bundle: 'dist/umd/ReactInstantSearchCore.min.js',
-      globalName: 'ReactInstantSearchCore',
-      dependencies: [
-        'https://cdn.jsdelivr.net/npm/react@17/umd/react.production.min.js',
-      ],
-    },
-    {
-      name: 'react-instantsearch',
-      bundle: 'dist/umd/ReactInstantSearch.min.js',
-      globalName: 'ReactInstantSearch',
-      dependencies: [
-        'https://cdn.jsdelivr.net/npm/react@17/umd/react.production.min.js',
-      ],
-    },
-    {
-      name: 'vue-instantsearch',
-      bundle: 'vue2/umd/index.js',
-      globalName: 'VueInstantSearch',
-      dependencies: ['https://cdn.jsdelivr.net/npm/vue@2/dist/vue.min.js'],
-    },
-    {
-      name: 'vue-instantsearch',
-      bundle: 'vue3/umd/index.js',
-      globalName: 'VueInstantSearch',
-      dependencies: [
-        'https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js',
-      ],
-    },
-  ])('$bundle', ({ name, bundle, globalName, dependencies }) => {
-    test('loads successfully', async () => {
-      const { window, error } = await createEnvironment(
-        `packages/${name}/${bundle}`,
-        dependencies
-      );
+type InstantSearchUmd = {
+  version: string;
+  widgets: Record<string, unknown>;
+  connectors: Record<string, unknown>;
+  routers: Record<string, unknown>;
+  stateMappings: Record<string, unknown>;
+  templates: unknown;
+};
 
-      expect(error).not.toHaveBeenCalled();
-      expect(window[globalName]).toBeDefined();
-    });
-  });
+type UmdBundle = {
+  name: string;
+  bundle: string;
+  globalName: string;
+  dependencies?: string[];
+  assertions?: (global: unknown) => void;
+};
+
+function assertInstantSearch(global: unknown) {
+  const instantsearch = global as InstantSearchUmd;
+
+  expect(typeof instantsearch.version).toBe('string');
+  expect(instantsearch.widgets.searchBox).toBeDefined();
+  expect(instantsearch.connectors.connectSearchBox).toBeDefined();
+  expect(instantsearch.routers.history).toBeDefined();
+  expect(instantsearch.stateMappings.simple).toBeDefined();
+  expect(instantsearch.templates).toBeDefined();
+}
+
+const bundles: UmdBundle[] = [
+  {
+    name: 'algoliasearch-helper',
+    bundle: 'dist/algoliasearch.helper.min.js',
+    globalName: 'algoliasearchHelper',
+  },
+  {
+    name: 'instantsearch.js',
+    bundle: 'dist/instantsearch.production.min.js',
+    globalName: 'instantsearch',
+    assertions: assertInstantSearch,
+  },
+  {
+    name: 'instantsearch.js',
+    bundle: 'dist/instantsearch.development.js',
+    globalName: 'instantsearch',
+    assertions: assertInstantSearch,
+  },
+  {
+    name: 'react-instantsearch-core',
+    bundle: 'dist/umd/ReactInstantSearchCore.min.js',
+    globalName: 'ReactInstantSearchCore',
+    dependencies: [
+      'https://cdn.jsdelivr.net/npm/react@17/umd/react.production.min.js',
+    ],
+  },
+  {
+    name: 'react-instantsearch',
+    bundle: 'dist/umd/ReactInstantSearch.min.js',
+    globalName: 'ReactInstantSearch',
+    dependencies: [
+      'https://cdn.jsdelivr.net/npm/react@17/umd/react.production.min.js',
+    ],
+  },
+  {
+    name: 'vue-instantsearch',
+    bundle: 'vue2/umd/index.js',
+    globalName: 'VueInstantSearch',
+    dependencies: ['https://cdn.jsdelivr.net/npm/vue@2/dist/vue.min.js'],
+  },
+  {
+    name: 'vue-instantsearch',
+    bundle: 'vue3/umd/index.js',
+    globalName: 'VueInstantSearch',
+    dependencies: [
+      'https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js',
+    ],
+  },
+];
+
+describe('UMD bundle', () => {
+  describe.each(bundles)(
+    '$bundle',
+    ({ name, bundle, globalName, dependencies, assertions }) => {
+      test('loads successfully', async () => {
+        const { window, error } = await createEnvironment(
+          `packages/${name}/${bundle}`,
+          dependencies
+        );
+
+        expect(error).not.toHaveBeenCalled();
+        expect(window[globalName]).toBeDefined();
+
+        if (assertions) {
+          assertions(window[globalName]);
+        }
+      });
+    }
+  );
+});
+
+describe('instantsearch.js UMD comment and banner pipeline', () => {
+  test.each([
+    [
+      'development',
+      'packages/instantsearch.js/dist/instantsearch.development.js',
+    ],
+    [
+      'production',
+      'packages/instantsearch.js/dist/instantsearch.production.min.js',
+    ],
+  ])(
+    '%s bundle has comments removed and exactly one license banner',
+    (_, bundle) => {
+      const code = readFileSync(resolvePath(process.cwd(), bundle), 'utf8');
+
+      expect(code.startsWith('/*! InstantSearch.js ')).toBe(true);
+      expect(code.match(/\/\*/g)).toHaveLength(1);
+      expect(code).toMatch(/['"]use strict['"]/);
+      expect(code).not.toMatch(/eslint-disable|@param|@example/);
+    }
+  );
 });
 
 /**

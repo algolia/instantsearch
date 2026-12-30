@@ -1,9 +1,12 @@
-import { createCJSConfig } from '../../scripts/build/rollup.base.mjs';
+import {
+  collectSourceEntries,
+  createCJSConfig,
+} from '../../scripts/build/rollup.base.mjs';
 
 import pkg from './package.json' with { type: 'json' };
 
 export default createCJSConfig({
-  input: 'src/codeshift.config.js',
+  input: collectSourceEntries(),
   pkg,
   outputDir: 'dist',
 });

@@ -1,16 +1,16 @@
+import { connectChat } from 'instantsearch-core';
+import {
+  focusAfterReveal,
+  getActiveContainerAnimations,
+  holdContainerInertUntilReveal,
+  restoreContainerInertUntilReveal,
+} from 'instantsearch-core/internal';
 import {
   createChatComponent,
   createChatInlineLayoutComponent,
   createChatSidePanelLayoutComponent,
   createStickToBottom,
 } from 'instantsearch-ui-components';
-import { connectChat } from 'instantsearch.js/es/connectors/index';
-import {
-  focusAfterReveal,
-  getActiveContainerAnimations,
-  holdContainerInertUntilReveal,
-  restoreContainerInertUntilReveal,
-} from 'instantsearch.js/es/lib/chat/focusAfterReveal';
 
 import { createHooksMixin } from '../mixins/hooks';
 import { createSuitMixin } from '../mixins/suit';
@@ -181,6 +181,7 @@ export default {
       chat: { type: Object, required: false, default: undefined },
       feedback: { type: Boolean, required: false, default: undefined },
       requestOptions: { type: Object, required: false, default: undefined },
+      agentIndexName: { type: String, required: false, default: undefined },
       id: { type: String, required: false, default: undefined },
       onToolCall: { type: Function, required: false, default: undefined },
       onFinish: { type: Function, required: false, default: undefined },
@@ -237,6 +238,7 @@ export default {
       loaderShowDelay: { type: Number, required: false, default: undefined },
       loaderMinDuration: { type: Number, required: false, default: undefined },
       showReasoning: { type: Boolean, required: false, default: undefined },
+      scrollOptions: { type: Object, required: false, default: undefined },
       translations: { type: Object, required: false, default: undefined },
     },
     createComponentProps()
@@ -301,6 +303,7 @@ export default {
         chat: this.chat,
         feedback: this.feedback,
         requestOptions: this.requestOptions,
+        agentIndexName: this.agentIndexName,
         id: this.id,
         initialMessages: this.initialMessages,
         initialUserMessage: this.initialUserMessage,
@@ -434,6 +437,7 @@ export default {
     const stickToBottom = this.useStickToBottom({
       initial: 'smooth',
       resize: 'smooth',
+      ...this.scrollOptions,
     });
     this.stickToBottom = stickToBottom;
     const { scrollRef, contentRef, scrollToBottom, isAtBottom } = stickToBottom;
@@ -558,6 +562,9 @@ export default {
         // dedicated props still apply for keys the caller leaves unset.
         restMessagesProps,
         {
+          // The chat owns its queue, so these come after the caller's props.
+          queuedMessages: state.queuedMessages,
+          onRemoveQueuedMessage: state.removeQueuedMessage,
           assistantMessageProps: Object.assign(
             {
               leadingComponent: this.assistantMessageLeadingComponent,

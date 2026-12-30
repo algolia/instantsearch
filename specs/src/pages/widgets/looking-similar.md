@@ -62,7 +62,4 @@ translations:
   - name: title
     default: 'Looking Similar'
     description: The text for the header element
-  - name: sliderLabel
-    default: 'Looking Similar'
-    description: The label for the horizontal slider
 ---

@@ -2,11 +2,11 @@ import { createTrendingItemsComponent } from 'instantsearch-ui-components';
 import React, { createElement, Fragment, useMemo } from 'react';
 import { useInstantSearch, useTrendingItems } from 'react-instantsearch-core';
 
+import type { BaseHit } from 'instantsearch-core';
 import type {
   TrendingItemsProps as TrendingItemsUiComponentProps,
   Pragma,
 } from 'instantsearch-ui-components';
-import type { BaseHit, Hit } from 'instantsearch.js';
 import type { UseTrendingItemsProps } from 'react-instantsearch-core';
 
 type UiProps<TItem extends BaseHit> = Pick<
@@ -24,7 +24,7 @@ export type TrendingItemsProps<TItem extends BaseHit> = Omit<
   TrendingItemsUiComponentProps<TItem>,
   keyof UiProps<TItem>
 > &
-  UseTrendingItemsProps & {
+  UseTrendingItemsProps<TItem> & {
     itemComponent?: TrendingItemsUiComponentProps<TItem>['itemComponent'];
     headerComponent?: TrendingItemsUiComponentProps<TItem>['headerComponent'];
     emptyComponent?: TrendingItemsUiComponentProps<TItem>['emptyComponent'];
@@ -43,7 +43,6 @@ export function TrendingItems<TItem extends BaseHit = BaseHit>({
   threshold,
   fallbackParameters,
   queryParameters,
-  escapeHTML,
   transformItems,
   itemComponent,
   headerComponent,
@@ -55,29 +54,34 @@ export function TrendingItems<TItem extends BaseHit = BaseHit>({
     facetName && facetValue ? { facetName, facetValue } : {};
 
   const { status } = useInstantSearch();
-  const { items, sendEvent } = useTrendingItems(
+  const { items, sendEvent } = useTrendingItems<TItem>(
     {
       ...facetParameters,
       limit,
       threshold,
       fallbackParameters,
       queryParameters,
-      escapeHTML,
       transformItems,
     },
     { $$widgetType: 'ais.trendingItems' }
   );
 
-  const layout: typeof layoutComponent = layoutComponent
-    ? (layoutProps) =>
-        layoutComponent({
-          ...layoutProps,
-          classNames: {
-            list: layoutProps.classNames.list,
-            item: layoutProps.classNames.item,
-          },
-        })
-    : undefined;
+  // Memoized: a new function each render would be a new component type, and
+  // React would remount the layout, losing a carousel's scroll position.
+  const layout: typeof layoutComponent = useMemo(
+    () =>
+      layoutComponent
+        ? (layoutProps) =>
+            layoutComponent({
+              ...layoutProps,
+              classNames: {
+                list: layoutProps.classNames.list,
+                item: layoutProps.classNames.item,
+              },
+            })
+        : undefined,
+    [layoutComponent]
+  );
 
   const _itemComponent: typeof itemComponent = useMemo(
     () =>
@@ -88,7 +92,7 @@ export function TrendingItems<TItem extends BaseHit = BaseHit>({
   );
 
   const uiProps: UiProps<TItem> = {
-    items: items as Array<Hit<TItem>>,
+    items,
     itemComponent: _itemComponent,
     headerComponent,
     emptyComponent,

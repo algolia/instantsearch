@@ -11,7 +11,7 @@ import { wait } from '@instantsearch/testutils/wait';
 import { fireEvent, within } from '@testing-library/dom';
 import { h } from 'preact';
 
-import instantsearch from '../../../index.es';
+import { instantsearch } from '../../../index.es';
 import menu from '../menu';
 
 beforeEach(() => {
@@ -58,14 +58,7 @@ describe('menu', () => {
         }),
       ]);
 
-      // @MAJOR Once Hogan.js and string-based templates are removed,
-      // `search.start()` can be moved to the test body and the following
-      // assertion can go away.
-      expect(async () => {
-        search.start();
-
-        await wait(0);
-      }).not.toWarnDev();
+      search.start();
 
       await wait(0);
 
@@ -80,70 +73,65 @@ describe('menu', () => {
               <li
                 class="ais-Menu-item ais-Menu-item--selected"
               >
-                <div>
-                  <a
-                    class="ais-Menu-link"
-                    href="#"
+                <a
+                  class="ais-Menu-link"
+                  href="#"
+                >
+                  <span
+                    class="ais-Menu-label"
                   >
-                    <span
-                      class="ais-Menu-label"
-                    >
-                      Apple
-                    </span>
-                    <span
-                      class="ais-Menu-count"
-                    >
-                      442
-                    </span>
-                  </a>
-                </div>
+                    Apple
+                  </span>
+                  <span
+                    class="ais-Menu-count"
+                  >
+                    442
+                  </span>
+                </a>
               </li>
               <li
                 class="ais-Menu-item"
               >
-                <div>
-                  <a
-                    class="ais-Menu-link"
-                    href="#"
+                <a
+                  class="ais-Menu-link"
+                  href="#"
+                >
+                  <span
+                    class="ais-Menu-label"
                   >
-                    <span
-                      class="ais-Menu-label"
-                    >
-                      Canon
-                    </span>
-                    <span
-                      class="ais-Menu-count"
-                    >
-                      287
-                    </span>
-                  </a>
-                </div>
+                    Canon
+                  </span>
+                  <span
+                    class="ais-Menu-count"
+                  >
+                    287
+                  </span>
+                </a>
               </li>
               <li
                 class="ais-Menu-item"
               >
-                <div>
-                  <a
-                    class="ais-Menu-link"
-                    href="#"
+                <a
+                  class="ais-Menu-link"
+                  href="#"
+                >
+                  <span
+                    class="ais-Menu-label"
                   >
-                    <span
-                      class="ais-Menu-label"
-                    >
-                      Dell
-                    </span>
-                    <span
-                      class="ais-Menu-count"
-                    >
-                      174
-                    </span>
-                  </a>
-                </div>
+                    Dell
+                  </span>
+                  <span
+                    class="ais-Menu-count"
+                  >
+                    174
+                  </span>
+                </a>
               </li>
             </ul>
             <button
               aria-expanded="false"
               class="ais-Menu-showMore"
+              type="button"
             >
               Show more
             </button>
@@ -159,6 +147,7 @@ describe('menu', () => {
         <button
           aria-expanded="true"
           class="ais-Menu-showMore"
+          type="button"
         >
           Show less
         </button>
@@ -219,52 +208,47 @@ describe('menu', () => {
               <li
                 class="ais-Menu-item ais-Menu-item--selected"
               >
-                <div>
-                  <span
-                    style="font-weight: bold;"
-                    title="Apple"
-                  >
-                    Apple
-                     - (
-                    442
-                    )
-                  </span>
-                </div>
+                <span
+                  style="font-weight: bold;"
+                  title="Apple"
+                >
+                  Apple
+                   - (
+                  442
+                  )
+                </span>
               </li>
               <li
                 class="ais-Menu-item"
               >
-                <div>
-                  <span
-                    style="font-weight: normal;"
-                    title="Canon"
-                  >
-                    Canon
-                     - (
-                    287
-                    )
-                  </span>
-                </div>
+                <span
+                  style="font-weight: normal;"
+                  title="Canon"
+                >
+                  Canon
+                   - (
+                  287
+                  )
+                </span>
               </li>
               <li
                 class="ais-Menu-item"
               >
-                <div>
-                  <span
-                    style="font-weight: normal;"
-                    title="Dell"
-                  >
-                    Dell
-                     - (
-                    174
-                    )
-                  </span>
-                </div>
+                <span
+                  style="font-weight: normal;"
+                  title="Dell"
+                >
+                  Dell
+                   - (
+                  174
+                  )
+                </span>
               </li>
             </ul>
             <button
               aria-expanded="false"
               class="ais-Menu-showMore"
+              type="button"
             >
               <span>
                 Show more
@@ -282,6 +266,7 @@ describe('menu', () => {
         <button
           aria-expanded="true"
           class="ais-Menu-showMore"
+          type="button"
         >
           <span>
             Show less
@@ -345,52 +330,47 @@ describe('menu', () => {
               <li
                 class="ais-Menu-item ais-Menu-item--selected"
               >
-                <div>
-                  <span
-                    style="font-weight: bold;"
-                    title="Apple"
-                  >
-                    Apple
-                     - (
-                    442
-                    )
-                  </span>
-                </div>
+                <span
+                  style="font-weight: bold;"
+                  title="Apple"
+                >
+                  Apple
+                   - (
+                  442
+                  )
+                </span>
               </li>
               <li
                 class="ais-Menu-item"
               >
-                <div>
-                  <span
-                    style="font-weight: normal;"
-                    title="Canon"
-                  >
-                    Canon
-                     - (
-                    287
-                    )
-                  </span>
-                </div>
+                <span
+                  style="font-weight: normal;"
+                  title="Canon"
+                >
+                  Canon
+                   - (
+                  287
+                  )
+                </span>
               </li>
               <li
                 class="ais-Menu-item"
               >
-                <div>
-                  <span
-                    style="font-weight: normal;"
-                    title="Dell"
-                  >
-                    Dell
-                     - (
-                    174
-                    )
-                  </span>
-                </div>
+                <span
+                  style="font-weight: normal;"
+                  title="Dell"
+                >
+                  Dell
+                   - (
+                  174
+                  )
+                </span>
               </li>
             </ul>
             <button
               aria-expanded="false"
               class="ais-Menu-showMore"
+              type="button"
             >
               <span>
                 Show more
@@ -408,12 +388,67 @@ describe('menu', () => {
         <button
           aria-expanded="true"
           class="ais-Menu-showMore"
+          type="button"
         >
           <span>
             Show less
           </span>
         </button>
       `);
+    });
+
+    test('renders empty items for an empty `item` template', async () => {
+      const container = document.createElement('div');
+      const search = instantsearch({
+        indexName: 'indexName',
+        searchClient: createMockedSearchClient(),
+      });
+
+      search.addWidgets([
+        menu({ container, attribute: 'brand', templates: { item: '' } }),
+      ]);
+      search.start();
+      await wait(0);
+
+      const items = container.querySelectorAll('.ais-Menu-item');
+      expect(items.length).toBeGreaterThan(0);
+      items.forEach((item) => expect(item).toBeEmptyDOMElement());
+    });
+
+    test('keeps the focus on an input of a custom `item` template', async () => {
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+      const search = instantsearch({
+        indexName: 'indexName',
+        searchClient: createMockedSearchClient(),
+      });
+
+      search.addWidgets([
+        menu({
+          container,
+          attribute: 'brand',
+          templates: {
+            item: ({ label, value, isRefined }) => (
+              <label>
+                <input type="radio" value={value} defaultChecked={isRefined} />
+                {label}
+              </label>
+            ),
+          },
+        }),
+      ]);
+      search.start();
+      await wait(0);
+
+      fireEvent.click(within(container).getByRole('radio', { name: 'Apple' }));
+      await wait(0);
+
+      expect(search.getUiState().indexName.menu).toEqual({ brand: 'Apple' });
+      expect(
+        within(container).getByRole('radio', { name: 'Apple' })
+      ).toHaveFocus();
+
+      container.remove();
     });
 
     function createMockedSearchClient() {

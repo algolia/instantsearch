@@ -5,30 +5,43 @@ import { createOptionsTests } from './options';
 import { createTemplatesTests } from './templates';
 
 import type { TestOptions, TestSetup } from '../../common';
+import type { Chat } from 'instantsearch-core/internal';
 import type {
   AutocompleteConnectorParams,
   TransformItemsIndicesConfig,
-} from 'instantsearch.js/es/connectors/autocomplete/connectAutocomplete';
-import type { AutocompleteWidget } from 'instantsearch.js/src/widgets/autocomplete/autocomplete';
+} from 'instantsearch.js';
+import type { AutocompleteWidget } from 'instantsearch.js';
 import type { AutocompleteProps } from 'react-instantsearch';
 
 type JSBaseWidgetParams = Parameters<AutocompleteWidget>[0];
-/**
- * Whether the setup also mounts a `chat` widget on the index, for prompt
- * suggestions to open. `false` by default.
- */
-type ChatPresenceParams = { renderChat?: boolean };
+type SetupParams = {
+  /**
+   * Whether the setup also mounts a `chat` widget on the index, for prompt
+   * suggestions and AI mode to open. `false` by default.
+   */
+  renderChat?: boolean;
+  /**
+   * Passes a chat instance to the mounted `chat` widget instead of an
+   * `agentId`, so a test can drive its state (e.g. hold a reply open).
+   */
+  chat?: Chat<any>;
+  /**
+   * Whether the setup also mounts a `hits` widget on the parent index so
+   * Autocomplete treats it as a results page. `false` by default.
+   */
+  renderHits?: boolean;
+};
 
 export type JSAutocompleteWidgetParams = Omit<JSBaseWidgetParams, 'container'> &
   AutocompleteConnectorParams &
-  ChatPresenceParams;
+  SetupParams;
 export type ReactAutocompleteWidgetParams = AutocompleteProps<any> &
-  ChatPresenceParams;
+  SetupParams;
 
 type AutocompleteWidgetParams = {
   javascript: JSAutocompleteWidgetParams;
   react: ReactAutocompleteWidgetParams;
-  vue: ChatPresenceParams & {
+  vue: SetupParams & {
     requiresSearch?: boolean;
     indices?: Array<Record<string, unknown>>;
     feeds?: Array<Record<string, unknown>>;

@@ -32,7 +32,7 @@ describe('Compat', () => {
     }).toThrowErrorMatchingInlineSnapshot(`
       "[InstantSearch] Hooks must be used inside the <InstantSearch> component.
 
-      They are not compatible with the \`react-instantsearch-core@6.x\` and \`react-instantsearch-dom\` packages, so make sure to use the <InstantSearch> component from \`react-instantsearch-core@7.x\`."
+      They are not compatible with the \`react-instantsearch-core@6.x\` and \`react-instantsearch-dom\` packages, so make sure to use the <InstantSearch> component from \`react-instantsearch-core@8.x\`."
     `);
 
     jest.spyOn(console, 'error').mockRestore();

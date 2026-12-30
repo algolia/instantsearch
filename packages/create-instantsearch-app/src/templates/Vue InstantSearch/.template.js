@@ -4,7 +4,7 @@ const teardown = require('../../tasks/node/teardown');
 module.exports = {
   category: 'Web',
   libraryName: 'vue-instantsearch',
-  supportedVersion: '>= 3.0.0 < 5.0.0',
+  supportedVersion: '>= 3.0.0 < 6.0.0',
   flags: {
     dynamicWidgets: '>= 4.2.0',
     insights: '>= 4.9.0',

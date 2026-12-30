@@ -3,7 +3,6 @@
  */
 import { runTestSuites } from '@instantsearch/tests';
 import * as suites from '@instantsearch/tests/connectors';
-
 import {
   connectBreadcrumb,
   connectCurrentRefinements,
@@ -18,15 +17,15 @@ import {
   connectRelatedProducts,
   connectFrequentlyBoughtTogether,
   connectTrendingItems,
+  connectRecommendedForYou,
   connectTrendingFacets,
   connectLookingSimilar,
   connectChat,
-  connectFilterSuggestions,
   connectCompare,
   connectTask,
-} from '../connectors';
-import instantsearch from '../index.es';
-import { noop } from '../lib/utils';
+} from 'instantsearch-core';
+
+import { instantsearch } from '../index.es';
 import { chat, refinementList } from '../widgets';
 
 import type { InstantSearch, Widget } from '../index.es';
@@ -419,12 +418,7 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
     });
 
     const search = instantsearch(instantSearchOptions)
-      .addWidgets([
-        customRelatedProducts({
-          container: document.body.appendChild(document.createElement('div')),
-          ...widgetParams,
-        }),
-      ])
+      .addWidgets([widget])
       .on('error', () => {
         /*
          * prevent rethrowing InstantSearch errors, so tests can be asserted.
@@ -456,12 +450,7 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
     });
 
     const search = instantsearch(instantSearchOptions)
-      .addWidgets([
-        customFrequentlyBoughtTogether({
-          container: document.body.appendChild(document.createElement('div')),
-          ...widgetParams,
-        }),
-      ])
+      .addWidgets([widget])
       .on('error', () => {
         /*
          * prevent rethrowing InstantSearch errors, so tests can be asserted.
@@ -490,12 +479,39 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
     });
 
     const search = instantsearch(instantSearchOptions)
-      .addWidgets([
-        customTrendingItems({
-          container: document.body.appendChild(document.createElement('div')),
-          ...widgetParams,
-        }),
-      ])
+      .addWidgets([widget])
+      .on('error', () => {
+        /*
+         * prevent rethrowing InstantSearch errors, so tests can be asserted.
+         * IRL this isn't needed, as the error doesn't stop execution.
+         */
+      });
+
+    addWidgetToggleUi(search, widget);
+
+    search.start();
+  },
+  createRecommendedForYouConnectorTests({
+    instantSearchOptions,
+    widgetParams,
+  }) {
+    const customRecommendedForYou = connectRecommendedForYou<{
+      container: HTMLElement;
+    }>((renderOptions) => {
+      renderOptions.widgetParams.container.innerHTML = `
+        <ul>${renderOptions.items
+          .map((item) => `<li>${item.objectID}</li>`)
+          .join('')}</ul>
+      `;
+    });
+
+    const widget = customRecommendedForYou({
+      container: document.body.appendChild(document.createElement('div')),
+      ...widgetParams,
+    });
+
+    const search = instantsearch(instantSearchOptions)
+      .addWidgets([widget])
       .on('error', () => {
         /*
          * prevent rethrowing InstantSearch errors, so tests can be asserted.
@@ -524,12 +540,7 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
     });
 
     const search = instantsearch(instantSearchOptions)
-      .addWidgets([
-        customTrendingFacets({
-          container: document.body.appendChild(document.createElement('div')),
-          ...widgetParams,
-        }),
-      ])
+      .addWidgets([widget])
       .on('error', () => {
         /*
          * prevent rethrowing InstantSearch errors, so tests can be asserted.
@@ -628,64 +639,6 @@ const testSetups: TestSetupsMap<TestSuites, 'javascript'> = {
          */
       })
       .start();
-  },
-  createFilterSuggestionsConnectorTests({
-    instantSearchOptions,
-    widgetParams,
-  }) {
-    const customFilterSuggestions = connectFilterSuggestions<{
-      container: HTMLElement;
-    }>((renderOptions) => {
-      const { suggestions, refine, isLoading } = renderOptions;
-      renderOptions.widgetParams.container.innerHTML = `
-        <div data-testid="FilterSuggestions-root">
-          ${
-            isLoading
-              ? '<div data-testid="FilterSuggestions-loading">Loading...</div>'
-              : ''
-          }
-          <ul data-testid="FilterSuggestions-list">
-            ${suggestions
-              .map(
-                (suggestion) =>
-                  `<li data-testid="FilterSuggestions-item">
-                    <button data-testid="FilterSuggestions-refine" data-attribute="${suggestion.attribute}" data-value="${suggestion.value}">
-                      ${suggestion.label} (${suggestion.count})
-                    </button>
-                  </li>`
-              )
-              .join('')}
-          </ul>
-        </div>
-      `;
-
-      renderOptions.widgetParams.container
-        .querySelectorAll('[data-testid="FilterSuggestions-refine"]')
-        .forEach((button) => {
-          button.addEventListener('click', () => {
-            const attribute = (button as HTMLElement).dataset.attribute!;
-            const value = (button as HTMLElement).dataset.value!;
-            refine(attribute, value);
-          });
-        });
-    });
-
-    const search = instantsearch(instantSearchOptions)
-      .addWidgets([
-        customFilterSuggestions({
-          container: document.body.appendChild(document.createElement('div')),
-          ...widgetParams,
-        }),
-        connectRefinementList(noop)({ attribute: 'brand' }),
-      ])
-      .on('error', () => {
-        /*
-         * prevent rethrowing InstantSearch errors, so tests can be asserted.
-         * IRL this isn't needed, as the error doesn't stop execution.
-         */
-      });
-
-    search.start();
   },
   createCompareConnectorTests({ instantSearchOptions, widgetParams }) {
     const {
@@ -880,8 +833,8 @@ const testOptions: TestOptionsMap<TestSuites> = {
   createTrendingItemsConnectorTests: undefined,
   createTrendingFacetsConnectorTests: undefined,
   createLookingSimilarConnectorTests: undefined,
+  createRecommendedForYouConnectorTests: undefined,
   createChatConnectorTests: undefined,
-  createFilterSuggestionsConnectorTests: undefined,
   createCompareConnectorTests: undefined,
   createTaskConnectorTests: undefined,
 };

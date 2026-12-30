@@ -77,23 +77,34 @@ const getQuestions = ({ appName }) => ({
       choices: async (answers) => {
         const templatePath = getTemplatePath(answers.template);
         const templateConfig = getAppTemplateConfig(templatePath);
-        const { libraryName } = templateConfig;
+        const { libraryName, supportedVersion } = templateConfig;
 
         try {
           const versions = await fetchLibraryVersions(libraryName);
-          const latestStableVersion = semver.maxSatisfying(versions, '*', {
-            includePrerelease: false,
-          });
+          const supportedVersions = supportedVersion
+            ? versions.filter((version) =>
+                semver.satisfies(version, supportedVersion, {
+                  includePrerelease: true,
+                })
+              )
+            : versions;
+          const latestStableVersion = semver.maxSatisfying(
+            supportedVersions,
+            '*',
+            {
+              includePrerelease: false,
+            }
+          );
 
           if (!latestStableVersion) {
-            return versions;
+            return supportedVersions;
           }
 
           return [
             new inquirer.Separator('Latest stable version (recommended)'),
             latestStableVersion,
             new inquirer.Separator('All versions'),
-            ...versions,
+            ...supportedVersions,
           ];
         } catch (err) {
           const fallbackLibraryVersion = '1.0.0';

@@ -7,13 +7,14 @@ import {
   createSingleSearchResponse,
 } from '@instantsearch/mocks';
 import { render, act } from '@testing-library/react';
-import connectAutocomplete from 'instantsearch.js/es/connectors/autocomplete/connectAutocomplete';
-import * as utils from 'instantsearch.js/es/lib/utils';
+import { connectAutocomplete } from 'instantsearch-core';
+import { connectRecommendedForYou } from 'instantsearch-core';
+import * as utils from 'instantsearch-core/internal';
 import { ServerInsertedHTMLContext } from 'next/navigation';
 import React from 'react';
 import {
   Configure,
-  EXPERIMENTAL_Autocomplete,
+  Autocomplete,
   SearchBox,
   TrendingItems,
 } from 'react-instantsearch';
@@ -29,8 +30,8 @@ import { TriggerSearch } from '../TriggerSearch';
 
 import type { PromiseWithState } from 'react-instantsearch-core';
 
-jest.mock('instantsearch.js/es/lib/utils', () => ({
-  ...jest.requireActual('instantsearch.js/es/lib/utils'),
+jest.mock('instantsearch-core/internal', () => ({
+  ...jest.requireActual('instantsearch-core/internal'),
   resetWidgetId: jest.fn(),
 }));
 
@@ -40,9 +41,16 @@ function AutocompleteWithoutSearch() {
   return null;
 }
 
+// No user token, so its query is held back and no request is sent.
+function RecommendedForYouWithoutToken() {
+  useConnector(connectRecommendedForYou, {});
+
+  return null;
+}
+
 function RequestFreeAutocomplete() {
   return (
-    <EXPERIMENTAL_Autocomplete
+    <Autocomplete
       autoFocus
       requiresSearch={false}
       searchParameters={{ hitsPerPage: 3 }}
@@ -200,6 +208,57 @@ test('it waits for recommend only if there are only recommend widgets', async ()
   expect(ref.current!.status).toBe('fulfilled');
   expect(client.search).not.toHaveBeenCalled();
   expect(client.getRecommendations).toHaveBeenCalledTimes(1);
+});
+
+test('it resolves without a request when every Recommend query is held back', async () => {
+  const ref: { current: PromiseWithState<void> | null } = { current: null };
+
+  const client = await renderComponent({
+    ref,
+    children: <RecommendedForYouWithoutToken />,
+  });
+
+  expect(ref.current!.status).toBe('fulfilled');
+  expect(client.search).not.toHaveBeenCalled();
+  expect(client.getRecommendations).not.toHaveBeenCalled();
+});
+
+test('it waits for search only when every Recommend query is held back', async () => {
+  const ref: { current: PromiseWithState<void> | null } = { current: null };
+
+  const client = await renderComponent({
+    ref,
+    children: (
+      <>
+        <SearchBox />
+        <RecommendedForYouWithoutToken />
+      </>
+    ),
+  });
+
+  expect(ref.current!.status).toBe('fulfilled');
+  expect(client.search).toHaveBeenCalledTimes(1);
+  expect(client.getRecommendations).not.toHaveBeenCalled();
+});
+
+test('it waits for the other Recommend widgets when one query is held back', async () => {
+  const ref: { current: PromiseWithState<void> | null } = { current: null };
+
+  const client = await renderComponent({
+    ref,
+    children: (
+      <>
+        <RecommendedForYouWithoutToken />
+        <TrendingItems />
+      </>
+    ),
+  });
+
+  expect(ref.current!.status).toBe('fulfilled');
+  expect(client.getRecommendations).toHaveBeenCalledTimes(1);
+  expect(client.getRecommendations).toHaveBeenCalledWith([
+    expect.objectContaining({ model: 'trending-items' }),
+  ]);
 });
 
 test('it resolves without a request when no widget requires a search', async () => {

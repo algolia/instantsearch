@@ -1,22 +1,14 @@
 /** @jsx h */
+import {
+  getHighlightedPartsForAttribute,
+  warning,
+} from 'instantsearch-core/internal';
 import { h } from 'preact';
 
-import { Highlight as HighlightUiComponent } from '../../components/Highlight/Highlight';
-import {
-  getPropertyByPath,
-  unescape,
-  toArray,
-  warning,
-  getHighlightedParts,
-} from '../../lib/utils';
+import { Highlight as HighlightUiComponent } from '../../components/Highlights';
 
-import type { HighlightProps as HighlightUiComponentProps } from '../../components/Highlight/Highlight';
-import type {
-  BaseHit,
-  Hit,
-  HitAttributeHighlightResult,
-  PartialKeys,
-} from '../../types';
+import type { HighlightProps as HighlightUiComponentProps } from '../../components/Highlights';
+import type { BaseHit, Hit, PartialKeys } from 'instantsearch-core';
 
 export type HighlightProps<THit extends Hit<BaseHit>> = {
   hit: THit;
@@ -33,21 +25,19 @@ export function Highlight<THit extends Hit<BaseHit>>({
   cssClasses,
   ...props
 }: HighlightProps<THit>) {
-  const property: HitAttributeHighlightResult | HitAttributeHighlightResult[] =
-    getPropertyByPath(hit._highlightResult, attribute as string) || [];
-  const properties = toArray(property);
+  const parts = getHighlightedPartsForAttribute({
+    hit,
+    attribute: attribute as string,
+    resultAttribute: '_highlightResult',
+  });
 
   warning(
-    Boolean(properties.length),
+    Boolean(parts.length),
     `Could not enable highlight for "${attribute.toString()}", will display an empty string.
 Please check whether this attribute exists and is either searchable or specified in \`attributesToHighlight\`.
 
 See: https://alg.li/highlighting
 `
-  );
-
-  const parts = properties.map(({ value }) =>
-    getHighlightedParts(unescape(value || ''))
   );
 
   return (

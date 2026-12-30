@@ -32,10 +32,6 @@ export type RecommendTranslations = {
    * The title of the recommendation section
    */
   title: string;
-  /**
-   * The label of the horizontal slider
-   */
-  sliderLabel: string;
 };
 
 export type RecommendLayoutProps<

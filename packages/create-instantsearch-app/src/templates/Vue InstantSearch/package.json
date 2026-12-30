@@ -9,7 +9,7 @@
     "lint:fix": "npm run lint -- --fix"
   },
   "dependencies": {
-    "algoliasearch": "4",
+    "algoliasearch": "5",
     "core-js": "3.40.0",
     "vue": "2.6.11",
     "vue-instantsearch": "{{libraryVersion}}"
@@ -30,8 +30,9 @@
     "vue-template-compiler": "2.6.11"
   },
   "browserslist": [
-    "> 1%",
-    "last 2 versions",
-    "not ie <= 8"
+    "chrome >= 87",
+    "firefox >= 78",
+    "safari >= 14",
+    "not op_mini all"
   ]
 }

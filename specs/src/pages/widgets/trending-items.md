@@ -66,7 +66,4 @@ translations:
   - name: title
     default: 'Trending items'
     description: The text for the header element
-  - name: sliderLabel
-    default: 'Trending items'
-    description: The label for the horizontal slider
 ---

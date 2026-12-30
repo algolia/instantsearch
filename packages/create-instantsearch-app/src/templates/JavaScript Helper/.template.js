@@ -4,7 +4,7 @@ const teardown = require('../../tasks/node/teardown');
 module.exports = {
   libraryName: 'algoliasearch-helper',
   templateName: 'javascript-helper',
-  supportedVersion: '>= 3.0.0 < 4.0.0',
+  supportedVersion: '>= 3.0.0 < 5.0.0',
   appName: 'javascript-helper-app',
   keywords: ['algolia', 'JavaScript', 'Helper', 'algoliasearch-helper'],
   tasks: {

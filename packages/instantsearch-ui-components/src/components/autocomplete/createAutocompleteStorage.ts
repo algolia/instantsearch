@@ -1,4 +1,4 @@
-import { find } from '../../lib';
+import { TAG_PLACEHOLDER } from 'instantsearch-core/internal';
 
 import type { UsePropGetters } from './createAutocompletePropGetters';
 import type { Hooks } from '../../types';
@@ -8,11 +8,24 @@ type CreateAutocompleteStorageParams = Pick<
   'useEffect' | 'useMemo' | 'useState'
 >;
 
+type ShowRecent = boolean | { storageKey?: string };
+
 type UseStorageParams<TItem extends Record<string, unknown>> = {
-  showRecent?: boolean | { storageKey?: string };
+  showRecent?: ShowRecent;
   query?: string;
   suggestionsIndexName?: string;
 } & Pick<Parameters<UsePropGetters<TItem>>[0], 'indices' | 'indicesConfig'>;
+
+/**
+ * Whether two queries are the same, ignoring casing.
+ */
+export function isSameQuery(a: unknown, b: unknown): boolean {
+  return (
+    typeof a === 'string' &&
+    typeof b === 'string' &&
+    a.toLowerCase() === b.toLowerCase()
+  );
+}
 
 export function createAutocompleteStorage({
   useEffect,
@@ -26,12 +39,9 @@ export function createAutocompleteStorage({
     indicesConfig,
     suggestionsIndexName,
   }: UseStorageParams<TItem>) {
-    const storageKey =
-      showRecent && typeof showRecent === 'object'
-        ? showRecent.storageKey
-        : undefined;
+    const storageKey = getRecentSearchStorageKey(showRecent);
     const storage = useMemo(
-      () => createStorage({ limit: 5, storageKey }),
+      () => createRecentSearchStorage({ storageKey }),
       [storageKey]
     );
     const [snapshot, setSnapshot] = useState(storage.getSnapshot());
@@ -70,9 +80,8 @@ export function createAutocompleteStorage({
               ...index,
               hits: index.hits.filter(
                 (hit) =>
-                  !find(
-                    storageHits,
-                    (storageHit) => storageHit.query === hit.query
+                  !storageHits.find((storageHit) =>
+                    isSameQuery(storageHit.query, hit.query)
                   )
               ),
             }
@@ -130,7 +139,7 @@ function getHighlightedAttribute({
       value: item.query.replace(
         new RegExp(query.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&'), 'gi'),
         (match) => {
-          return `<mark>${match}</mark>`;
+          return `${TAG_PLACEHOLDER.highlightPreTag}${match}${TAG_PLACEHOLDER.highlightPostTag}`;
         }
       ),
     },
@@ -163,6 +172,17 @@ function getLocalStorage(key: string = LOCAL_STORAGE_KEY) {
   };
 }
 
+function getRecentSearchStorageKey(showRecent?: ShowRecent) {
+  return typeof showRecent === 'object' ? showRecent?.storageKey : undefined;
+}
+
+export function createRecentSearchStorage(showRecent?: ShowRecent) {
+  return createStorage({
+    limit: 5,
+    storageKey: getRecentSearchStorageKey(showRecent),
+  });
+}
+
 export function createStorage({
   limit = 5,
   storageKey,
@@ -179,7 +199,9 @@ export function createStorage({
       storage.setItems([query, ...storage.getItems()]);
     },
     onRemove(query: string) {
-      storage.setItems(storage.getItems().filter((q) => q !== query));
+      storage.setItems(
+        storage.getItems().filter((q) => !isSameQuery(q, query))
+      );
 
       updateListener?.();
     },
@@ -192,9 +214,11 @@ export function createStorage({
     getSnapshot() {
       return {
         getAll(query = ''): string[] {
+          const normalizedQuery = query.toLowerCase();
+
           return storage
             .getItems()
-            .filter((q) => q.includes(query))
+            .filter((q) => q.toLowerCase().includes(normalizedQuery))
             .slice(0, limit);
         },
       };

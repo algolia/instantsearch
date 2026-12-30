@@ -60,6 +60,7 @@ describe.each([
   ['addTrendingItems', 'trending-items'],
   ['addTrendingFacets', 'trending-facets'],
   ['addLookingSimilar', 'looking-similar'],
+  ['addRecommendedForYou', 'recommended-for-you'],
 ])('%s', (method, model) => {
   test('adds parameters with the correct model', () => {
     var recommendParameters = new RecommendParameters();

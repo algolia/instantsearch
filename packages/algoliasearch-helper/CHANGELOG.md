@@ -3,6 +3,92 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.0.1](https://github.com/algolia/instantsearch/compare/algoliasearch-helper@4.0.0...algoliasearch-helper@4.0.1) (2026-12-22)
+
+**Note:** Version bump only for package algoliasearch-helper
+
+
+
+
+
+# [4.0.0](https://github.com/algolia/instantsearch/compare/algoliasearch-helper@3.31.0...algoliasearch-helper@4.0.0) (2026-12-14)
+
+
+### Bug Fixes
+
+* **algoliasearch-helper:** remove deprecated timeoutCounts and timeoutHits ([#7388](https://github.com/algolia/instantsearch/issues/7388)) ([b78329d](https://github.com/algolia/instantsearch/commit/b78329d6d70325189f9b463cf1b3664f4f745c56))
+* **algoliasearch-helper:** remove getRefinements and hasRefinements ([#7389](https://github.com/algolia/instantsearch/issues/7389)) ([9260673](https://github.com/algolia/instantsearch/commit/9260673677ad7c0ba54b74dea64eb243233a27ec)), closes [#6570](https://github.com/algolia/instantsearch/issues/6570)
+* **algoliasearch-helper:** only call client.search for facet values ([#7385](https://github.com/algolia/instantsearch/issues/7385)) ([6d4fee6](https://github.com/algolia/instantsearch/commit/6d4fee61a093551cb02f83f62e89d71b493437bd)), closes [#6465](https://github.com/algolia/instantsearch/issues/6465)
+* **errors:** emit errors directly ([ff99281](https://github.com/algolia/instantsearch/commit/ff9928195774eb6e09031b0f3c31014135b1d2a9)), closes [#6472](https://github.com/algolia/instantsearch/issues/6472)
+* **algoliasearch-helper:** always persist the hierarchical root count ([950fb11](https://github.com/algolia/instantsearch/commit/950fb119d637662c6568d2223f587848905c5555)), closes [#6478](https://github.com/algolia/instantsearch/issues/6478)
+* **widgets:** remove answers widget ([471a94a](https://github.com/algolia/instantsearch/commit/471a94a70eaba101fbf163a4827aec7bb33284e4))
+
+
+### Code Refactoring
+
+* **core:** replace IE11 polyfills with native methods ([#7399](https://github.com/algolia/instantsearch/issues/7399)) ([55e383d](https://github.com/algolia/instantsearch/commit/55e383df70a2b4d408de0b03f242674055ed8e92))
+
+
+### Features
+
+* drop support for algoliasearch v3 ([#7407](https://github.com/algolia/instantsearch/issues/7407)) ([2492b8b](https://github.com/algolia/instantsearch/commit/2492b8b1240c25f2e6fa57370549fce6dee809c6)), closes [#7406](https://github.com/algolia/instantsearch/issues/7406)
+
+
+### BREAKING CHANGES
+
+* `find`, `findIndex` and `isFiniteNumber` are no longer exported from `instantsearch-core`. Use `Array.prototype.find`, `Array.prototype.findIndex` and `Number.isFinite` instead.
+
+* algoliasearch v3 is no longer supported: use algoliasearch v4 or v5. The `algoliasearch` peer dependency range of algoliasearch-helper, instantsearch.js, react-instantsearch-core, react-instantsearch and vue-instantsearch is now `>= 4 < 6`. The `ClientV3_4` type is renamed to `ClientV4`.
+
+* the deprecated `SearchResults` fields `timeoutCounts` and `timeoutHits` are removed.
+
+* `helper.hasRefinements(attribute)` is removed. Use the `helper.state` check for the kind of refinement: `isFacetRefined`, `isDisjunctiveFacetRefined`, `isHierarchicalFacetRefined` or `isNumericRefined`.
+* `helper.getRefinements(attribute)` is removed. Read the refinements of that kind from `helper.state`: `getConjunctiveRefinements`, `getDisjunctiveRefinements`, `getHierarchicalRefinement`, `getExcludeRefinements` or `getNumericRefinements`.
+* `SearchResults#getRefinements()` is removed. Read the refinements from `helper.state`, or from the render state of the `currentRefinements` or `clearRefinements` widgets.
+
+* `helper.searchForFacetValues`, used by searchable refinement lists, only calls `client.search` with `type: 'facet'` requests; the `client.searchForFacetValues` and `client.initIndex` fallbacks are removed. Custom search clients must handle facet requests in `search`. algoliasearch v3 clients, whose `search` only forwards `indexName` and `params`, can no longer search for facet values.
+
+* `error` listeners receive the `Error` directly. On the helper, replace `helper.on('error', ({ error }) => {})` with `helper.on('error', (error) => {})`. On the InstantSearch instance, read the error itself instead of `error.error`.
+
+* `future.persistHierarchicalRootCount` and the helper's `persistHierarchicalRootCount` search results option are removed. The root level of a hierarchical facet always keeps its own count, as with `persistHierarchicalRootCount: true`.
+
+* the helper also removes the deprecated methods `nextPage`, `previousPage`, `setCurrentPage`, `getCurrentPage`, `addRefine`, `removeRefine`, `toggleRefine`, `addDisjunctiveRefine`, `removeDisjunctiveRefine`, `addExclude`, `removeExclude`, `toggleExclude`, `toggleRefinement`, `isDisjunctiveRefined`, `isTagRefined`, `containsRefinement`, `SearchResults#getFacetByName`, and the `searchOnce()` callback. The `@algolia/events` package is replaced with a minimal event emitter.
+
+* the `EXPERIMENTAL_answers` widget no longer exists, and the helper's `findAnswers` method is removed.
+
+
+
+
+
+
+# [3.31.0](https://github.com/algolia/instantsearch/compare/algoliasearch-helper@3.30.4...algoliasearch-helper@3.31.0) (2026-12-14)
+
+
+### Bug Fixes
+
+* **recommend:** match each Recommend response to the queries it sent ([#7488](https://github.com/algolia/instantsearch/issues/7488)) ([2bb3c13](https://github.com/algolia/instantsearch/commit/2bb3c13cb301e02c2bf452921e4a0ab8dffaf88a))
+
+
+### Features
+
+* **recommend:** add recommended-for-you model to the helper ([#7491](https://github.com/algolia/instantsearch/issues/7491)) ([e1a3d0b](https://github.com/algolia/instantsearch/commit/e1a3d0b1787ff2d8296384066a33d6d30d6c2564))
+
+
+
+
+
+## [3.30.4](https://github.com/algolia/instantsearch/compare/algoliasearch-helper@3.30.3...algoliasearch-helper@3.30.4) (2026-12-08)
+
+
+### Bug Fixes
+
+* **algoliasearch-helper:** only keep real children with showParentLevel false ([#7447](https://github.com/algolia/instantsearch/issues/7447)) ([131ef51](https://github.com/algolia/instantsearch/commit/131ef517ac1849765f190d3614df78a84848c8cd)), closes [#7420](https://github.com/algolia/instantsearch/issues/7420)
+* **algoliasearch-helper:** require escapeFacetValue as a module ([#7446](https://github.com/algolia/instantsearch/issues/7446)) ([704be90](https://github.com/algolia/instantsearch/commit/704be909ee69a7c3a72fe1df3bf243789cc7c7ff))
+
+
+
+
+
 ## [3.30.3](https://github.com/algolia/instantsearch/compare/algoliasearch-helper@3.30.2...algoliasearch-helper@3.30.3) (2026-11-17)
 
 **Note:** Version bump only for package algoliasearch-helper

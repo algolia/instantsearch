@@ -1,31 +1,22 @@
 /** @jsx h */
 
+import { connectFrequentlyBoughtTogether } from 'instantsearch-core';
+import { createDocumentationMessageGenerator } from 'instantsearch-core/internal';
 import { createFrequentlyBoughtTogetherComponent } from 'instantsearch-ui-components';
 import { Fragment, h, render } from 'preact';
 
 import TemplateComponent from '../../components/Template/Template';
-import connectFrequentlyBoughtTogether from '../../connectors/frequently-bought-together/connectFrequentlyBoughtTogether';
 import { prepareTemplateProps } from '../../lib/templating';
-import {
-  getContainerNode,
-  createDocumentationMessageGenerator,
-} from '../../lib/utils';
+import { getContainerNode } from '../../lib/utils';
 
+import type { PreparedTemplateProps } from '../../lib/templating';
+import type { Template, TemplateWithSendEvent } from '../../types';
 import type {
   FrequentlyBoughtTogetherWidgetDescription,
   FrequentlyBoughtTogetherConnectorParams,
   FrequentlyBoughtTogetherRenderState,
-} from '../../connectors/frequently-bought-together/connectFrequentlyBoughtTogether';
-import type { PreparedTemplateProps } from '../../lib/templating';
-import type {
-  Template,
-  WidgetFactory,
-  Renderer,
-  BaseHit,
-  RecommendResponse,
-  Hit,
-  TemplateWithBindEvent,
-} from '../../types';
+} from 'instantsearch-core';
+import type { WidgetFactory, Renderer, BaseHit, Hit } from 'instantsearch-core';
 import type {
   RecommendClassNames,
   FrequentlyBoughtTogetherProps as FrequentlyBoughtTogetherUiProps,
@@ -53,99 +44,119 @@ const renderer =
       templateProps?: PreparedTemplateProps<
         Required<FrequentlyBoughtTogetherTemplates<THit>>
       >;
+      components?: {
+        headerComponent: FrequentlyBoughtTogetherUiProps<Hit>['headerComponent'];
+        itemComponent: FrequentlyBoughtTogetherUiProps<Hit>['itemComponent'];
+        emptyComponent: FrequentlyBoughtTogetherUiProps<Hit>['emptyComponent'];
+        layoutComponent: FrequentlyBoughtTogetherUiProps<Hit<THit>>['layout'];
+      };
     };
     templates: FrequentlyBoughtTogetherTemplates<THit>;
   }): Renderer<
     FrequentlyBoughtTogetherRenderState,
     Partial<FrequentlyBoughtTogetherWidgetParams>
   > =>
-  ({ items, results, instantSearchInstance, sendEvent }, isFirstRendering) => {
+  ({ items, instantSearchInstance, sendEvent }, isFirstRendering) => {
     if (isFirstRendering) {
       renderState.templateProps = prepareTemplateProps({
         defaultTemplates: {} as unknown as Required<
           FrequentlyBoughtTogetherTemplates<THit>
         >,
-        templatesConfig: instantSearchInstance.templatesConfig,
         templates,
       });
       return;
     }
 
-    const headerComponent = (
-      templates.header
-        ? (data) => (
-            <TemplateComponent
-              {...renderState.templateProps}
-              templateKey="header"
-              rootTagName="fragment"
-              data={{ cssClasses: data.classNames, items: data.items }}
-            />
-          )
-        : undefined
-    ) as FrequentlyBoughtTogetherUiProps<Hit>['headerComponent'];
-
-    const itemComponent: FrequentlyBoughtTogetherUiProps<Hit>['itemComponent'] =
-      templates.item
-        ? ({ item, sendEvent: _sendEvent, ...rootProps }) => {
-            return (
+    // Created once and reused: new components on each render would remount
+    // the layout, and a carousel would lose its scroll position.
+    if (!renderState.components) {
+      const headerComponent = (
+        templates.header
+          ? (data) => (
               <TemplateComponent
                 {...renderState.templateProps}
-                templateKey="item"
+                templateKey="header"
                 rootTagName="fragment"
-                data={item}
-                sendEvent={_sendEvent}
-                rootProps={{ ...rootProps }}
+                data={{ cssClasses: data.classNames, items: data.items }}
               />
-            );
-          }
-        : undefined;
+            )
+          : undefined
+      ) as FrequentlyBoughtTogetherUiProps<Hit>['headerComponent'];
 
-    const emptyComponent = (
-      templates.empty
-        ? () => (
+      const itemComponent: FrequentlyBoughtTogetherUiProps<Hit>['itemComponent'] =
+        templates.item
+          ? ({ item, sendEvent: _sendEvent, ...rootProps }) => {
+              return (
+                <TemplateComponent
+                  {...renderState.templateProps}
+                  templateKey="item"
+                  rootTagName="fragment"
+                  data={item}
+                  sendEvent={_sendEvent}
+                  rootProps={{ ...rootProps }}
+                />
+              );
+            }
+          : undefined;
+
+      const emptyComponent = (
+        templates.empty
+          ? () => (
+              <TemplateComponent
+                {...renderState.templateProps}
+                templateKey="empty"
+                rootTagName="fragment"
+              />
+            )
+          : undefined
+      ) as FrequentlyBoughtTogetherUiProps<Hit>['emptyComponent'];
+
+      // The layout renders this as a component, so it needs the same identity
+      // on every render to keep the items mounted.
+      const layoutItemComponent = templates.item
+        ? ({ item }: { item: Hit<THit> }) => (
             <TemplateComponent
               {...renderState.templateProps}
-              templateKey="empty"
+              templateKey="item"
               rootTagName="fragment"
-              data={results}
-            />
-          )
-        : undefined
-    ) as FrequentlyBoughtTogetherUiProps<Hit>['emptyComponent'];
-
-    const layoutComponent = (
-      templates.layout
-        ? (data) => (
-            <TemplateComponent
-              {...renderState.templateProps}
-              templateKey="layout"
-              rootTagName="fragment"
-              data={{
-                sendEvent,
-                items: data.items,
-                templates: {
-                  item: templates.item
-                    ? ({ item }: { item: Hit<THit> }) => (
-                        <TemplateComponent
-                          {...renderState.templateProps}
-                          templateKey="item"
-                          rootTagName="fragment"
-                          data={item}
-                          sendEvent={sendEvent}
-                        />
-                      )
-                    : undefined,
-                },
-                cssClasses: {
-                  list: data.classNames.list,
-                  item: data.classNames.item,
-                },
-              }}
+              data={item}
               sendEvent={sendEvent}
             />
           )
-        : undefined
-    ) as FrequentlyBoughtTogetherUiProps<Hit<THit>>['layout'];
+        : undefined;
+
+      const layoutComponent = (
+        templates.layout
+          ? (data) => (
+              <TemplateComponent
+                {...renderState.templateProps}
+                templateKey="layout"
+                rootTagName="fragment"
+                data={{
+                  sendEvent,
+                  items: data.items,
+                  templates: { item: layoutItemComponent },
+                  cssClasses: {
+                    list: data.classNames.list,
+                    item: data.classNames.item,
+                  },
+                }}
+                sendEvent={sendEvent}
+              />
+            )
+          : undefined
+      ) as FrequentlyBoughtTogetherUiProps<Hit<THit>>['layout'];
+
+      renderState.components = {
+        headerComponent,
+        itemComponent,
+        emptyComponent,
+        layoutComponent,
+      };
+    }
+
+    const { headerComponent, itemComponent, emptyComponent, layoutComponent } =
+      renderState.components;
 
     render(
       <FrequentlyBoughtTogether
@@ -170,7 +181,7 @@ export type FrequentlyBoughtTogetherTemplates<
   /**
    * Template to use when there are no results.
    */
-  empty: Template<RecommendResponse<Hit<THit>>>;
+  empty: Template;
 
   /**
    * Template to use for the header of the widget.
@@ -189,7 +200,7 @@ export type FrequentlyBoughtTogetherTemplates<
   /**
    * Template to use for each result. This template will receive an object containing a single record.
    */
-  item: TemplateWithBindEvent<Hit<THit>>;
+  item: TemplateWithSendEvent<Hit<THit>>;
 
   /**
    * Template to use to wrap all items.
@@ -249,7 +260,6 @@ export default (function frequentlyBoughtTogether<
     queryParameters,
     fallbackParameters,
     threshold,
-    escapeHTML,
     transformItems,
     templates = {},
     cssClasses = {},
@@ -278,7 +288,6 @@ export default (function frequentlyBoughtTogether<
       queryParameters,
       fallbackParameters,
       threshold,
-      escapeHTML,
       transformItems,
     }),
     $$widgetType: 'ais.frequentlyBoughtTogether',

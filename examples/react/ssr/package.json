@@ -1,6 +1,6 @@
 {
   "name": "example-react-instantsearch-server-side-rendering",
-  "version": "6.152.0",
+  "version": "6.154.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -13,13 +13,13 @@
     "vite": "5.0.7"
   },
   "dependencies": {
-    "algoliasearch": "5.1.1",
-    "algoliasearch-helper": "3.30.3",
+    "algoliasearch": "5.67.0",
+    "algoliasearch-helper": "*",
     "express": "4.17.1",
-    "instantsearch-ui-components": "0.46.1",
+    "instantsearch-ui-components": "*",
     "react": "19.0.0",
     "react-dom": "19.0.0",
-    "react-instantsearch": "7.55.1",
-    "react-instantsearch-core": "7.55.1"
+    "react-instantsearch": "*",
+    "react-instantsearch-core": "*"
   }
 }

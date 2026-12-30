@@ -84,9 +84,12 @@ $ create-instantsearch-app --help
 Supported templates are:
 
 - [`InstantSearch.js`][instantsearchjs-github]
+- [`InstantSearch.js widget`][instantsearchjs-github]
 - [`React InstantSearch`][react-instantsearch-github]
 - [`React InstantSearch Native`][react-instantsearch-github]
 - [`Vue InstantSearch`][vue-instantsearch-github]
+- [`Vue InstantSearch with Vue 3`][vue-instantsearch-github]
+- [`Autocomplete`](https://github.com/algolia/autocomplete)
 - [`InstantSearch iOS`][instantsearch-ios-github]
 - [`InstantSearch Android`][instantsearch-android-github]
 
@@ -106,7 +109,7 @@ The `config` flag is handy to automate app generations.
 {
   "name": "my-app",
   "template": "InstantSearch.js",
-  "libraryVersion": "2.8.0",
+  "libraryVersion": "5.0.0",
   "appId": "MY_APP_ID",
   "apiKey": "MY_API_KEY",
   "indexName": "MY_INDEX_NAME",
@@ -133,7 +136,7 @@ const createInstantSearchApp = require('create-instantsearch-app');
 
 const app = createInstantSearchApp('~/lab/my-app', {
   template: 'InstantSearch.js',
-  libraryVersion: '2.0.0',
+  libraryVersion: '5.0.0',
   attributesToDisplay: ['name', 'description'],
   imageAttribute: 'image',
   attributesForFaceting: ['keywords'],

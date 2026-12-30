@@ -3,6 +3,59 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.0.1](https://github.com/algolia/instantsearch/compare/react-instantsearch-router-nextjs@8.0.0...react-instantsearch-router-nextjs@8.0.1) (2026-12-22)
+
+**Note:** Version bump only for package react-instantsearch-router-nextjs
+
+
+
+
+
+# [8.0.0](https://github.com/algolia/instantsearch/compare/react-instantsearch-router-nextjs@7.57.0...react-instantsearch-router-nextjs@8.0.0) (2026-12-14)
+
+
+### chore
+
+* introduce instantsearch-core ([#7018](https://github.com/algolia/instantsearch/issues/7018)) ([53f37db](https://github.com/algolia/instantsearch/commit/53f37dba5965149f76ef24b1857760d6c1c41f12))
+
+
+### Features
+
+* drop ie11 support ([#7113](https://github.com/algolia/instantsearch/issues/7113)) ([a616450](https://github.com/algolia/instantsearch/commit/a616450eccd621665b17c844c1972570e07e0d8d))
+
+
+### BREAKING CHANGES
+
+* instantsearch.js no longer exposes the modules that moved to instantsearch-core at their old deep paths (`instantsearch.js/es/connectors/<name>/connect<Name>`, `es/lib/utils/*`, `es/lib/chat`, `es/lib/ai-lite`, `es/lib/tasks`, `es/lib/infiniteHitsCache`, `es/middlewares`, and the type modules under `es/types`). Import them from `instantsearch.js` instead. instantsearch-ui-components no longer re-exports the chat types and helpers that moved to core (`find`, `startsWith`, `addAbsolutePosition`, `collectChatRecords`, `getPromptSuggestionHits`, `ChatState`, ...). These helpers aren't public API in v5: copy their code into your project. `UIMessage` is still exported as a type from `instantsearch.js`.
+
+* the Next.js router now follows the history router options: `cleanUrlOnDispose` defaults to `false`, `getLocation` is renamed to `getCurrentURL` and returns a `URL` object, and `createURL` and `parseURL` receive `currentURL` instead of `location`. Set `cleanUrlOnDispose: true` in `createInstantSearchRouterNext` to keep the v4 behavior.
+
+
+
+
+
+
+## [7.57.0](https://github.com/algolia/instantsearch/compare/react-instantsearch-router-nextjs@7.56.1...react-instantsearch-router-nextjs@7.57.0) (2026-12-14)
+
+**Note:** Version bump only for package react-instantsearch-router-nextjs
+
+
+
+
+## [7.56.0](https://github.com/algolia/instantsearch/compare/react-instantsearch-router-nextjs@7.55.2...react-instantsearch-router-nextjs@7.56.0) (2026-12-08)
+
+**Note:** Version bump only for package react-instantsearch-router-nextjs
+
+
+
+## [7.55.2](https://github.com/algolia/instantsearch/compare/react-instantsearch-router-nextjs@7.55.1...react-instantsearch-router-nextjs@7.55.2) (2026-12-08)
+
+**Note:** Version bump only for package react-instantsearch-router-nextjs
+
+
+
+
+
 ## [7.55.1](https://github.com/algolia/instantsearch/compare/react-instantsearch-router-nextjs@7.55.0...react-instantsearch-router-nextjs@7.55.1) (2026-11-17)
 
 **Note:** Version bump only for package react-instantsearch-router-nextjs

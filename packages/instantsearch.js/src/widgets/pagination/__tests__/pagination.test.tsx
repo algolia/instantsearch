@@ -2,19 +2,12 @@
  * @jest-environment @instantsearch/testutils/jest-environment-jsdom.ts
  */
 
-import {
-  createSearchClient,
-  createMultiSearchResponse,
-  createSingleSearchResponse,
-} from '@instantsearch/mocks';
+import { createSearchClient } from '@instantsearch/mocks';
 import { wait } from '@instantsearch/testutils/wait';
 import { findByLabelText, findByRole } from '@testing-library/dom';
 
-import instantsearch from '../../../index.es';
-import configure from '../../configure/configure';
+import { instantsearch } from '../../../index.es';
 import pagination from '../pagination';
-
-import type { SearchResponse } from '../../../../src/types';
 
 beforeEach(() => {
   document.body.innerHTML = '';
@@ -124,81 +117,59 @@ See documentation: https://www.algolia.com/doc/api-reference/widgets/pagination/
       );
       expect(pageLink).toHaveClass('LINK');
     });
-  });
 
-  describe('templates', () => {
-    test('does not warn with default templates', async () => {
+    test('renders the default templates', async () => {
       const container = document.createElement('div');
-      const searchClient = createMockedSearchClient();
-
       const search = instantsearch({
         indexName: 'indexName',
-        searchClient,
+        searchClient: createSearchClient(),
+      });
+
+      search.addWidgets([pagination({ container })]);
+      search.start();
+
+      await wait(0);
+
+      expect(
+        Array.from(container.querySelectorAll('.ais-Pagination-link')).map(
+          (link) => link.textContent
+        )
+      ).toEqual(['‹‹', '‹', '1', '›', '››']);
+    });
+
+    test('renders custom templates as the link content', async () => {
+      const container = document.createElement('div');
+      const search = instantsearch({
+        indexName: 'indexName',
+        searchClient: createSearchClient(),
       });
 
       search.addWidgets([
-        configure({ hitsPerPage: 1 }),
-        pagination({ container }),
+        pagination({
+          container,
+          templates: {
+            first: () => 'First',
+            previous: (_, { html }) => html`<em>Previous</em>`,
+            page: ({ page }) => `Page ${page}`,
+            next: () => 'Next',
+            last: () => null,
+          },
+        }),
       ]);
-
-      // @MAJOR Once Hogan.js and string-based templates are removed,
-      // `search.start()` can be moved to the test body and the following
-      // assertion can go away.
-      expect(async () => {
-        search.start();
-
-        await wait(0);
-      }).not.toWarnDev();
+      search.start();
 
       await wait(0);
+
+      const items = container.querySelectorAll('.ais-Pagination-item');
+
+      expect(Array.from(items).map((item) => item.innerHTML)).toEqual([
+        '<span class="ais-Pagination-link" aria-label="First Page">First</span>',
+        '<span class="ais-Pagination-link" aria-label="Previous Page"><em>Previous</em></span>',
+        '<a class="ais-Pagination-link" aria-label="Page 1" aria-current="page" href="#">Page 1</a>',
+        '<span class="ais-Pagination-link" aria-label="Next Page">Next</span>',
+        // A `null` template omits the link
+        '',
+      ]);
     });
-
-    type CustomHit = { name: string; description: string };
-
-    function createMockedSearchClient(
-      subset: Partial<SearchResponse<CustomHit>> = {}
-    ) {
-      return createSearchClient({
-        search: jest.fn((requests) => {
-          return Promise.resolve(
-            createMultiSearchResponse(
-              ...requests.map((request) => {
-                return createSingleSearchResponse<any>({
-                  index: request.indexName,
-                  query: request.params?.query,
-                  hits: [
-                    {
-                      objectID: '1',
-                      name: 'Apple iPhone smartphone',
-                      description: 'A smartphone by Apple.',
-                      _highlightResult: {
-                        name: {
-                          value: `Apple iPhone <mark>smartphone</mark>`,
-                          matchLevel: 'full' as const,
-                          matchedWords: ['smartphone'],
-                        },
-                      },
-                      _snippetResult: {
-                        name: {
-                          value: `Apple iPhone <mark>smartphone</mark>`,
-                          matchLevel: 'full' as const,
-                        },
-                        description: {
-                          value: `A <mark>smartphone</mark> by Apple.`,
-                          matchLevel: 'full' as const,
-                        },
-                      },
-                    },
-                  ],
-                  page: 0,
-                  nbPages: 3,
-                  ...subset,
-                });
-              })
-            )
-          );
-        }),
-      });
-    }
   });
 });

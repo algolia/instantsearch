@@ -18,7 +18,6 @@ paths:
 | Location | Framework | Purpose |
 | --- | --- | --- |
 | `tests/e2e/playwright/` | Playwright | Main e2e suite for all InstantSearch flavors |
-| `tests/e2e/` (wdio files) | WebdriverIO | IE11 tests only (via Sauce Labs) |
 | `packages/react-instantsearch-nextjs/__tests__/e2e/` | Playwright | App Router Next.js e2e tests |
 | `packages/react-instantsearch-router-nextjs/__tests__/e2e/` | Playwright | Pages Router Next.js e2e tests |
 
@@ -63,16 +62,6 @@ yarn workspace react-instantsearch-router-nextjs test:e2e
 # Run with list reporter (outputs to terminal instead of opening browser)
 yarn workspace react-instantsearch-nextjs test:e2e --reporter=list
 yarn workspace react-instantsearch-router-nextjs test:e2e --reporter=list
-```
-
-### IE11 Tests (Requires Sauce Labs credentials)
-
-```bash
-# Set environment variables first
-export SAUCE_USERNAME=your_username
-export SAUCE_ACCESS_KEY=your_access_key
-
-yarn test:e2e:ie11
 ```
 
 ## Writing Playwright Tests
@@ -143,14 +132,6 @@ To run a single flavor:
 ```bash
 E2E_FLAVOR=react yarn test:e2e
 ```
-
-## IE11 Considerations
-
-IE11 tests are kept in WebdriverIO because Playwright doesn't support IE11. These tests:
-
-- Only run `js` and `js-umd` flavors
-- Require Sauce Labs for remote IE11 browser
-- Use the same test specs in `tests/e2e/specs/` and helpers in `tests/e2e/helpers/`
 
 ## Debugging
 
@@ -235,34 +216,24 @@ The fixtures account for this with combined selectors like:
 
 If you add new selectors, ensure they work across all flavors.
 
-## Migration Notes: WebDriverIO to Playwright
+## Waiting and selection
 
-When migrating tests from WebDriverIO to Playwright, be aware of these differences:
+### URL waiting
 
-### URL Waiting
+Use `await expect(page).toHaveURL(url)` — it retries. A hand-written poll over `browser.getUrl()` turns timing into a test dependency.
 
-- **WebDriverIO**: Used custom `waitForUrl()` that polls `browser.getUrl()` until match
-- **Playwright**: Use `await expect(page).toHaveURL(url)` which has built-in retrying
+### Clicking a container locator
 
-### Element Selection
+`page.locator('.ais-Hits-item')` matches the `<li>`, and clicking it can stop at the container without reaching the link inside. Target the link:
 
-- **WebDriverIO**: `$('.ais-Hits-item')` returns first match, clicking works on container elements
-- **Playwright**: `page.locator('.ais-Hits-item').first()` - clicking on container may not hit child link elements. Use `.locator('a')` to target links explicitly:
+```typescript
+const link = page.locator('.ais-Hits-item a').first();
+await link.click();
+```
 
-  ```typescript
-  // WebDriverIO
-  const link = await $('.ais-Hits-item');
-  await link.click();
+### Browser back navigation
 
-  // Playwright - click the link inside the hit
-  const link = page.locator('.ais-Hits-item a').first();
-  await link.click();
-  ```
-
-### Browser Back Navigation
-
-- **WebDriverIO**: `browser.back()` worked reliably for SPA navigation
-- **Playwright**: `page.goBack()` works but may require `slowMo` in headless mode for Next.js App Router dynamic routes
+`page.goBack()` handles SPA navigation, but a headless run can outrun the router's `popstate` handling on Next.js App Router dynamic routes — see the `slowMo` note below.
 
 ### Headless Mode Timing Issues
 

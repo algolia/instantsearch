@@ -56,6 +56,10 @@ select[class^='ais-']:focus-visible {
   cursor: not-allowed;
 }
 
+.ais-RangeSlider .rheostat-handle[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
 // Count badge
 [class^='ais-'][class*='-count'] {
   margin-left: auto;
@@ -116,6 +120,7 @@ select[class^='ais-'] {
 // Recommend widgets
 .ais-FrequentlyBoughtTogether-title,
 .ais-LookingSimilar-title,
+.ais-RecommendedForYou-title,
 .ais-RelatedProducts-title,
 .ais-TrendingFacets-title,
 .ais-TrendingItems-title {

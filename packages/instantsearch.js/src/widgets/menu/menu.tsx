@@ -1,31 +1,27 @@
 /** @jsx h */
 
-import { cx } from 'instantsearch-ui-components';
-import { h, render } from 'preact';
+import { connectMenu } from 'instantsearch-core';
+import { createDocumentationMessageGenerator } from 'instantsearch-core/internal';
+import { suitComponent as component } from 'instantsearch-core/internal';
+import { createMenuComponent, cx } from 'instantsearch-ui-components';
+import { Fragment, h, render } from 'preact';
 
-import RefinementList from '../../components/RefinementList/RefinementList';
-import connectMenu from '../../connectors/menu/connectMenu';
-import { component } from '../../lib/suit';
-import { prepareTemplateProps } from '../../lib/templating';
+import TemplateComponent from '../../components/Template/Template';
 import {
+  focusInputByValue,
   getContainerNode,
-  createDocumentationMessageGenerator,
+  shouldRefineFromItemClick,
 } from '../../lib/utils';
 
-import defaultTemplates from './defaultTemplates';
-
+import type { PreparedTemplateProps } from '../../lib/templating';
+import type { ComponentCSSClasses, Template } from '../../types';
 import type {
   MenuConnectorParams,
   MenuRenderState,
   MenuWidgetDescription,
-} from '../../connectors/menu/connectMenu';
-import type { PreparedTemplateProps } from '../../lib/templating';
-import type {
-  ComponentCSSClasses,
-  RendererOptions,
-  Template,
-  WidgetFactory,
-} from '../../types';
+} from 'instantsearch-core';
+import type { RendererOptions, WidgetFactory } from 'instantsearch-core';
+import type { MenuItemComponentProps } from 'instantsearch-ui-components';
 
 const withUsage = createDocumentationMessageGenerator({ name: 'menu' });
 const suit = component('Menu');
@@ -75,7 +71,7 @@ export type MenuCSSClasses = Partial<{
 
 export type MenuTemplates = Partial<{
   /**
-   * Item template. The string template gets the same values as the function.
+   * Item template.
    */
   item: Template<{
     count: number;
@@ -112,28 +108,74 @@ export type MenuWidgetParams = {
   cssClasses?: MenuCSSClasses;
 };
 
-const renderer =
-  ({
-    containerNode,
-    cssClasses,
-    renderState,
-    templates,
-    showMore,
-  }: {
-    containerNode: HTMLElement;
-    cssClasses: MenuComponentCSSClasses;
-    renderState: {
-      templateProps?: PreparedTemplateProps<MenuComponentTemplates>;
-    };
-    templates: MenuTemplates;
-    showMore?: boolean;
-  }) =>
-  (
+const MenuUiComponent = createMenuComponent({
+  createElement: h,
+  Fragment,
+});
+
+const renderer = ({
+  containerNode,
+  cssClasses,
+  userCssClasses,
+  renderState,
+  templates,
+  showMore,
+}: {
+  containerNode: HTMLElement;
+  cssClasses: MenuComponentCSSClasses;
+  userCssClasses: MenuCSSClasses;
+  renderState: {
+    templateProps?: PreparedTemplateProps<MenuTemplates>;
+  };
+  templates: MenuTemplates;
+  showMore?: boolean;
+}) => {
+  // The value of the item refined from a click, to restore the focus on its
+  // input after rendering.
+  let lastRefinedValue: string | undefined = undefined;
+  // Latest render values, read by the item component so that it keeps the
+  // same identity across renders (a new one would remount every item).
+  let current: Pick<MenuRenderState, 'refine' | 'createURL'>;
+
+  const itemComponent = ({
+    item,
+    className,
+    children,
+  }: MenuItemComponentProps) => (
+    <li
+      className={className}
+      onClick={(originalEvent) => {
+        if (shouldRefineFromItemClick(originalEvent, item.isRefined)) {
+          lastRefinedValue = item.value;
+          current.refine(item.value);
+        }
+      }}
+    >
+      {templates.item !== undefined ? (
+        <TemplateComponent
+          // Remount when the item changes, so that uncontrolled inputs in
+          // custom templates (e.g. `defaultChecked`) reflect it.
+          key={`${item.isRefined}/${item.count}`}
+          {...renderState.templateProps!}
+          templateKey="item"
+          rootTagName="fragment"
+          data={{
+            ...item,
+            url: current.createURL(item.value),
+            cssClasses,
+          }}
+        />
+      ) : (
+        children
+      )}
+    </li>
+  );
+
+  return (
     {
       refine,
       items,
       createURL,
-      instantSearchInstance,
       isShowingMore,
       toggleShowMore,
       canToggleShowMore,
@@ -141,34 +183,44 @@ const renderer =
     isFirstRendering: boolean
   ) => {
     if (isFirstRendering) {
-      renderState.templateProps = prepareTemplateProps({
-        defaultTemplates,
-        templatesConfig: instantSearchInstance.templatesConfig,
-        templates,
-      });
+      renderState.templateProps = { templates };
       return;
     }
 
-    const facetValues = items.map((facetValue) => ({
-      ...facetValue,
-      url: createURL(facetValue.value),
-    }));
+    current = { refine, createURL };
 
     render(
-      <RefinementList
+      <MenuUiComponent
+        items={items}
         createURL={createURL}
-        cssClasses={cssClasses}
-        facetValues={facetValues}
+        itemComponent={itemComponent}
         showMore={showMore}
-        templateProps={renderState.templateProps!}
-        toggleRefinement={refine}
-        toggleShowMore={toggleShowMore}
-        isShowingMore={isShowingMore}
         canToggleShowMore={canToggleShowMore}
+        isShowingMore={isShowingMore}
+        onToggleShowMore={toggleShowMore}
+        showMoreTextComponent={
+          templates.showMoreText !== undefined
+            ? ({ isShowingMore: isShowingMoreText }) => (
+                <TemplateComponent
+                  {...renderState.templateProps!}
+                  templateKey="showMoreText"
+                  rootTagName="fragment"
+                  data={{ isShowingMore: isShowingMoreText }}
+                />
+              )
+            : undefined
+        }
+        classNames={userCssClasses}
       />,
       containerNode
     );
+
+    if (lastRefinedValue !== undefined) {
+      focusInputByValue(containerNode, lastRefinedValue);
+      lastRefinedValue = undefined;
+    }
   };
+};
 
 export type MenuWidget = WidgetFactory<
   MenuWidgetDescription & { $$widgetType: 'ais.menu' },
@@ -220,6 +272,7 @@ const menu: MenuWidget = function menu(widgetParams) {
   const specializedRenderer = renderer({
     containerNode,
     cssClasses,
+    userCssClasses,
     renderState: {},
     templates,
     showMore,

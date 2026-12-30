@@ -117,9 +117,9 @@ export default {
       link: [
         {
           rel: 'stylesheet',
-          // Do not use @8 in production, use a complete version like x.x.x, see website for latest version:
+          // Do not use @9 in production, use a complete version like x.x.x, see website for latest version:
           // https://www.algolia.com/doc/guides/building-search-ui/installation/js/#load-the-styles
-          href: 'https://unpkg.com/instantsearch.css@8/themes/algolia-min.css',
+          href: 'https://unpkg.com/instantsearch.css@9/themes/algolia-min.css',
         },
       ],
     };

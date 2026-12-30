@@ -62,7 +62,4 @@ translations:
   - name: title
     default: 'Related products'
     description: The text for the header element
-  - name: sliderLabel
-    default: 'Related products'
-    description: The label for the horizontal slider
 ---

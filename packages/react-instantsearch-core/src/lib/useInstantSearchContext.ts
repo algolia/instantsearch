@@ -4,7 +4,7 @@ import { InstantSearchContext } from './InstantSearchContext';
 import { invariant } from './invariant';
 
 import type { InternalInstantSearch } from './useInstantSearchApi';
-import type { UiState } from 'instantsearch.js';
+import type { UiState } from 'instantsearch-core';
 import type { Context } from 'react';
 
 export function useInstantSearchContext<
@@ -21,7 +21,7 @@ export function useInstantSearchContext<
   invariant(
     search !== null,
     'Hooks must be used inside the <InstantSearch> component.\n\n' +
-      'They are not compatible with the `react-instantsearch-core@6.x` and `react-instantsearch-dom` packages, so make sure to use the <InstantSearch> component from `react-instantsearch-core@7.x`.'
+      'They are not compatible with the `react-instantsearch-core@6.x` and `react-instantsearch-dom` packages, so make sure to use the <InstantSearch> component from `react-instantsearch-core@8.x`.'
   );
 
   return search;

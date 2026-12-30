@@ -1,16 +1,19 @@
 /** @jsx createElement */
 
-import { cx } from '../../lib';
 import {
-  findLastProgressPart,
   findTool,
   getTextContent,
   hasTextContent,
-  isReasoningPartActive,
   isPartText,
   isPartTool,
+} from 'instantsearch-core/internal';
+import {
+  findLastProgressPart,
+  isReasoningPartActive,
   isSilentUserMessage,
-} from '../../lib/utils/chat';
+} from 'instantsearch-core/internal';
+
+import { cx } from '../../lib';
 import { createButtonComponent } from '../Button';
 
 import { createChatMessageComponent } from './ChatMessage';
@@ -19,6 +22,7 @@ import { createChatMessageLoaderComponent } from './ChatMessageLoader';
 import {
   ChevronDownIcon,
   CheckIcon,
+  CloseIcon,
   CopyIcon,
   LoadingSpinnerIcon,
   ReloadIcon,
@@ -34,18 +38,7 @@ import type {
 } from './ChatMessage';
 import type { ChatMessageErrorProps } from './ChatMessageError';
 import type { ChatMessageLoaderPropsWithContext } from './ChatMessageLoader';
-import type {
-  ChatComponentContext,
-  ChatComponentPropsWithContext,
-  ChatEmptyProps,
-  ChatLayoutOwnProps,
-  ChatLoaderContext,
-  ChatLoaderPhase,
-  ChatLoaderPosition,
-  ChatMessageBase,
-  ChatStatus,
-  ClientSideTools,
-} from './types';
+import type { ChatLayoutOwnProps, ClientSideTools } from './types';
 import type {
   ComponentProps,
   Hooks,
@@ -53,6 +46,20 @@ import type {
   Renderer,
   VNode,
 } from '../../types';
+import type {
+  ChatComponentContext,
+  ChatComponentPropsWithContext,
+  ChatLoaderContext,
+  ChatLoaderPhase,
+  ChatLoaderPosition,
+  ChatStatus,
+} from 'instantsearch-core';
+import type { ChatMessageBase } from 'instantsearch-core/internal';
+
+const PROMPT_SHORTCUT_DECLINE_CODES = [
+  'prompt_shortcut_unavailable',
+  'prompt_shortcut_missing_value',
+];
 
 export type ChatMessagesTranslations = {
   /**
@@ -109,6 +116,23 @@ export type ChatMessagesTranslations = {
    * Label for the feedback spinner
    */
   sendingFeedbackLabel?: string;
+  /**
+   * Text shown for a queued prompt shortcut, whose prompt only the server knows
+   */
+  queuedPromptShortcutText?: string;
+  /**
+   * Text that tells screen reader users a message is queued
+   */
+  queuedMessageStatusText?: string;
+  /**
+   * Label for the button that removes a queued message. A function receives
+   * the text shown for the message, so the label can name it.
+   */
+  removeQueuedMessageLabel?: string | ((context: { text: string }) => string);
+  /**
+   * Error text shown when the agent declines a prompt shortcut
+   */
+  promptShortcutUnavailableText?: string;
 };
 
 export type ChatMessagesClassNames = {
@@ -214,9 +238,7 @@ export type ChatMessagesProps<
    * Custom empty component shown when there are no messages
    */
   emptyComponent?: (
-    // The deprecated root props are still passed alongside `context`.
-    // eslint-disable-next-line typescript/no-deprecated
-    props: ChatComponentPropsWithContext<ChatEmptyProps, TMessage>
+    props: ChatComponentPropsWithContext<{}, TMessage>
   ) => JSX.Element;
   /**
    * Custom actions component
@@ -276,6 +298,15 @@ export type ChatMessagesProps<
    * Function to stop the current streaming response
    */
   stop?: ChatLayoutOwnProps['stop'];
+  /**
+   * Messages sent while a reply runs, oldest first. They render after the
+   * conversation. A message without `text` is a prompt shortcut.
+   */
+  queuedMessages?: Array<{ id: string; text?: string }>;
+  /**
+   * Removes a queued message, so it is never sent
+   */
+  onRemoveQueuedMessage?: (id: string) => void;
   /**
    * Whether the chat panel is open
    */
@@ -748,6 +779,34 @@ export function createChatMessagesComponent({
     createElement,
     Fragment,
   });
+  const QueuedMessage = createChatMessageComponent({ createElement, Fragment });
+  // Declared once so the remove button stays mounted, and keeps focus, while
+  // the reply streams. The label and the handler come in through `actions`.
+  function QueuedMessageActions({
+    actions,
+    message,
+  }: {
+    actions: ChatMessageActionProps[];
+    message: ChatMessageBase;
+  }) {
+    const [action] = actions;
+
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        iconOnly
+        className="ais-ChatMessage-action ais-ChatMessage-removeQueued"
+        aria-label={action.title}
+        onClick={(event) => {
+          focusAfterQueuedMessageRemoval(event.currentTarget as HTMLElement);
+          action.onClick?.(message);
+        }}
+      >
+        <CloseIcon createElement={createElement} />
+      </Button>
+    );
+  }
   // Skip re-rendering (and re-compiling the markdown of) completed messages on
   // every streaming delta. The deps tuple matches the row's render inputs;
   // callbacks/`indexUiState` are intentionally excluded because `getUiState()`
@@ -900,6 +959,8 @@ export function createChatMessagesComponent({
       sendMessage,
       regenerate = () => Promise.resolve(),
       stop = () => Promise.resolve(),
+      queuedMessages = [],
+      onRemoveQueuedMessage,
       open = false,
       maximized = false,
       setInput,
@@ -930,6 +991,11 @@ export function createChatMessagesComponent({
       thumbsDownLabel: 'Dislike',
       feedbackThankYouText: 'Thanks for your feedback!',
       sendingFeedbackLabel: 'Sending feedback...',
+      queuedPromptShortcutText: 'Message queued',
+      queuedMessageStatusText: 'Queued',
+      removeQueuedMessageLabel: ({ text }) => `Remove queued message: ${text}`,
+      promptShortcutUnavailableText:
+        'Sorry, this action is not available right now.',
       ...userTranslations,
     };
 
@@ -1044,6 +1110,12 @@ export function createChatMessagesComponent({
       />
     ) : undefined;
 
+    const { queuedMessageStatusText, removeQueuedMessageLabel } = translations;
+    const QueuedMessageStatus = useMemo(
+      () => () => <span>{queuedMessageStatusText}</span>,
+      [queuedMessageStatusText]
+    );
+
     return (
       <div
         {...props}
@@ -1091,16 +1163,7 @@ export function createChatMessagesComponent({
             }}
           >
             {showEmpty && EmptyComponent && (
-              <EmptyComponent
-                // Deprecated root-level props, kept alongside `context` for
-                // empty/greeting components written against the previous API.
-                // Remove in the next major.
-                sendMessage={sendMessage}
-                setInput={setInput}
-                status={status}
-                onClose={onClose}
-                context={context}
-              />
+              <EmptyComponent context={context} />
             )}
 
             {/* A silent user message (a prompt shortcut with no display
@@ -1158,11 +1221,53 @@ export function createChatMessagesComponent({
                         errorMessage: ({ errorMessage: rawMessage }) =>
                           rawMessage ?? '',
                       }
-                    : undefined
+                    : error?.message &&
+                        PROMPT_SHORTCUT_DECLINE_CODES.includes(error.message)
+                      ? {
+                          errorMessage:
+                            translations.promptShortcutUnavailableText,
+                        }
+                      : undefined
                 }
                 context={context}
               />
             )}
+
+            {queuedMessages.map(({ id, text: ownText }) => {
+              const text = ownText ?? translations.queuedPromptShortcutText!;
+
+              return (
+                <QueuedMessage
+                  key={id}
+                  side="right"
+                  variant="neutral"
+                  className="ais-ChatMessage--queued"
+                  data-role="user"
+                  message={{
+                    id,
+                    role: 'user',
+                    parts: [{ type: 'text', text }],
+                  }}
+                  parseMarkdown={userMessageProps?.parseMarkdown}
+                  indexUiState={indexUiState}
+                  setIndexUiState={setIndexUiState}
+                  classNames={messageClassNames}
+                  translations={messageTranslations}
+                  context={context as ChatComponentContext}
+                  leadingComponent={QueuedMessageStatus}
+                  actions={[
+                    {
+                      title:
+                        typeof removeQueuedMessageLabel === 'function'
+                          ? removeQueuedMessageLabel({ text })
+                          : removeQueuedMessageLabel,
+                      onClick: () => onRemoveQueuedMessage?.(id),
+                    },
+                  ]}
+                  actionsComponent={QueuedMessageActions}
+                />
+              );
+            })}
           </div>
         </div>
 
@@ -1185,6 +1290,25 @@ export function createChatMessagesComponent({
     );
   };
 }
+
+// Focus moves before the bubble leaves, so it never falls back to the page:
+// to the next queued message, else the previous one, else the composer.
+const focusAfterQueuedMessageRemoval = (button: HTMLElement) => {
+  const buttons = Array.from(
+    button
+      .closest('.ais-ChatMessages')!
+      .querySelectorAll<HTMLElement>('.ais-ChatMessage-removeQueued')
+  );
+  const index = buttons.indexOf(button);
+  const target =
+    buttons[index + 1] ||
+    buttons[index - 1] ||
+    (button.closest('.ais-Chat') || document).querySelector<HTMLElement>(
+      '.ais-ChatPrompt-textarea'
+    );
+
+  target?.focus();
+};
 
 const getLoaderPhase = (
   status: ChatStatus,

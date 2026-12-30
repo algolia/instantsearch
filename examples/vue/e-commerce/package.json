@@ -1,6 +1,6 @@
 {
   "name": "example-vue-instantsearch-e-commerce",
-  "version": "0.135.0",
+  "version": "2.0.0",
   "private": true,
   "scripts": {
     "dev": "vite",
@@ -9,13 +9,12 @@
     "website:examples": "vite build --outDir ../../../website/examples/vue/e-commerce --base /examples/vue/e-commerce"
   },
   "dependencies": {
-    "algoliasearch": "5.1.1",
-    "algoliasearch-helper": "3.30.3",
-    "instantsearch-ui-components": "0.46.1",
-    "instantsearch.css": "8.25.1",
-    "instantsearch.js": "4.123.1",
+    "algoliasearch": "5.67.0",
+    "algoliasearch-helper": "*",
+    "instantsearch-ui-components": "*",
+    "instantsearch.css": "*",
     "vue": "2.7.14",
-    "vue-instantsearch": "4.33.1",
+    "vue-instantsearch": "*",
     "vue-slider-component": "3.0.32"
   },
   "devDependencies": {
@@ -24,5 +23,5 @@
     "vite-plugin-commonjs": "0.10.0",
     "vue-template-compiler": "2.7.14"
   },
-  "browserslist": "Firefox 127, Chrome 125, IE 11"
+  "browserslist": "chrome >= 87, firefox >= 78, safari >= 14, not op_mini all"
 }

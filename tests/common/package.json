@@ -1,9 +1,12 @@
 {
   "name": "@instantsearch/tests",
   "private": true,
-  "version": "1.132.0",
+  "version": "3.0.0",
   "description": "Common tests for all InstantSearch flavors.",
   "dependencies": {
-    "instantsearch.js": "4.123.1"
+    "instantsearch-core": "workspace:*",
+    "instantsearch.js": "workspace:*",
+    "react-instantsearch": "workspace:*",
+    "vue-instantsearch": "workspace:*"
   }
 }

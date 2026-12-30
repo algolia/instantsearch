@@ -1,10 +1,8 @@
-import { formatNumber } from '../../lib/formatNumber';
-
 import type { MenuSelectComponentTemplates } from '../../components/MenuSelect/MenuSelect';
 
 const defaultTemplates: MenuSelectComponentTemplates = {
   item({ label, count }) {
-    return `${label} (${formatNumber(count)})`;
+    return `${label} (${count.toLocaleString()})`;
   },
   defaultOption() {
     return 'See all';

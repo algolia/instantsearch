@@ -3,6 +3,120 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.0.1](https://github.com/algolia/instantsearch/compare/react-instantsearch@8.0.0...react-instantsearch@8.0.1) (2026-12-22)
+
+**Note:** Version bump only for package react-instantsearch
+
+
+
+
+
+# [8.0.0](https://github.com/algolia/instantsearch/compare/react-instantsearch@7.57.0...react-instantsearch@8.0.0) (2026-12-14)
+
+
+### Bug Fixes
+
+* **chat:** export the tool type constants from the public entry ([#7429](https://github.com/algolia/instantsearch/issues/7429)) ([5c653e1](https://github.com/algolia/instantsearch/commit/5c653e141b0336de26d06e849ef51b6e609004e8))
+* **chat:** queue entry-point messages while a reply runs ([#7482](https://github.com/algolia/instantsearch/issues/7482)) ([72dedce](https://github.com/algolia/instantsearch/commit/72dedce66369b30ce84da43ca97829f0b499caa6))
+
+
+### chore
+
+* introduce instantsearch-core ([#7018](https://github.com/algolia/instantsearch/issues/7018)) ([53f37db](https://github.com/algolia/instantsearch/commit/53f37dba5965149f76ef24b1857760d6c1c41f12))
+
+
+### Code Refactoring
+
+* **hits:** share the default hit component across flavors ([#7411](https://github.com/algolia/instantsearch/issues/7411)) ([3a254ba](https://github.com/algolia/instantsearch/commit/3a254ba6518710bb1e4bcd7d265e6f75cee0ac91))
+* **stats:** render the shared Stats markup in every flavor ([#7451](https://github.com/algolia/instantsearch/issues/7451)) ([08cb7d6](https://github.com/algolia/instantsearch/commit/08cb7d6fb02bc3a8784b873f04a322aa37b35037))
+
+
+### Features
+
+* drop support for algoliasearch v3 ([#7407](https://github.com/algolia/instantsearch/issues/7407)) ([2492b8b](https://github.com/algolia/instantsearch/commit/2492b8b1240c25f2e6fa57370549fce6dee809c6)), closes [#7406](https://github.com/algolia/instantsearch/issues/7406)
+* **highlighting:** add the missing reverse-snippet and reverse-highlight widgets ([#7425](https://github.com/algolia/instantsearch/issues/7425)) ([ef1a8ca](https://github.com/algolia/instantsearch/commit/ef1a8ca5e4ba4692dbab096df467ca5f06696563))
+* **ui-components:** shared factories for the classic refinement widgets ([#7413](https://github.com/algolia/instantsearch/issues/7413)) ([da4efad](https://github.com/algolia/instantsearch/commit/da4efad02c2fd3618eb9d07e96a89d49df28235e))
+
+
+### BREAKING CHANGES
+
+* algoliasearch v3 is no longer supported: use algoliasearch v4 or v5. The `algoliasearch` peer dependency range of algoliasearch-helper, instantsearch.js, react-instantsearch-core, react-instantsearch and vue-instantsearch is now `>= 4 < 6`. The `ClientV3_4` type is renamed to `ClientV4`.
+
+* `search.mainHelper` is removed, and `search.helper` is now the helper that sends the requests, which `search.mainHelper` was. Replace `search.mainHelper` with `search.helper`, and use `search.mainIndex.getHelper()` where you read the state or the results of the main index from `search.helper`.
+
+* the `searchFunction` prop of `InstantSearch` is removed; use `onStateChange` instead. Custom connectors no longer receive `searchMetadata`; read `status` instead.
+
+* `future.preserveSharedStateOnUnmount` and `future.persistHierarchicalRootCount` are removed, because both behaviors are always on. Remove the `future` prop.
+
+* `helper.searchForFacetValues`, used by searchable refinement lists, only calls `client.search` with `type: 'facet'` requests; the `client.searchForFacetValues` and `client.initIndex` fallbacks are removed. Custom search clients must handle facet requests in `search`. algoliasearch v3 clients, whose `search` only forwards `indexName` and `params`, can no longer search for facet values.
+
+* in React InstantSearch, the default placeholder of `Hits` and `InfiniteHits` (used when no `hitComponent` is given) now renders the full hit as JSON, like InstantSearch.js, instead of the first 100 characters wrapped in a `word-break` div.
+
+* `EXPERIMENTAL_autocomplete` (instantsearch.js) and `EXPERIMENTAL_Autocomplete` (React InstantSearch) are removed; use `autocomplete` and `Autocomplete`. Chat `layoutComponent` and `emptyComponent` now only receive a `context` prop; the deprecated root props (`message`, `messages`, `status`, `onClose`, `addToolResult`, `applyFilters`, `sendEvent`, `sendMessage`, `setInput`), `ChatEmptyProps` and the `DisplayResultsToolType` export are removed.
+
+* `withInsights`, `inferInsightsPayload`, `connectHitsWithInsights` and `connectInfiniteHitsWithInsights` are removed; use `connectHits` and `connectInfiniteHits` instead. The `insights` function and `bindEvent` are removed from the `useHits` and `useInfiniteHits` render state and template params; use `sendEvent`.
+
+* the following deprecated render state and hook fields are removed:
+
+- `hits` from `useHits` and `useInfiniteHits`. Use `items`.
+- `hasNoResults` from `useHitsPerPage`, `useSortBy` and `useNumericMenu`. Use `!canRefine`; for `useSortBy` and `useNumericMenu`, it isn't always the exact opposite, so check the condition.
+- `hasRefinements` from `useClearRefinements`. Use `canRefine`.
+- `isSearchStalled` from `useSearchBox`. Use `useInstantSearch().status === 'stalled'`.
+- the `Hits` type. Use `Hit[]`.
+- the `ToggleRefinementConnector` / `ToggleRefinementWidgetDescription` re-exports. Import them from `instantsearch.js`.
+
+* these hook return values also change: `useRange` `start` becomes `currentRefinement` (`{ min, max }`; `refine` takes an object); `useRefinementList` `canRefine` is `true` only when the list has items; `useGeoSearch` `hasMapMoveSinceLastRefine` becomes `hasMapMovedSinceLastRefine`; `CurrentRefinements` no longer adds `ais-CurrentRefinements-list--noRefinement` and `classNames.noRefinementList` is removed.
+
+* the `escapeHTML` prop is removed from `Hits`, `InfiniteHits`, `FrequentlyBoughtTogether`, `LookingSimilar`, `RelatedProducts`, `TrendingFacets`, `TrendingItems`, the matching hooks and `useAutocomplete`; `escapeFacetValues` is removed from `RefinementList` and `useRefinementList`. `_highlightResult` and `_snippetResult` values now contain `__ais-highlight__` placeholders; use the `Highlight`, `Snippet`, `ReverseHighlight` and `ReverseSnippet` components, and don't pass values to `dangerouslySetInnerHTML`.
+
+* React widget markup now matches the other flavors: refinement and menu items no longer wrap their content in a `div`, counts use `toLocaleString`, Show more buttons use `type="button"`, and the facet search input label changes. Update custom CSS and tests.
+
+* the filterSuggestions widget, connectFilterSuggestions, useFilterSuggestions and FilterSuggestions no longer exist, with no replacement. Remove the `FilterSuggestions*` and `Suggestion` types.
+
+* instantsearch.js no longer exposes the modules that moved to instantsearch-core at their old deep paths (`instantsearch.js/es/connectors/<name>/connect<Name>`, `es/lib/utils/*`, `es/lib/chat`, `es/lib/ai-lite`, `es/lib/tasks`, `es/lib/infiniteHitsCache`, `es/middlewares`, and the type modules under `es/types`). Import them from `instantsearch.js` instead. instantsearch-ui-components no longer re-exports the chat types and helpers that moved to core (`find`, `startsWith`, `addAbsolutePosition`, `collectChatRecords`, `getPromptSuggestionHits`, `ChatState`, ...). These helpers aren't public API in v5: copy their code into your project. `UIMessage` is still exported as a type from `instantsearch.js`.
+
+
+
+
+
+
+# [7.57.0](https://github.com/algolia/instantsearch/compare/react-instantsearch@7.56.0...react-instantsearch@7.57.0) (2026-12-14)
+
+
+### Bug Fixes
+
+* **autocomplete:** dedupe recent searches case-insensitively ([#7489](https://github.com/algolia/instantsearch/issues/7489)) ([4fa568c](https://github.com/algolia/instantsearch/commit/4fa568c8c22af15442792f22c7978285b58c00c0))
+* **recommend:** fix issues shared by the Recommend widgets ([#7496](https://github.com/algolia/instantsearch/issues/7496)) ([f4e6b0f](https://github.com/algolia/instantsearch/commit/f4e6b0fe557f5569f4e95868adfeb29a5f86f0a0))
+
+
+### Features
+
+* **recommend:** add Recommended-For-You connector ([#7492](https://github.com/algolia/instantsearch/issues/7492)) ([781d33e](https://github.com/algolia/instantsearch/commit/781d33e4ff72c5f7c5c7252ba33530b72f04d36a))
+* **recommend:** add Recommended-For-You JS widget ([#7493](https://github.com/algolia/instantsearch/issues/7493)) ([77421f4](https://github.com/algolia/instantsearch/commit/77421f44d4576b4cb296ef7ce0ca3d893a6e2ad1))
+* **recommend:** add Recommended-For-You React and Vue widgets ([#7494](https://github.com/algolia/instantsearch/issues/7494)) ([43d8d4c](https://github.com/algolia/instantsearch/commit/43d8d4ca4fd0be5787b6f709dbc7b1613b0be37a))
+
+
+
+
+
+# [7.56.0](https://github.com/algolia/instantsearch/compare/react-instantsearch@7.55.1...react-instantsearch@7.56.0) (2026-12-08)
+
+
+### Bug Fixes
+
+* **autocomplete:** navigate to the search page on free-text submission ([#7473](https://github.com/algolia/instantsearch/issues/7473)) ([dd6b60d](https://github.com/algolia/instantsearch/commit/dd6b60defc81db66c1c39bd083fdd02d72001fe7))
+
+
+### Features
+
+* **chat:** add a shortcut option to openChat ([#7441](https://github.com/algolia/instantsearch/issues/7441)) ([4717a6e](https://github.com/algolia/instantsearch/commit/4717a6ecbffe457e8cda3ad09eba2ecf86e2757e))
+* **chat:** expose stick-to-bottom scroll options ([#7471](https://github.com/algolia/instantsearch/issues/7471)) ([65658c8](https://github.com/algolia/instantsearch/commit/65658c8e516982215c149203a76931c2146b37fc))
+* **chat:** show queued messages and queue sends while a reply runs ([#7462](https://github.com/algolia/instantsearch/issues/7462)) ([da834a6](https://github.com/algolia/instantsearch/commit/da834a6358b0fd69493ab4289a480b08dfc5898f))
+
+
+
+
+
 ## [7.55.1](https://github.com/algolia/instantsearch/compare/react-instantsearch@7.55.0...react-instantsearch@7.55.1) (2026-11-17)
 
 **Note:** Version bump only for package react-instantsearch
@@ -16,13 +130,13 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes
 
-* **chat:** warn when useChat function props change on every render [FX-4078] ([#7334](https://github.com/algolia/instantsearch/issues/7334)) ([6281ad3](https://github.com/algolia/instantsearch/commit/6281ad33c9c318412852c04c550e15bfef49be83))
+* **chat:** warn when useChat function props change on every render ([#7334](https://github.com/algolia/instantsearch/issues/7334)) ([6281ad3](https://github.com/algolia/instantsearch/commit/6281ad33c9c318412852c04c550e15bfef49be83))
 * **recommend:** attribute merged hits to their source queryID ([#7361](https://github.com/algolia/instantsearch/issues/7361)) ([b3bc839](https://github.com/algolia/instantsearch/commit/b3bc8399c7c246dc4bfcb10c63faf2f8f40acbf0))
 
 
 ### Features
 
-* **autocomplete:** add submitTarget option to keep queries in the autocomplete [FX-4090] ([#7372](https://github.com/algolia/instantsearch/issues/7372)) ([8a54a31](https://github.com/algolia/instantsearch/commit/8a54a31f58abae4e4bc835fd4e382ea01e49c6d6))
+* **autocomplete:** add submitTarget option to keep queries in the autocomplete ([#7372](https://github.com/algolia/instantsearch/issues/7372)) ([8a54a31](https://github.com/algolia/instantsearch/commit/8a54a31f58abae4e4bc835fd4e382ea01e49c6d6))
 
 
 
@@ -34,7 +148,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 ### Features
 
 * **chat:** add accessible names to the launcher and carousel buttons ([#7332](https://github.com/algolia/instantsearch/issues/7332)) ([7780406](https://github.com/algolia/instantsearch/commit/7780406c56c96b1d2287a38b5e26dce9229da720))
-* **vue:** add CompareBar and ResultCard, with common tests [FX-4089] ([#7340](https://github.com/algolia/instantsearch/issues/7340)) ([1598f50](https://github.com/algolia/instantsearch/commit/1598f5096266c4c8ad7e9ff92da7892ddb664f6d))
+* **vue:** add CompareBar and ResultCard, with common tests ([#7340](https://github.com/algolia/instantsearch/issues/7340)) ([1598f50](https://github.com/algolia/instantsearch/commit/1598f5096266c4c8ad7e9ff92da7892ddb664f6d))
 
 
 
@@ -98,7 +212,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes
 
-* **chat:** Grouped Results renaming follow up [FX-4013] ([#7245](https://github.com/algolia/instantsearch/issues/7245)) ([9471c07](https://github.com/algolia/instantsearch/commit/9471c078b8c34dc6d87caf4fcbbb65e6b27da8cb))
+* **chat:** Grouped Results renaming follow up ([#7245](https://github.com/algolia/instantsearch/issues/7245)) ([9471c07](https://github.com/algolia/instantsearch/commit/9471c078b8c34dc6d87caf4fcbbb65e6b27da8cb))
 
 
 ### Features

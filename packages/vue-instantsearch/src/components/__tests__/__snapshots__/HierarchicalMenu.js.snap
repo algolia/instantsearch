@@ -522,6 +522,7 @@ exports[`custom showMoreLabel render renders correctly with a custom show more l
   </ul>
   <button aria-expanded="false"
           class="ais-HierarchicalMenu-showMore"
+          type="button"
   >
     <span>
       Voir plus
@@ -662,6 +663,7 @@ exports[`custom showMoreLabel render renders correctly with a custom show more l
   </ul>
   <button aria-expanded="true"
           class="ais-HierarchicalMenu-showMore"
+          type="button"
   >
     <span>
       Voir moins

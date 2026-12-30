@@ -71,10 +71,14 @@ export type HighlightProps = ComponentProps<'span'> & {
   parts: HighlightedPart[][];
 };
 
-export function createHighlightComponent({
-  createElement,
-  Fragment,
-}: Renderer) {
+export function createHighlightComponent(
+  { createElement, Fragment }: Renderer,
+  /**
+   * The widget name used for the default `ais-<Name>` class names. When
+   * omitted, no default class names are applied.
+   */
+  widgetName?: string
+) {
   const HighlightPart = createHighlightPartComponent({
     createElement,
     Fragment,
@@ -87,9 +91,27 @@ export function createHighlightComponent({
       nonHighlightedTagName = 'span',
       separator = ', ',
       className,
-      classNames = {},
+      classNames: userClassNames = {},
       ...props
     } = userProps;
+
+    const classNames = widgetName
+      ? {
+          root: cx(`ais-${widgetName}`, userClassNames.root),
+          highlighted: cx(
+            `ais-${widgetName}-highlighted`,
+            userClassNames.highlighted
+          ),
+          nonHighlighted: cx(
+            `ais-${widgetName}-nonHighlighted`,
+            userClassNames.nonHighlighted
+          ),
+          separator: cx(
+            `ais-${widgetName}-separator`,
+            userClassNames.separator
+          ),
+        }
+      : userClassNames;
 
     return (
       <span {...props} className={cx(classNames.root, className)}>

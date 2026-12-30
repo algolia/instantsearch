@@ -72,8 +72,8 @@ export function createTemplatesTests(
                 indexName: 'indexName',
                 templates: {
                   item: (props) => props.item.name,
-                  header: (props) =>
-                    `<span>${props.items.length} results</span>`,
+                  header: (props, { html }) =>
+                    html`<span>${props.items.length} results</span>`,
                 },
                 cssClasses: { header: 'HEADER' },
               },
@@ -81,7 +81,8 @@ export function createTemplatesTests(
             showQuerySuggestions: {
               indexName: 'indexName2',
               templates: {
-                header: (props) => `<span>${props.items.length} results</span>`,
+                header: (props, { html }) =>
+                  html`<span>${props.items.length} results</span>`,
               },
               cssClasses: { header: 'HEADER' },
             },
@@ -180,7 +181,8 @@ export function createTemplatesTests(
             ],
             showRecent: {
               templates: {
-                header: (props) => `<span>${props.items.length} recent</span>`,
+                header: (props, { html }) =>
+                  html`<span>${props.items.length} recent</span>`,
               },
               cssClasses: { header: 'RECENT-HEADER' },
             },
@@ -493,7 +495,7 @@ function createMockedSearchClient(
   response: ReturnType<typeof createMultiSearchResponse>
 ) {
   return createSearchClient({
-    // @ts-expect-error - doesn't properly handle multi index, expects all responses to be of the same type
+    // @ts-ignore v3 and v4 client types expect all responses to be of the same type
     search: jest.fn(() => Promise.resolve(response)),
   });
 }

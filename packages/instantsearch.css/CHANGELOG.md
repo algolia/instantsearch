@@ -3,12 +3,70 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [9.0.1](https://github.com/algolia/instantsearch/compare/instantsearch.css@9.0.0...instantsearch.css@9.0.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **instantsearch.css:** style disabled slider handles and custom reverse highlights in Nova ([#7504](https://github.com/algolia/instantsearch/issues/7504)) ([8a40b7d](https://github.com/algolia/instantsearch/commit/8a40b7d04ae77fd11b8ebc7bd36597bb156e9896))
+
+
+
+
+
+# [9.0.0](https://github.com/algolia/instantsearch/compare/instantsearch.css@8.27.0...instantsearch.css@9.0.0) (2026-12-14)
+
+
+### Features
+
+* drop ie11 support ([#7113](https://github.com/algolia/instantsearch/issues/7113)) ([a616450](https://github.com/algolia/instantsearch/commit/a616450eccd621665b17c844c1972570e07e0d8d))
+
+
+### BREAKING CHANGES
+
+* the RangeSlider handles use `rheostat-handle--lower` and `rheostat-handle--upper` instead of `rheostat-handle-lower` and `rheostat-handle-upper`, large markers use `rheostat-marker--large` instead of `rheostat-marker-large`, and markers no longer have `rheostat-marker-horizontal`. Custom CSS or test selectors targeting the old class names must be updated. The algolia theme no longer ships the unused `.ais-RangeSlider-handle`, `-tooltip`, `-marker` and `-value` rules.
+
+* the `geoSearch` redo and reset buttons now have `type="button"`, and `.ais-GeoSearch-control` and `.ais-GeoSearch-reset` are direct children of `.ais-GeoSearch-tree`. Update CSS selectors that relied on the unclassed wrapper, such as `.ais-GeoSearch-tree > div`.
+
+* the `filterSuggestions` widget and its `ais-FilterSuggestions` styles no longer exist, with no replacement.
+
+* the default markup of `refinementList`, `menu`, `hierarchicalMenu`, `numericMenu` and `ratingMenu` no longer wraps each item's content in a `div`, and the `pagination` first and last templates render `‹‹` and `››` instead of `«` and `»`. Update custom CSS and test selectors.
+
+* browser support is now Chrome 87+, Firefox 78+ and Safari 14+; Internet Explorer 11 and Opera Mini are no longer supported.
+
+
+
+
+
+
+# [8.27.0](https://github.com/algolia/instantsearch/compare/instantsearch.css@8.26.0...instantsearch.css@8.27.0) (2026-12-14)
+
+
+### Features
+
+* **recommend:** add Recommended-For-You JS widget ([#7493](https://github.com/algolia/instantsearch/issues/7493)) ([77421f4](https://github.com/algolia/instantsearch/commit/77421f44d4576b4cb296ef7ce0ca3d893a6e2ad1))
+
+
+
+
+
+# [8.26.0](https://github.com/algolia/instantsearch/compare/instantsearch.css@8.25.1...instantsearch.css@8.26.0) (2026-12-08)
+
+
+### Features
+
+* **chat:** show queued messages and queue sends while a reply runs ([#7462](https://github.com/algolia/instantsearch/issues/7462)) ([da834a6](https://github.com/algolia/instantsearch/commit/da834a6358b0fd69493ab4289a480b08dfc5898f))
+
+
+
+
+
 ## [8.25.1](https://github.com/algolia/instantsearch/compare/instantsearch.css@8.25.0...instantsearch.css@8.25.1) (2026-11-03)
 
 
 ### Bug Fixes
 
-* **chat:** scroll wide tables and code inside the message [FX-4057] ([#7331](https://github.com/algolia/instantsearch/issues/7331)) ([9905a80](https://github.com/algolia/instantsearch/commit/9905a806e07342552e92abbc39e31e1fa80d5ffe))
+* **chat:** scroll wide tables and code inside the message ([#7331](https://github.com/algolia/instantsearch/issues/7331)) ([9905a80](https://github.com/algolia/instantsearch/commit/9905a806e07342552e92abbc39e31e1fa80d5ffe))
 
 
 
@@ -19,7 +77,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes
 
-* **chat:** align wrapped suggestion text to the start in RTL [FX-4062] ([#7320](https://github.com/algolia/instantsearch/issues/7320)) ([1e0d63a](https://github.com/algolia/instantsearch/commit/1e0d63a583a649815abc45cd818d30766bf69910))
+* **chat:** align wrapped suggestion text to the start in RTL ([#7320](https://github.com/algolia/instantsearch/issues/7320)) ([1e0d63a](https://github.com/algolia/instantsearch/commit/1e0d63a583a649815abc45cd818d30766bf69910))
 * **compareBar:** render the title as a heading ([#7301](https://github.com/algolia/instantsearch/issues/7301)) ([0d5c338](https://github.com/algolia/instantsearch/commit/0d5c338cc0ae48b3b0d323835ca64b71bfd7ced6))
 
 
@@ -62,7 +120,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes
 
-* **chat:** Grouped Results renaming follow up [FX-4013] ([#7245](https://github.com/algolia/instantsearch/issues/7245)) ([9471c07](https://github.com/algolia/instantsearch/commit/9471c078b8c34dc6d87caf4fcbbb65e6b27da8cb))
+* **chat:** Grouped Results renaming follow up ([#7245](https://github.com/algolia/instantsearch/issues/7245)) ([9471c07](https://github.com/algolia/instantsearch/commit/9471c078b8c34dc6d87caf4fcbbb65e6b27da8cb))
 
 
 ### Features

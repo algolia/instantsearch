@@ -15,13 +15,13 @@ import type { AutocompleteClassNames } from './Autocomplete';
 export type AutocompleteSearchProps = {
   inputProps: ComponentProps<'input'>;
   onClear: () => void;
+  onSubmitQuery?: (query: string) => void;
   query: string;
   isSearchStalled: boolean;
   onCancel?: () => void;
   isDetached?: boolean;
   submitTitle?: string;
   onAiModeClick?: () => void;
-  aiModeButtonDisabled?: boolean;
   classNames?: Partial<AutocompleteClassNames>;
 };
 
@@ -30,13 +30,13 @@ export function createAutocompleteSearchComponent({ createElement }: Renderer) {
     const {
       inputProps,
       onClear,
+      onSubmitQuery,
       query,
       isSearchStalled,
       onCancel,
       isDetached,
       submitTitle,
       onAiModeClick,
-      aiModeButtonDisabled = false,
       classNames = {},
     } = userProps;
 
@@ -52,6 +52,7 @@ export function createAutocompleteSearchComponent({ createElement }: Renderer) {
         role="search"
         onSubmit={(e) => {
           e.preventDefault();
+          onSubmitQuery?.(query);
         }}
         onReset={() => inputRef.current?.focus()}
       >
@@ -162,7 +163,6 @@ export function createAutocompleteSearchComponent({ createElement }: Renderer) {
               className={cx('ais-AiModeButton', classNames.aiModeButton)}
               type="button"
               title="AI Mode"
-              disabled={aiModeButtonDisabled}
               onClick={(e) => {
                 e.preventDefault();
                 onAiModeClick();

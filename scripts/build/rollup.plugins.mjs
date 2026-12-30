@@ -6,8 +6,10 @@ import commonjs from '@rollup/plugin-commonjs';
 import { nodeResolve } from '@rollup/plugin-node-resolve';
 import replace from '@rollup/plugin-replace';
 import terser from '@rollup/plugin-terser';
+import { minify as swcMinify } from '@swc/core';
 import MagicString from 'magic-string';
 import swc from 'rollup-plugin-swc3';
+import { minify as terserMinify } from 'terser';
 
 /**
  * Default extensions to resolve
@@ -49,6 +51,8 @@ export function createSwcPlugin(options = {}) {
     ...restOptions
   } = options;
 
+  const hasEnvOverrides = Object.keys(envOverrides).length > 0;
+
   return swc({
     include: /\.[jt]sx?$/,
     exclude: /node_modules/,
@@ -66,14 +70,26 @@ export function createSwcPlugin(options = {}) {
           pragmaFrag: 'React.Fragment',
         },
       },
+      // ES2020 is supported by the minimum browser targets (Chrome 87,
+      // Firefox 78, Safari 14) and avoids lowering features those browsers
+      // already implement (default parameters, parameter destructuring).
+      ...(hasEnvOverrides ? {} : { target: 'es2020' }),
       externalHelpers: true,
       ...jscOverrides,
     },
-    env: {
-      targets: 'ie >= 11',
-      // Don't inject polyfills - let consumers handle that
-      ...envOverrides,
-    },
+    ...(hasEnvOverrides
+      ? {
+          env: {
+            targets: [
+              'chrome >= 87',
+              'firefox >= 78',
+              'safari >= 14',
+              'not op_mini all',
+            ],
+            ...envOverrides,
+          },
+        }
+      : {}),
     ...restOptions,
   });
 }
@@ -173,6 +189,11 @@ export function createWrapWarningsWithDevCheckPlugin() {
  * proven side-effect free by a bundler, so it keeps `fn` (and everything `fn`
  * imports) even when nothing uses the export. Annotating the call lets a
  * consumer's bundler tree-shake it.
+ *
+ * `create<Name>Component(...)` calls are pure for the same reason: they build
+ * a component and return it, so a widget module that only declares one should
+ * not keep the whole widget (and the shared components it imports) alive when
+ * the consumer never uses it.
  * @param {Object} [options]
  * @param {string[]} [options.callees] - Names of the functions whose calls are pure
  * @returns Rollup plugin
@@ -181,14 +202,21 @@ export function createAnnotatePureCallsPlugin({
   callees = ['deprecate'],
 } = {}) {
   const calleeNames = new Set(callees);
-  const mayContainCall = new RegExp(`\\b(?:${callees.join('|')})\\s*\\(`);
+  const componentFactory = /^create[A-Z][A-Za-z0-9]*Component$/;
+  const mayContainCall = new RegExp(
+    `\\b(?:${callees.join('|')}|create[A-Z][A-Za-z0-9]*Component)\\s*\\(`
+  );
   const PURE_ANNOTATION = '/* @__PURE__ */ ';
+
+  function isCallee(name) {
+    return calleeNames.has(name) || componentFactory.test(name);
+  }
 
   function getCall(node) {
     return node &&
       node.type === 'CallExpression' &&
       node.callee.type === 'Identifier' &&
-      calleeNames.has(node.callee.name)
+      isCallee(node.callee.name)
       ? node
       : null;
   }
@@ -283,6 +311,55 @@ export function createReplacePlugin({ mode, additional = {} }) {
     ),
     ...additional,
   });
+}
+
+/**
+ * Creates a pre-pass minifier using SWC before Terser. SWC produces a more
+ * compact intermediate output, which Terser then tunes further.
+ * @param {Object} [options]
+ * @param {string} [options.banner] - License banner to keep at the top
+ * @returns Rollup plugin
+ */
+export function createSwcMinifyPlugin({ banner } = {}) {
+  return {
+    name: 'swc-minify',
+    async renderChunk(code) {
+      const result = await swcMinify(code, {
+        compress: true,
+        mangle: true,
+        format: { comments: false },
+      });
+      return {
+        code: banner ? `${banner}\n${result.code}` : result.code,
+        map: null,
+      };
+    },
+  };
+}
+
+/**
+ * Strips comments from development bundles while keeping readable formatting.
+ * Comments are not part of runtime behavior; removing them shrinks shipped
+ * development artifacts without changing line semantics.
+ * @param {Object} [options]
+ * @param {string} [options.banner] - License banner to keep at the top
+ * @returns Rollup plugin
+ */
+export function createStripCommentsPlugin({ banner } = {}) {
+  return {
+    name: 'strip-comments',
+    async renderChunk(code) {
+      const result = await terserMinify(code, {
+        compress: false,
+        mangle: false,
+        format: { comments: false, beautify: true },
+      });
+      return {
+        code: banner ? `${banner}\n${result.code}` : result.code,
+        map: null,
+      };
+    },
+  };
 }
 
 /**

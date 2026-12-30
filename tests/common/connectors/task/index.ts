@@ -3,7 +3,7 @@ import { fakeAct } from '../../common';
 import { createOptionsTests } from './options';
 
 import type { TestOptions, TestSetup } from '../../common';
-import type { TaskConnectorParams } from 'instantsearch.js/src/connectors/task/connectTask';
+import type { TaskConnectorParams } from 'instantsearch.js';
 
 /**
  * Each flavor renders the render state into `Task-output`, `Task-isLoading`

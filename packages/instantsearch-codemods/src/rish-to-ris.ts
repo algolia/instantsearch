@@ -1,3 +1,7 @@
+import {
+  ensureSatisfiesExpressionType,
+  printSource,
+} from './ensureSatisfiesExpressionType';
 import { replaceImports } from './replaceImports';
 
 import type {
@@ -14,6 +18,7 @@ export default function transformer(
   { jscodeshift: j }: API,
   options: Options
 ) {
+  ensureSatisfiesExpressionType(j);
   const source = j(file.source);
   const printOptions = options.printOptions || {
     quote: 'single',
@@ -177,5 +182,5 @@ export default function transformer(
 
   replaceUse();
 
-  return source.toSource(printOptions);
+  return printSource(source, j, printOptions, file.source);
 }
