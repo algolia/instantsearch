@@ -1,5 +1,7 @@
 /** @jsx createElement */
 
+import { isStatusBusy } from 'instantsearch-core/internal';
+
 import { cx } from '../../lib';
 import { createButtonComponent } from '../Button';
 
@@ -234,7 +236,7 @@ export function createChatPromptComponent({ createElement }: Renderer) {
 
     const hasValue =
       typeof value === 'string' ? value.trim() !== '' : Boolean(value);
-    const isBusy = status === 'submitted' || status === 'streaming';
+    const isBusy = isStatusBusy(status);
     // While a reply runs, the button stops it only when nothing is typed. With
     // typed text it sends, like Enter.
     const canStop = isBusy && !hasValue;

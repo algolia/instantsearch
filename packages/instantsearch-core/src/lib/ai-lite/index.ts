@@ -12,6 +12,7 @@ export { DefaultChatTransport, HttpChatTransport } from './transport';
 // Utilities
 export {
   generateId,
+  isToolPart,
   lastAssistantMessageIsCompleteWithToolCalls,
   SerialJobExecutor,
   resolveValue,
@@ -32,6 +33,7 @@ export type { ToolResultSubmissionOptions } from './types';
 
 export type {
   // Status
+  ChatPhase,
   ChatStatus,
 
   // Message types

@@ -13,9 +13,16 @@ import type {
   ClientSideToolComponentProps,
 } from 'instantsearch-core';
 
-const metadata: ChatComponentContext = {
+// An idle turn, the state tool layouts render settled output in.
+const metadata: ChatComponentContext &
+  Pick<ClientSideToolComponentProps['context'], 'parentMessage'> = {
   messages: [],
   status: 'ready',
+  turnPhase: 'idle',
+  hasActiveReasoning: false,
+  isBusy: false,
+  showLoader: false,
+  parentMessage: { id: 'parent', role: 'assistant', parts: [] },
   isClearing: false,
   open: true,
   maximized: false,

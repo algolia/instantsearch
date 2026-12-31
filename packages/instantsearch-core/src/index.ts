@@ -21,6 +21,7 @@ export {
   tryParseJson,
 } from './lib/ai-lite';
 export type {
+  ChatPhase,
   ChatStatus,
   UIDataTypes,
   UITool,

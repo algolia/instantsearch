@@ -294,6 +294,9 @@ export default {
       // absent for some options.
       const params = {
         tools,
+        // The connector decides the loader, which an open, streaming reasoning
+        // disclosure replaces. Reasoning renders unless turned off.
+        showReasoning: this.showReasoning !== false,
         disableTriggerValidation:
           this.disableTriggerValidation || this.isInlineLayout,
       };
@@ -466,10 +469,10 @@ export default {
     // `preserveScrollPosition` keeps the "only if already at the bottom" gate,
     // so this never fights a user who has scrolled up to read.
     useEffect(() => {
-      if (state.status === 'streaming' || state.status === 'submitted') {
+      if (state.turnState.isBusy) {
         scrollToBottom({ preserveScrollPosition: true });
       }
-    }, [state.messages, state.status, scrollToBottom]);
+    }, [state.messages, state.turnState.isBusy, scrollToBottom]);
 
     const translations = this.translations || {};
     const components = overridableComponents.reduce((acc, { slot, prop }) => {
@@ -532,6 +535,7 @@ export default {
       messagesProps: Object.assign(
         {
           status: state.status,
+          turnState: state.turnState,
           onReload: (messageId) => state.regenerate({ messageId }),
           onNewConversation: state.clearMessages,
           onClose: () => state.setOpen(false),

@@ -6,6 +6,7 @@ import { tryParseErrorMessage } from '../../lib/ai-lite/utils';
 import {
   applyAgentFilters,
   Chat,
+  getChatTurnState,
   matchesSearchIndexToolName,
   SearchIndexToolType,
 } from '../../lib/chat';
@@ -30,6 +31,7 @@ import type {
   AddToolResultForToolCall,
   ApplyFiltersParams,
   ChatInsightsEventContext,
+  ChatTurnState,
   ClientSideTool,
   ClientSideTools,
   UserClientSideTool,
@@ -145,6 +147,15 @@ export type ChatRenderState<TUiMessage extends UIMessage = UIMessage> = {
    * 'sending' means the request is in flight, 0/1 means the vote was recorded.
    */
   feedbackState: Record<string, 'sending' | 0 | 1>;
+  /**
+   * The chat's own account of the current turn — phase, active part, active
+   * reasoning, busy, last message, and whether the progress loader shows.
+   *
+   * Forwarded verbatim into every chat component's `context`. Most of it is a
+   * read of the chat instance; `showLoader` is decided here rather than by the
+   * renderer because it also reads the tool registry, which the connector owns.
+   */
+  turnState: ChatTurnState<TUiMessage>;
   /**
    * Messages sent while a reply runs, oldest first. Each one is sent once the
    * replies before it end. Stop or an error pauses the queue until the next
@@ -287,6 +298,13 @@ export type ChatConnectorParams<TUiMessage extends UIMessage = UIMessage> = (
    * Disable validation that requires either a dedicated trigger or AI mode.
    */
   disableTriggerValidation?: boolean;
+  /**
+   * Whether reasoning parts are rendered as a disclosure.
+   *
+   * The connector only reads it to decide the loader: an open, streaming
+   * disclosure already shows progress, so the loader would double it.
+   */
+  showReasoning?: boolean;
   /**
    * Whether to resume an ongoing chat generation stream.
    * This option has no effect during server rendering.
@@ -446,6 +464,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       initialUserMessage,
       initialMessages,
       disableTriggerValidation = false,
+      showReasoning = false,
       sendAutomaticallyWhen = lastAssistantMessageIsCompleteWithToolCalls,
       requiresSearch = true,
       ...options
@@ -836,8 +855,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
       // The drain that the `ready` status of `stop` schedules runs later and
       // finds the queue empty.
       dropQueue();
-      const status = _chatInstance.status;
-      if (status === 'submitted' || status === 'streaming') {
+      if (_chatInstance.isBusy) {
         _chatInstance.stop();
       }
       // The next send goes straight to the chat, which runs it once the
@@ -1651,6 +1669,18 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           toolsWithAddToolResult[key] = toolWithAddToolResult;
         });
 
+        const turnState = getChatTurnState({
+          chat: _chatInstance,
+          tools: toolsWithAddToolResult,
+          showReasoning,
+          open,
+          setInput,
+          onReload: (messageId?: string) =>
+            _chatInstance.regenerate({ messageId }),
+          onNewConversation: clearMessages,
+          onClose: () => setOpen(false),
+        });
+
         const renderState = {
           indexUiState: instantSearchInstance.getUiState()[parent.getIndexId()],
           input,
@@ -1674,6 +1704,7 @@ export default (function connectChat<TWidgetParams extends UnknownWidgetParams>(
           records,
           sendChatMessageFeedback: _sendChatMessageFeedback,
           feedbackState,
+          turnState,
           queuedMessages: queue
             .filter((queued) => queued.isMessage)
             .map(({ id, text }) => ({ id, text })),

@@ -1,4 +1,4 @@
-import type { ChatStatus } from '../../lib/ai-lite';
+import type { ChatPhase, ChatStatus } from '../../lib/ai-lite';
 import type { AbstractChat, ChatInit, UIMessage } from '../../lib/chat';
 import type { ChatToolMessage } from '../../lib/utils/chatMessage';
 import type { ChatRecordsStore } from '../../lib/utils/chatRecords';
@@ -104,8 +104,53 @@ export type ChatLoaderPosition = 'messages-end' | 'message-inline';
  * What the turn is doing while the loader shows: the request is `submitted` with
  * nothing back yet, a `tool` call is in flight, `reasoning` settled before the
  * answer started, or `thinking` for anything else.
+ *
+ * @deprecated Use `ChatPhase`, the type of `context.turnPhase`, instead.
  */
 export type ChatLoaderPhase = 'submitted' | 'tool' | 'reasoning' | 'thinking';
+
+/**
+ * The turn state the chat instance reports about itself, derived once from
+ * `messages` and `status` outside the view and forwarded verbatim.
+ *
+ * Everything here is a pure function of state the chat already owns, which is
+ * why it is computed by the chat instance rather than re-derived by whichever
+ * component happens to need it. Components read these off `context`; none of
+ * them should be inspecting `messages` or comparing `status` to work the same
+ * answers out again.
+ */
+export type ChatTurnState<TMessage extends UIMessage = UIMessage> = {
+  /**
+   * What the current turn is doing.
+   */
+  turnPhase: ChatPhase;
+  /**
+   * The message part currently being produced, if any.
+   */
+  activePart?: TMessage['parts'][number];
+  /**
+   * Whether the turn is mid-reasoning: a reasoning part is still streaming and
+   * nothing settled has followed it.
+   */
+  hasActiveReasoning: boolean;
+  /**
+   * Whether a request is in flight — the `turnPhase !== 'idle'` shorthand, so no
+   * component has to re-test `status` against its two in-flight values.
+   */
+  isBusy: boolean;
+  /**
+   * The last message in the conversation, for components asking "is this row
+   * the current one?".
+   */
+  lastMessage?: TMessage;
+  /**
+   * Whether to show the progress loader below the transcript.
+   *
+   * Decided outside the view, by the layer that owns the messages, the turn
+   * phase and the tool registry the decision reads.
+   */
+  showLoader: boolean;
+};
 
 /**
  * Shared chat state and callbacks injected into every overridable chat
@@ -113,81 +158,84 @@ export type ChatLoaderPhase = 'submitted' | 'tool' | 'reasoning' | 'thinking';
  * system's `params` argument: a single, consistent object every component can
  * read, regardless of which override point it plugs into.
  */
-export type ChatComponentContext<TMessage extends UIMessage = UIMessage> = {
-  /**
-   * The messages currently in the chat.
-   */
-  messages: TMessage[];
-  /**
-   * Current chat status.
-   */
-  status: ChatStatus;
-  /**
-   * The current error, when the chat is in an error state.
-   */
-  error?: Error;
-  /**
-   * Whether the messages are being cleared (drives the clearing animation).
-   */
-  isClearing: boolean;
-  /**
-   * Whether the chat panel is open.
-   */
-  open: boolean;
-  /**
-   * Whether the chat panel is maximized.
-   */
-  maximized: boolean;
-  /**
-   * The message part currently being processed by the assistant, if any.
-   */
-  activePart?: TMessage['parts'][number];
-  /**
-   * Tools registered for the assistant.
-   */
-  tools: ClientSideTools;
-  /**
-   * Send a message to the chat.
-   */
-  sendMessage?: AbstractChat<UIMessage>['sendMessage'];
-  /**
-   * Regenerate the last assistant response.
-   */
-  regenerate: AbstractChat<UIMessage>['regenerate'];
-  /**
-   * Stop the current streaming response.
-   */
-  stop: AbstractChat<UIMessage>['stop'];
-  /**
-   * Set the prompt input value.
-   */
-  setInput?: (input: string) => void;
-  /**
-   * Reload (regenerate) a message, optionally targeting a specific message id.
-   */
-  onReload: (messageId?: string) => void;
-  /**
-   * Clear the conversation and start a new one, when available.
-   */
-  onNewConversation?: () => void;
-  /**
-   * Close the chat.
-   */
-  onClose: () => void;
-};
+export type ChatComponentContext<TMessage extends UIMessage = UIMessage> =
+  ChatTurnState<TMessage> & {
+    /**
+     * The messages currently in the chat.
+     */
+    messages: TMessage[];
+    /**
+     * Current chat status.
+     */
+    status: ChatStatus;
+    /**
+     * The current error, when the chat is in an error state.
+     */
+    error?: Error;
+    /**
+     * Whether the messages are being cleared (drives the clearing animation).
+     */
+    isClearing: boolean;
+    /**
+     * Whether the chat panel is open.
+     */
+    open: boolean;
+    /**
+     * Whether the chat panel is maximized.
+     */
+    maximized: boolean;
+    /**
+     * Tools registered for the assistant.
+     */
+    tools: ClientSideTools;
+    /**
+     * Send a message to the chat.
+     */
+    sendMessage?: AbstractChat<UIMessage>['sendMessage'];
+    /**
+     * Regenerate the last assistant response.
+     */
+    regenerate: AbstractChat<UIMessage>['regenerate'];
+    /**
+     * Stop the current streaming response.
+     */
+    stop: AbstractChat<UIMessage>['stop'];
+    /**
+     * Set the prompt input value.
+     */
+    setInput?: (input: string) => void;
+    /**
+     * Reload (regenerate) a message, optionally targeting a specific message id.
+     */
+    onReload: (messageId?: string) => void;
+    /**
+     * Clear the conversation and start a new one, when available.
+     */
+    onNewConversation?: () => void;
+    /**
+     * Close the chat.
+     */
+    onClose: () => void;
+  };
 
 /**
- * The `context` the loader receives: the shared `ChatComponentContext` plus what
- * the current turn is doing.
+ * The `context` the loader receives: the shared `ChatComponentContext`, plus the
+ * fields that described the turn before the shared context did.
  */
 export type ChatLoaderContext<TMessage extends UIMessage = UIMessage> =
   ChatComponentContext<TMessage> & {
     /**
      * What the turn is doing right now.
+     *
+     * @deprecated Use `turnPhase` instead. Its values differ: `submitted` is
+     * `awaiting-response`, and `tool` is `calling-tool` or `ran-tool`.
      */
     phase: ChatLoaderPhase;
     /**
      * The message the loader belongs to, when there is one.
+     *
+     * @deprecated Use `lastMessage` instead. It is also set while the last
+     * message is the user's own, so check its `role`.
      */
     message?: TMessage;
   };
@@ -212,6 +260,12 @@ export type ChatComponentPropsWithContext<
 export type ClientSideToolContext<TMessage extends UIMessage = UIMessage> =
   ChatComponentContext<TMessage> & {
     message: ChatToolMessage;
+    /**
+     * The chat message the tool call belongs to. `message` is the tool part
+     * itself, which carries no metadata of its own; per-turn decisions the
+     * backend records on the message are read from here.
+     */
+    parentMessage: TMessage;
     /**
      * The records the conversation holds (fetched by tools or selected for a
      * comparison). A tool handed plain object IDs hydrates them with
@@ -257,10 +311,20 @@ export type ChatInsightsEventContext = {
  * Narrower than `ClientSideToolContext` on purpose. The predicate decides
  * whether anything renders at all, and it also runs from the loader, which has
  * none of the render-time callbacks a layout component is handed.
+ *
+ * Three fields of the shared context are withheld too, because the predicate
+ * runs where the messages and the tools live rather than in the view.
+ * `maximized` is per-flavor panel state and `isClearing` drives a fade-out
+ * transition, so only a renderer knows them; `showLoader` is withheld for the
+ * opposite reason — it partly *depends* on this predicate, so reading it here
+ * would be circular.
  */
 export type ClientSideToolShouldRenderContext<
   TMessage extends UIMessage = UIMessage,
-> = ChatComponentContext<TMessage> & {
+> = Omit<
+  ChatComponentContext<TMessage>,
+  'isClearing' | 'maximized' | 'showLoader'
+> & {
   /**
    * The tool part being considered for rendering.
    */
@@ -286,12 +350,16 @@ export type ClientSideTool = {
    */
   matchesToolName?: (toolName: string) => boolean;
   /**
-   * Whether this tool call should render.
+   * Whether this tool call renders anything for the turn it belongs to.
    *
-   * Returning `false` skips the part entirely and keeps the loader visible, so
-   * a tool can defer to another one that renders the same turn — for example a
-   * search tool stepping aside for a richer display tool. Omitted means always
-   * render.
+   * Receives the same `context` as `layoutComponent` minus `maximized` and
+   * `isClearing`, so the decision and the rendering read identical data while
+   * the connector — which owns neither of those — can still make the call.
+   *
+   * Returning `false` skips the part and keeps the loader up, since a part that
+   * renders nothing leaves the turn looking unfinished — that lets a tool stand
+   * aside for another one covering the same turn, as the search tool does for
+   * the richer display-results tool. Omitted means always render.
    */
   shouldRender?: (context: ClientSideToolShouldRenderContext) => boolean;
   addToolResult: AddToolResult;
