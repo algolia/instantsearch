@@ -41,6 +41,35 @@ describe('createStorage', () => {
     expect(storage.getSnapshot().getAll()).toEqual(['three', 'two']);
   });
 
+  it('ignores malformed or non-string stored data', () => {
+    const storage = createStorage({ limit: 5 });
+
+    window.localStorage.setItem(
+      'autocomplete-recent-searches',
+      '{not valid json'
+    );
+    expect(storage.getSnapshot().getAll()).toEqual([]);
+
+    window.localStorage.setItem(
+      'autocomplete-recent-searches',
+      JSON.stringify({ query: 'not-an-array' })
+    );
+    expect(storage.getSnapshot().getAll()).toEqual([]);
+
+    window.localStorage.setItem(
+      'autocomplete-recent-searches',
+      JSON.stringify(['Algolia', 1, null, 'React'])
+    );
+    expect(storage.getSnapshot().getAll()).toEqual(['Algolia', 'React']);
+
+    storage.onAdd('Search');
+    expect(storage.getSnapshot().getAll()).toEqual([
+      'Search',
+      'Algolia',
+      'React',
+    ]);
+  });
+
   it('replaces a saved query when its casing differs', () => {
     const storage = createStorage({ limit: 5 });
 

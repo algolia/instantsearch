@@ -35,7 +35,6 @@ import {
   createAutocompleteStorage,
   createAutocompleteSuggestionComponent,
   cx,
-  isSameQuery,
 } from 'instantsearch-ui-components';
 import { Fragment, h, render } from 'preact';
 import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
@@ -77,64 +76,35 @@ let autocompleteInstanceId = 0;
 const withUsage = createDocumentationMessageGenerator({ name: 'autocomplete' });
 const suit = component('Autocomplete');
 
-const Autocomplete = createAutocompleteComponent({
-  createElement: h,
-  Fragment,
-});
+const renderer = { createElement: h, Fragment };
 
-const AutocompletePanel = createAutocompletePanelComponent({
-  createElement: h,
-  Fragment,
-});
+const Autocomplete = createAutocompleteComponent(renderer);
 
-const AutocompleteIndex = createAutocompleteIndexComponent({
-  createElement: h,
-  Fragment,
-});
+const AutocompletePanel = createAutocompletePanelComponent(renderer);
 
-const AutocompleteSuggestion = createAutocompleteSuggestionComponent({
-  createElement: h,
-  Fragment,
-});
+const AutocompleteIndex = createAutocompleteIndexComponent(renderer);
+
+const AutocompleteSuggestion = createAutocompleteSuggestionComponent(renderer);
 
 const AutocompletePromptSuggestion =
-  createAutocompletePromptSuggestionComponent({
-    createElement: h,
-    Fragment,
-  });
+  createAutocompletePromptSuggestionComponent(renderer);
 
-const AutocompleteSearchBox = createAutocompleteSearchComponent({
-  createElement: h,
-  Fragment,
-});
+const AutocompleteSearchBox = createAutocompleteSearchComponent(renderer);
 
-const AutocompleteRecentSearch = createAutocompleteRecentSearchComponent({
-  createElement: h,
-  Fragment,
-});
+const AutocompleteRecentSearch =
+  createAutocompleteRecentSearchComponent(renderer);
 
 const AutocompleteDetachedContainer =
-  createAutocompleteDetachedContainerComponent({
-    createElement: h,
-    Fragment,
-  });
+  createAutocompleteDetachedContainerComponent(renderer);
 
-const AutocompleteDetachedOverlay = createAutocompleteDetachedOverlayComponent({
-  createElement: h,
-  Fragment,
-});
+const AutocompleteDetachedOverlay =
+  createAutocompleteDetachedOverlayComponent(renderer);
 
 const AutocompleteDetachedFormContainer =
-  createAutocompleteDetachedFormContainerComponent({
-    createElement: h,
-    Fragment,
-  });
+  createAutocompleteDetachedFormContainerComponent(renderer);
 
 const AutocompleteDetachedSearchButton =
-  createAutocompleteDetachedSearchButtonComponent({
-    createElement: h,
-    Fragment,
-  });
+  createAutocompleteDetachedSearchButtonComponent(renderer);
 
 const usePropGetters = createAutocompletePropGetters({
   useEffect,
@@ -167,30 +137,20 @@ const DEFAULT_TRANSLATIONS: AutocompleteTranslations = {
   detachedClearButtonTitle: 'Clear',
 };
 
-function getCssMediaQueryValue(name: string) {
-  if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return '';
-  }
-
-  return getComputedStyle(document.documentElement)
-    .getPropertyValue(name)
-    .trim();
-}
-
 function resolveMediaQuery(
   value: string | undefined,
   cssVarName: string,
   fallback: string
 ) {
-  if (value === '') {
-    return '';
-  }
-
-  if (value) {
-    return value;
-  }
-
-  return getCssMediaQueryValue(cssVarName) || fallback;
+  return value === ''
+    ? ''
+    : value ||
+        (typeof window === 'undefined' || typeof document === 'undefined'
+          ? ''
+          : getComputedStyle(document.documentElement)
+              .getPropertyValue(cssVarName)
+              .trim()) ||
+        fallback;
 }
 
 function getMediaQueryList(mediaQuery: string) {
@@ -204,26 +164,39 @@ function getMediaQueryList(mediaQuery: string) {
   return window.matchMedia(mediaQuery);
 }
 
+function getIndexClassNames(
+  base: string,
+  custom?: Partial<AutocompleteIndexClassNames>
+) {
+  return {
+    root: cx(base, custom?.root),
+    list: cx(`${base}List`, custom?.list),
+    header: cx(`${base}Header`, custom?.header),
+    item: cx(`${base}Item`, custom?.item),
+  };
+}
+
+type RenderState<TItem extends BaseHit> = {
+  indexTemplateProps: Array<
+    PreparedTemplateProps<NonNullable<IndexConfig<TItem>['templates']>>
+  >;
+  isolatedIndex: IndexWidget | undefined;
+  parentIndex: IndexWidget | undefined;
+  templateProps:
+    | PreparedTemplateProps<NonNullable<AutocompleteTemplates>>
+    | undefined;
+  RecentSearchComponent: typeof AutocompleteRecentSearch;
+  recentSearchHeaderComponent:
+    | (typeof AutocompleteIndex)['prototype']['props']['HeaderComponent']
+    | undefined;
+  hasWarnedMissingPromptSuggestionsChat: boolean;
+};
+
 type RendererParams<TItem extends BaseHit> = {
   instanceId: number;
   containerNode: HTMLElement;
   activate: () => void;
   indicesConfig: Array<IndexConfig<TItem>>;
-  renderState: {
-    indexTemplateProps: Array<
-      PreparedTemplateProps<NonNullable<IndexConfig<TItem>['templates']>>
-    >;
-    isolatedIndex: IndexWidget | undefined;
-    parentIndex: IndexWidget | undefined;
-    templateProps:
-      | PreparedTemplateProps<NonNullable<AutocompleteTemplates>>
-      | undefined;
-    RecentSearchComponent: typeof AutocompleteRecentSearch;
-    recentSearchHeaderComponent:
-      | (typeof AutocompleteIndex)['prototype']['props']['HeaderComponent']
-      | undefined;
-    hasWarnedMissingPromptSuggestionsChat: boolean;
-  };
   detachedMediaQuery: string | undefined;
   translations: AutocompleteTranslations;
 } & Pick<
@@ -244,6 +217,27 @@ type RendererParams<TItem extends BaseHit> = {
     Pick<IndicesAutocompleteWidgetParams<TItem>, 'cssClasses' | 'templates'>
   >;
 
+function DefaultRecentSearch({
+  item,
+  onSelect,
+  onApply,
+  onRemoveRecentSearch,
+}: Parameters<typeof AutocompleteRecentSearch>[0]) {
+  return (
+    <AutocompleteRecentSearch
+      item={item}
+      onSelect={onSelect}
+      onApply={onApply}
+      onRemoveRecentSearch={onRemoveRecentSearch}
+    >
+      {/* @ts-expect-error - it should accept string as return value */}
+      <ConditionalReverseHighlight
+        item={item as unknown as Hit<{ query: string }>}
+      />
+    </AutocompleteRecentSearch>
+  );
+}
+
 const createRenderer = <TItem extends BaseHit>(
   params: RendererParams<TItem>
 ): Renderer<
@@ -251,9 +245,9 @@ const createRenderer = <TItem extends BaseHit>(
   Partial<AutocompleteWidgetParams<TItem>>
 > => {
   const { instanceId, containerNode, ...rendererParams } = params;
+  let renderState: RenderState<TItem>;
   return (connectorParams, isFirstRendering) => {
     if (isFirstRendering) {
-      const showRecentObj = rendererParams.showRecent;
       let isolatedIndex = connectorParams.instantSearchInstance.mainIndex;
       let parentIndex = connectorParams.instantSearchInstance.mainIndex;
       walkIndex(parentIndex, (childIndex) => {
@@ -263,36 +257,20 @@ const createRenderer = <TItem extends BaseHit>(
         }
       });
 
-      let RecentSearchComponent = ({
-        item,
-        onSelect,
-        onApply,
-        onRemoveRecentSearch,
-      }: Parameters<typeof AutocompleteRecentSearch>[0]) => (
-        <AutocompleteRecentSearch
-          item={item}
-          onSelect={onSelect}
-          onApply={onApply}
-          onRemoveRecentSearch={onRemoveRecentSearch}
-        >
-          {/* @ts-expect-error - it should accept string as return value */}
-          <ConditionalReverseHighlight
-            item={item as unknown as Hit<{ query: string }>}
-          />
-        </AutocompleteRecentSearch>
-      );
+      let RecentSearchComponent = DefaultRecentSearch;
       let recentSearchHeaderComponent: (typeof AutocompleteIndex)['prototype']['props']['HeaderComponent'] =
         undefined;
 
-      if (showRecentObj && showRecentObj.templates) {
+      const recentTemplates = rendererParams.showRecent?.templates;
+      if (recentTemplates) {
         const recentTemplateProps = prepareTemplateProps({
           defaultTemplates: {} as unknown as NonNullable<
-            typeof showRecentObj.templates
+            typeof recentTemplates
           >,
-          templates: showRecentObj.templates,
+          templates: recentTemplates,
         });
 
-        if (showRecentObj.templates.item) {
+        if (recentTemplates.item) {
           RecentSearchComponent = ({
             item,
             onSelect,
@@ -307,7 +285,7 @@ const createRenderer = <TItem extends BaseHit>(
           );
         }
 
-        if (showRecentObj.templates.header) {
+        if (recentTemplates.header) {
           recentSearchHeaderComponent = ({
             items,
           }: {
@@ -322,7 +300,7 @@ const createRenderer = <TItem extends BaseHit>(
           );
         }
       }
-      rendererParams.renderState = {
+      renderState = {
         indexTemplateProps: [],
         isolatedIndex,
         parentIndex,
@@ -339,7 +317,11 @@ const createRenderer = <TItem extends BaseHit>(
     }
 
     render(
-      <AutocompleteWrapper<TItem> {...rendererParams} {...connectorParams} />,
+      <AutocompleteWrapper<TItem>
+        {...rendererParams}
+        renderState={renderState!}
+        {...connectorParams}
+      />,
       containerNode
     );
   };
@@ -353,7 +335,6 @@ type AutocompleteWrapperProps<TItem extends BaseHit> = Pick<
   | 'onSelect'
   | 'cssClasses'
   | 'templates'
-  | 'renderState'
   | 'showRecent'
   | 'showQuerySuggestions'
   | 'showPromptSuggestions'
@@ -363,8 +344,9 @@ type AutocompleteWrapperProps<TItem extends BaseHit> = Pick<
   | 'translations'
   | 'aiMode'
   | 'submitTarget'
-> &
-  Pick<AutocompleteRenderState, 'indices' | 'refine'> &
+> & {
+  renderState: RenderState<TItem>;
+} & Pick<AutocompleteRenderState, 'indices' | 'refine'> &
   RendererOptions<Partial<AutocompleteWidgetParams<TItem>>>;
 
 function AutocompleteWrapper<TItem extends BaseHit>({
@@ -428,15 +410,12 @@ function AutocompleteWrapper<TItem extends BaseHit>({
 
   // Media query listener for detached mode
   useEffect(() => {
-    if (!resolvedDetachedMediaQuery) {
-      setIsDetached(false);
-      return () => {};
-    }
-
-    const mql = getMediaQueryList(resolvedDetachedMediaQuery);
+    const mql = resolvedDetachedMediaQuery
+      ? getMediaQueryList(resolvedDetachedMediaQuery)
+      : null;
     if (!mql) {
       setIsDetached(false);
-      return () => {};
+      return;
     }
 
     const handler = (event: MediaQueryListEvent) => {
@@ -455,7 +434,7 @@ function AutocompleteWrapper<TItem extends BaseHit>({
   useEffect(() => {
     if (!isDetached) {
       setIsModalDetached(false);
-      return () => {};
+      return;
     }
 
     const modalMediaQuery = resolveMediaQuery(
@@ -463,16 +442,10 @@ function AutocompleteWrapper<TItem extends BaseHit>({
       DETACHED_MODAL_MEDIA_QUERY_CSS_VAR,
       DEFAULT_DETACHED_MODAL_MEDIA_QUERY
     );
-
-    if (!modalMediaQuery) {
-      setIsModalDetached(false);
-      return () => {};
-    }
-
-    const mql = getMediaQueryList(modalMediaQuery);
+    const mql = modalMediaQuery ? getMediaQueryList(modalMediaQuery) : null;
     if (!mql) {
       setIsModalDetached(false);
-      return () => {};
+      return;
     }
 
     const handler = (event: MediaQueryListEvent) => {
@@ -486,7 +459,7 @@ function AutocompleteWrapper<TItem extends BaseHit>({
 
   // Body class management for scroll prevention
   useEffect(() => {
-    if (typeof document === 'undefined') return () => {};
+    if (typeof document === 'undefined') return;
 
     if (isModalOpen) {
       const scrollY = window.scrollY;
@@ -500,7 +473,7 @@ function AutocompleteWrapper<TItem extends BaseHit>({
       };
     }
 
-    return () => {};
+    return;
   }, [isModalOpen]);
 
   const {
@@ -518,76 +491,39 @@ function AutocompleteWrapper<TItem extends BaseHit>({
   const promptSuggestionsIndexName = showPromptSuggestions?.indexName;
   const promptSuggestionsLimit =
     showPromptSuggestions?.searchParameters?.hitsPerPage ?? 3;
-  const indicesForPanel = indices.map((autocompleteIndex) => {
-    const dedupedHits =
-      autocompleteIndex.indexName === showQuerySuggestions?.indexName &&
-      showRecent
-        ? autocompleteIndex.hits.filter(
-            (suggestionHit) =>
-              !storageHits.find((storageHit) =>
-                isSameQuery(storageHit.query, suggestionHit.query)
-              )
-          )
-        : autocompleteIndex.hits;
-
-    if (autocompleteIndex.indexName !== promptSuggestionsIndexName) {
-      return {
-        ...autocompleteIndex,
-        hits: dedupedHits,
-      };
-    }
-
-    return {
-      ...autocompleteIndex,
-      hits: getPromptSuggestionHits({
-        hits: dedupedHits as Array<
-          { objectID: string } & Record<string, unknown>
-        >,
-        limit: promptSuggestionsLimit,
-      }),
-    };
-  });
+  const limitPromptSuggestions = <
+    T extends { indexName: string; hits: Array<Record<string, unknown>> },
+  >(
+    autocompleteIndex: T
+  ): T =>
+    autocompleteIndex.indexName === promptSuggestionsIndexName
+      ? ({
+          ...autocompleteIndex,
+          hits: getPromptSuggestionHits({
+            hits: autocompleteIndex.hits as Array<
+              { objectID: string } & Record<string, unknown>
+            >,
+            limit: promptSuggestionsLimit,
+          }),
+        } as T)
+      : autocompleteIndex;
   const indicesForPropGettersWithPromptSuggestions = indicesForPropGetters.map(
-    (autocompleteIndex) => {
-      if (autocompleteIndex.indexName !== promptSuggestionsIndexName) {
-        return autocompleteIndex;
-      }
-
-      return {
-        ...autocompleteIndex,
-        hits: getPromptSuggestionHits({
-          hits: autocompleteIndex.hits as Array<
-            { objectID: string } & Record<string, unknown>
-          >,
-          limit: promptSuggestionsLimit,
-        }),
-      };
-    }
+    (index) => limitPromptSuggestions(index)
   );
-  const showRecentObj = showRecent;
+  const indicesForPanel = (
+    showRecent
+      ? indicesForPropGettersWithPromptSuggestions.slice(1)
+      : indicesForPropGettersWithPromptSuggestions
+  ) as typeof indices;
 
-  const recentSearchCssClasses = {
-    root: cx('ais-AutocompleteRecentSearches', showRecentObj?.cssClasses?.root),
-    list: cx(
-      'ais-AutocompleteRecentSearchesList',
-      showRecentObj?.cssClasses?.list
-    ),
-    header: cx(
-      'ais-AutocompleteRecentSearchesHeader',
-      showRecentObj?.cssClasses?.header
-    ),
-    item: cx(
-      'ais-AutocompleteRecentSearchesItem',
-      showRecentObj?.cssClasses?.item
-    ),
-  };
+  const recentSearchCssClasses = getIndexClassNames(
+    'ais-AutocompleteRecentSearches',
+    showRecent?.cssClasses
+  );
 
-  const isSearchPage =
-    parentIndex
-      ?.getWidgets()
-      .some(({ $$type }) =>
-        ['ais.hits', 'ais.infiniteHits'].includes($$type)
-      ) ?? false;
+  const isSearchPage = parentIndex
+    ?.getWidgets()
+    .some(({ $$type }) => ['ais.hits', 'ais.infiniteHits'].includes($$type));
 
   const onRefine = (query: string) => {
     setLocalQuery(query);
@@ -840,11 +776,7 @@ function AutocompleteWrapper<TItem extends BaseHit>({
     );
   });
 
-  const rawInputProps = getInputProps();
-  const inputProps =
-    typeof rawInputProps === 'object' && rawInputProps !== null
-      ? rawInputProps
-      : {};
+  const inputProps = getInputProps();
 
   const handleCancel = () => {
     setIsModalOpen(false);
@@ -857,11 +789,9 @@ function AutocompleteWrapper<TItem extends BaseHit>({
       onSubmitQuery={handleFormSubmit}
       inputProps={{
         ...inputProps,
-        onFocus: (event: unknown) => {
+        onFocus: (event) => {
           activate();
-          (inputProps as { onFocus?: (event: unknown) => void }).onFocus?.(
-            event
-          );
+          inputProps.onFocus?.(event);
         },
         onInput: (event: { currentTarget: HTMLInputElement }) => {
           const query = event.currentTarget.value;
@@ -1295,14 +1225,16 @@ export function autocomplete<TItem extends BaseHit = BaseHit>(
         getQuery: feed.getQuery,
       }))
     : [...(indices ?? [])];
-  if (querySuggestionsKey) {
-    const querySuggestionsSearchParameters = isFeedsMode
+  const getSuggestionSearchParameters = (options: unknown) =>
+    isFeedsMode
       ? undefined
       : {
           hitsPerPage: 3,
-          ...(showQuerySuggestions as IndicesShowQuerySuggestionsWidgetParams)
+          ...(options as IndicesShowQuerySuggestionsWidgetParams)
             .searchParameters,
         };
+
+  if (querySuggestionsKey) {
     indicesConfig.unshift({
       indexName: querySuggestionsKey,
       templates: {
@@ -1329,38 +1261,17 @@ export function autocomplete<TItem extends BaseHit = BaseHit>(
         ),
         ...showQuerySuggestions!.templates,
       },
-      cssClasses: {
-        root: cx(
-          'ais-AutocompleteSuggestions',
-          showQuerySuggestions?.cssClasses?.root
-        ),
-        list: cx(
-          'ais-AutocompleteSuggestionsList',
-          showQuerySuggestions?.cssClasses?.list
-        ),
-        header: cx(
-          'ais-AutocompleteSuggestionsHeader',
-          showQuerySuggestions?.cssClasses?.header
-        ),
-        item: cx(
-          'ais-AutocompleteSuggestionsItem',
-          showQuerySuggestions?.cssClasses?.item
-        ),
-      },
-      searchParameters: querySuggestionsSearchParameters,
+      cssClasses: getIndexClassNames(
+        'ais-AutocompleteSuggestions',
+        showQuerySuggestions?.cssClasses
+      ),
+      searchParameters: getSuggestionSearchParameters(showQuerySuggestions),
       getQuery: (item) => item.query,
       getURL: showQuerySuggestions!
         .getURL as unknown as IndexConfig<TItem>['getURL'],
     });
   }
   if (promptSuggestionsKey) {
-    const promptSuggestionsSearchParameters = isFeedsMode
-      ? undefined
-      : {
-          hitsPerPage: 3,
-          ...(showPromptSuggestions as IndicesShowPromptSuggestionsWidgetParams)
-            .searchParameters,
-        };
     indicesConfig.push({
       indexName: promptSuggestionsKey,
       templates: {
@@ -1384,25 +1295,11 @@ export function autocomplete<TItem extends BaseHit = BaseHit>(
         ),
         ...showPromptSuggestions!.templates,
       },
-      cssClasses: {
-        root: cx(
-          'ais-AutocompletePromptSuggestions',
-          showPromptSuggestions?.cssClasses?.root
-        ),
-        list: cx(
-          'ais-AutocompletePromptSuggestionsList',
-          showPromptSuggestions?.cssClasses?.list
-        ),
-        header: cx(
-          'ais-AutocompletePromptSuggestionsHeader',
-          showPromptSuggestions?.cssClasses?.header
-        ),
-        item: cx(
-          'ais-AutocompletePromptSuggestionsItem',
-          showPromptSuggestions?.cssClasses?.item
-        ),
-      },
-      searchParameters: promptSuggestionsSearchParameters,
+      cssClasses: getIndexClassNames(
+        'ais-AutocompletePromptSuggestions',
+        showPromptSuggestions?.cssClasses
+      ),
+      searchParameters: getSuggestionSearchParameters(showPromptSuggestions),
       getQuery: (item) => item.prompt,
       getURL: showPromptSuggestions!
         .getURL as unknown as IndexConfig<TItem>['getURL'],
@@ -1448,9 +1345,7 @@ export function autocomplete<TItem extends BaseHit = BaseHit>(
       ...connectSearchBox(() => null)({}),
       dependsOn,
     }) as Widget;
-  const shouldShowRecent = showRecent || undefined;
-  const showRecentOptions =
-    typeof shouldShowRecent === 'boolean' ? {} : shouldShowRecent;
+  const showRecentOptions = showRecent === true ? {} : showRecent || undefined;
 
   const translations: AutocompleteTranslations = {
     ...DEFAULT_TRANSLATIONS,
@@ -1500,15 +1395,6 @@ export function autocomplete<TItem extends BaseHit = BaseHit>(
     autofocus,
     detachedMediaQuery,
     translations,
-    renderState: {
-      indexTemplateProps: [],
-      isolatedIndex: undefined,
-      parentIndex: undefined,
-      templateProps: undefined,
-      RecentSearchComponent: AutocompleteRecentSearch,
-      recentSearchHeaderComponent: undefined,
-      hasWarnedMissingPromptSuggestionsChat: false,
-    },
     templates,
     aiMode,
     submitTarget,
@@ -1517,6 +1403,14 @@ export function autocomplete<TItem extends BaseHit = BaseHit>(
   const makeWidget = connectAutocomplete(specializedRenderer, () =>
     render(null, containerNode)
   );
+  const makeAutocompleteWidget = () => ({
+    ...makeWidget({
+      transformItems: effectiveTransformItems,
+      future: { undefinedEmptyQuery: true },
+    }),
+    $$widgetType: 'ais.autocomplete',
+    ...(aiMode ? { opensChat: true as const } : {}),
+  });
 
   if (isFeedsMode) {
     // Defer tree construction to `init`: we need `compositionID` from the
@@ -1577,14 +1471,7 @@ export function autocomplete<TItem extends BaseHit = BaseHit>(
           // at init for SSR, without triggering the extra search `feeds()` would.
           connectFeeds(noop, noop)({ isolated: false }),
           ...feedContainers,
-          {
-            ...makeWidget({
-              transformItems: effectiveTransformItems,
-              future: { undefinedEmptyQuery: true },
-            }),
-            $$widgetType: 'ais.autocomplete',
-            ...(aiMode ? { opensChat: true as const } : {}),
-          },
+          makeAutocompleteWidget(),
         ]);
         return tree;
       }),
@@ -1606,14 +1493,7 @@ export function autocomplete<TItem extends BaseHit = BaseHit>(
               indexId: `ais-autocomplete-${instanceId}-${indexName}`,
             }).addWidgets([configure(indexSearchParameters || {})])
         ),
-        {
-          ...makeWidget({
-            transformItems: effectiveTransformItems,
-            future: { undefinedEmptyQuery: true },
-          }),
-          $$widgetType: 'ais.autocomplete',
-          ...(aiMode ? { opensChat: true as const } : {}),
-        },
+        makeAutocompleteWidget(),
       ])
     ),
   ];

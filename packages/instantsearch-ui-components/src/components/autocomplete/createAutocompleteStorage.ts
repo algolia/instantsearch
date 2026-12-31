@@ -1,6 +1,9 @@
 import { TAG_PLACEHOLDER } from 'instantsearch-core/internal';
 
-import type { UsePropGetters } from './createAutocompletePropGetters';
+import type {
+  AutocompleteIndexConfig,
+  UsePropGetters,
+} from './createAutocompletePropGetters';
 import type { Hooks } from '../../types';
 
 type CreateAutocompleteStorageParams = Pick<
@@ -63,17 +66,33 @@ export function createAutocompleteStorage({
       };
     }
 
+    const normalizedQuery = query || '';
     const storageHits = snapshot.getAll(query).map((value) => ({
       objectID: value,
       query: value,
       __indexName: 'recent-searches',
-      _highlightResult: getHighlightedAttribute({
-        item: { query: value },
-        query: query || '',
-      }),
+      _highlightResult: normalizedQuery.trim()
+        ? {
+            query: {
+              value: value.replace(
+                new RegExp(
+                  normalizedQuery.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&'),
+                  'gi'
+                ),
+                (match) =>
+                  `${TAG_PLACEHOLDER.highlightPreTag}${match}${TAG_PLACEHOLDER.highlightPostTag}`
+              ),
+            },
+          }
+        : { query: { matchLevel: 'none' } },
     }));
 
     const indicesForPropGetters = [
+      {
+        indexName: 'recent-searches',
+        indexId: 'recent-searches',
+        hits: storageHits,
+      },
       ...indices.map((index) =>
         index.indexName === suggestionsIndexName
           ? {
@@ -88,17 +107,14 @@ export function createAutocompleteStorage({
           : index
       ),
     ];
-    const indicesConfigForPropGetters = [...indicesConfig];
-    indicesForPropGetters.unshift({
-      indexName: 'recent-searches',
-      indexId: 'recent-searches',
-      hits: storageHits,
-    });
-    indicesConfigForPropGetters.unshift({
-      indexName: 'recent-searches',
-      // @ts-expect-error - we know it has query as it's generated from storageHits
-      getQuery: (item) => item.query,
-    });
+    const indicesConfigForPropGetters: Array<AutocompleteIndexConfig<TItem>> = [
+      {
+        indexName: 'recent-searches',
+        // @ts-expect-error - we know it has query as it's generated from storageHits
+        getQuery: (item) => item.query,
+      },
+      ...indicesConfig,
+    ];
 
     return {
       storage,
@@ -111,66 +127,6 @@ export function createAutocompleteStorage({
 
 const LOCAL_STORAGE_KEY_TEST = 'test-localstorage-support';
 const LOCAL_STORAGE_KEY = 'autocomplete-recent-searches';
-
-function isLocalStorageSupported() {
-  try {
-    localStorage.setItem(LOCAL_STORAGE_KEY_TEST, '');
-    localStorage.removeItem(LOCAL_STORAGE_KEY_TEST);
-
-    return true;
-  } catch (error) {
-    return false;
-  }
-}
-
-function getHighlightedAttribute({
-  item,
-  query,
-}: {
-  item: { query: string };
-  query: string;
-}) {
-  if (!query.trim().length) {
-    return { query: { matchLevel: 'none' } };
-  }
-
-  return {
-    query: {
-      value: item.query.replace(
-        new RegExp(query.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&'), 'gi'),
-        (match) => {
-          return `${TAG_PLACEHOLDER.highlightPreTag}${match}${TAG_PLACEHOLDER.highlightPostTag}`;
-        }
-      ),
-    },
-  };
-}
-
-function getLocalStorage(key: string = LOCAL_STORAGE_KEY) {
-  if (!isLocalStorageSupported()) {
-    return {
-      setItems() {},
-      getItems() {
-        return [];
-      },
-    };
-  }
-
-  return {
-    setItems(items: string[]) {
-      try {
-        window.localStorage.setItem(key, JSON.stringify(items));
-      } catch {
-        // do nothing, this likely means the storage is full
-      }
-    },
-    getItems(): string[] {
-      const items = window.localStorage.getItem(key);
-
-      return items ? (JSON.parse(items) as string[]) : [];
-    },
-  };
-}
 
 function getRecentSearchStorageKey(showRecent?: ShowRecent) {
   return typeof showRecent === 'object' ? showRecent?.storageKey : undefined;
@@ -190,18 +146,52 @@ export function createStorage({
   limit: number;
   storageKey?: string;
 }) {
-  const storage = getLocalStorage(storageKey);
+  let supported = false;
+  try {
+    localStorage.setItem(LOCAL_STORAGE_KEY_TEST, '');
+    localStorage.removeItem(LOCAL_STORAGE_KEY_TEST);
+    supported = true;
+  } catch {
+    // localStorage is unavailable
+  }
+  const key = storageKey === undefined ? LOCAL_STORAGE_KEY : storageKey;
+  const getItems = (): string[] => {
+    if (!supported) {
+      return [];
+    }
+    const items = window.localStorage.getItem(key);
+    if (!items) {
+      return [];
+    }
+
+    try {
+      const parsed: unknown = JSON.parse(items);
+      return Array.isArray(parsed)
+        ? parsed.filter((query): query is string => typeof query === 'string')
+        : [];
+    } catch {
+      return [];
+    }
+  };
+  const setItems = (items: string[]) => {
+    if (!supported) {
+      return;
+    }
+    try {
+      window.localStorage.setItem(key, JSON.stringify(items));
+    } catch {
+      // do nothing, this likely means the storage is full
+    }
+  };
   let updateListener: (() => void) | null = null;
 
   return {
     onAdd(query: string) {
       this.onRemove(query);
-      storage.setItems([query, ...storage.getItems()]);
+      setItems([query, ...getItems()]);
     },
     onRemove(query: string) {
-      storage.setItems(
-        storage.getItems().filter((q) => !isSameQuery(q, query))
-      );
+      setItems(getItems().filter((q) => !isSameQuery(q, query)));
 
       updateListener?.();
     },
@@ -216,8 +206,7 @@ export function createStorage({
         getAll(query = ''): string[] {
           const normalizedQuery = query.toLowerCase();
 
-          return storage
-            .getItems()
+          return getItems()
             .filter((q) => q.toLowerCase().includes(normalizedQuery))
             .slice(0, limit);
         },
