@@ -20812,8 +20812,11 @@ __metadata:
   dependencies:
     "@codeshift/cli": "npm:^0.15.6"
     "@codeshift/utils": "npm:^0.2.5"
+    "@swc/helpers": "npm:0.5.18"
     "@types/jscodeshift": "npm:^0.11.6"
+    "@types/semver": "npm:7.5.8"
     jscodeshift: "npm:^0.13.1"
+    semver: "npm:7.7.3"
   languageName: unknown
   linkType: soft
 

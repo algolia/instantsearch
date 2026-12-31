@@ -1,12 +1,12 @@
 // TODO(instantsearch v5): `places`, `analytics` no longer exist in v5, see the migration guide.
-import { places, analytics } from 'instantsearch.js';
 // TODO(instantsearch v5): `highlight` is removed, use `components.Highlight` in templates instead (`components` is in the second argument of the template function).
 // TODO(instantsearch v5): `getInsightsAnonymousUserToken` is removed. What to do depends on what you did with the token:
 // - to get the token onto your searches: delete the call, `createInsightsMiddleware` already sends it as the `userToken` search parameter;
 // - to use the value in your own code (send it to your API, log it, etc.): read it from the insights client, which now owns it: `aa("getUserToken", null, (err, userToken) => { ... })`;
 // - to get it on the server (SSR), where there is no insights client: read the `_ALGOLIA` cookie (insights only writes it when initialized with `useCookie: true`) and pass it as `userToken` yourself.
-import { highlight, getInsightsAnonymousUserToken, useRange, useSearchBox } from 'react-instantsearch';
+import { places, analytics, highlight, getInsightsAnonymousUserToken } from 'instantsearch.js';
 import type { Hit, ToggleRefinementConnector } from 'react-instantsearch';
+import { useRange, useSearchBox } from 'react-instantsearch';
 
 const items: Hit[] = [];
 

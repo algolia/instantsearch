@@ -4,6 +4,12 @@ import {
   ensureSatisfiesExpressionType,
   printSource,
 } from './ensureSatisfiesExpressionType';
+import { INSTANTSEARCH_JS_ONLY_EXPORTS } from './instantsearchJsOnlyExports';
+import {
+  getProjectFlavorSource,
+  listsInstantSearchJs,
+  parseFlavor,
+} from './projectFlavor';
 
 import type { API, Collection, FileInfo, Options } from 'jscodeshift';
 
@@ -90,6 +96,25 @@ function entryModuleExport(deepPath: string) {
 /** Deep import paths only `instantsearch.js` exports: React and Vue don't depend on it anymore. */
 const JS_ONLY_PATHS = /^(widgets|templates|helpers\/components)(\/|$)/;
 
+/**
+ * Names the flavor package exports as values that shadow the core type of the
+ * same name, so imports of them must stay on `instantsearch.js`.
+ */
+const FLAVOR_SHADOWED_TYPES: Record<string, Set<string>> = {
+  'react-instantsearch': new Set(['InstantSearch', 'SortBy']),
+  'react-instantsearch-core': new Set(['InstantSearch']),
+};
+
+/**
+ * The path of an `instantsearch.js` import below its root: `''` for the root,
+ * `connectors` for `instantsearch.js/es/connectors/index.js`.
+ */
+const deepImportPath = (source: string) =>
+  source
+    .replace(/^instantsearch\.js(\/(es|cjs))?\/?/, '')
+    .replace(/\.js$/, '')
+    .replace(/(^|\/)index$/, '');
+
 /** Deep import paths of internal modules, which have no public equivalent to point to. */
 const INTERNAL_PATHS =
   /^lib\/(?!(routers|stateMappings|infiniteHitsCache|server|main)(\/|$))/;
@@ -148,6 +173,11 @@ export default function transform(
   if (!/instantsearch|algoliasearch/i.test(file.source)) {
     return undefined;
   }
+
+  const flavor = parseFlavor(
+    // `@codeshift/cli` doesn't pass its unknown flags to the transform.
+    options.flavor ?? (process.env.INSTANTSEARCH_FLAVOR || undefined)
+  );
 
   // addWidget/removeWidget -> addWidgets/removeWidgets
   const root = j(addWidgetToAddWidgets(file, api, options));
@@ -713,33 +743,62 @@ export default function transform(
   // a namespace import.
   const historyRouterLocals = new Set<string>();
   const routersLocals = new Set<string>(['routers']);
+  const instantSearchJsImports = root
+    .find(j.ImportDeclaration)
+    .filter((path) =>
+      /^instantsearch\.js(\/(es|cjs)(\/|$)|$)/.test(
+        String(path.node.source.value)
+      )
+    );
   const importSources = root
     .find(j.ImportDeclaration)
     .nodes()
     .map((node) => String(node.source.value));
-  const flavorSource =
+  const fileFlavorSource =
     importSources.find((s) => s === 'react-instantsearch') ||
     importSources.find((s) => s === 'react-instantsearch-core') ||
     importSources
       .find((s) => /^vue-instantsearch(\/|$)/.test(s))
       // The widgets-only entry only exports the `Ais*` components.
-      ?.replace(/\/es\/src\/widgets\.js$/, '/es') ||
+      ?.replace(/\/es\/src\/widgets\.js$/, '/es');
+  // Without a flavor import, a file that uses the widgets or `instantsearch`
+  // of InstantSearch.js belongs to an InstantSearch.js app (or to its part of
+  // a project that has several flavors).
+  const usesInstantSearchJs = instantSearchJsImports.paths().some((path) => {
+    const deepPath = deepImportPath(String(path.node.source.value));
+    const defaultExport = hasOwn(DEEP_DEFAULT_EXPORTS, deepPath)
+      ? DEEP_DEFAULT_EXPORTS[deepPath]
+      : undefined;
+    return (
+      JS_ONLY_PATHS.test(deepPath) ||
+      (path.node.specifiers || []).some((s: any) =>
+        s.type === 'ImportSpecifier'
+          ? INSTANTSEARCH_JS_ONLY_EXPORTS.has(s.imported.name)
+          : s.type === 'ImportDefaultSpecifier'
+            ? defaultExport === 'instantsearch'
+            : deepPath === '' && s.type === 'ImportNamespaceSpecifier'
+      )
+    );
+  });
+  // Files that don't say their flavor, like a `routing.js` that only imports
+  // from `instantsearch.js`, take the flavor of the project they're in. An
+  // explicit flavor option overrides the InstantSearch.js inference, so it
+  // can split those files, while a file's own flavor import always wins.
+  const flavorSource =
+    fileFlavorSource ||
+    (usesInstantSearchJs && !flavor
+      ? undefined
+      : getProjectFlavorSource(file.path, flavor)) ||
     'instantsearch.js';
 
-  root
-    .find(j.ImportDeclaration)
-    .filter((path) => {
-      const value = String(path.node.source.value);
-      return (
-        /^instantsearch\.js\/(es|cjs)(\/|$)/.test(value) ||
-        (value === 'instantsearch.js' && flavorSource !== 'instantsearch.js')
-      );
-    })
+  instantSearchJsImports
+    .filter(
+      (path) =>
+        path.node.source.value !== 'instantsearch.js' ||
+        flavorSource !== 'instantsearch.js'
+    )
     .forEach((path) => {
-      const deepPath = String(path.node.source.value)
-        .replace(/^instantsearch\.js(\/(es|cjs))?\/?/, '')
-        .replace(/\.js$/, '')
-        .replace(/(^|\/)index$/, '');
+      const deepPath = deepImportPath(String(path.node.source.value));
       const renameKey = deepPath.replace(/^lib\//, '');
       const renames = hasOwn(RENAMED_EXPORTS, renameKey)
         ? RENAMED_EXPORTS[renameKey]
@@ -751,8 +810,8 @@ export default function transform(
       const specifiers: any[] = path.node.specifiers || [];
       const source =
         JS_ONLY_PATHS.test(deepPath) ||
-        (defaultName === 'instantsearch' &&
-          specifiers.some((s) => s.type === 'ImportDefaultSpecifier'))
+        (specifiers.some((s) => s.type === 'ImportNamespaceSpecifier') &&
+          (deepPath === '' || /^types(\/|$)/.test(deepPath)))
           ? 'instantsearch.js'
           : flavorSource;
 
@@ -823,6 +882,36 @@ export default function transform(
         return s;
       });
       path.node.source = j.literal(source);
+
+      // Widgets, templates and their types are only in `instantsearch.js`.
+      // Removed exports stay where they were imported from, since no flavor
+      // package exports them either, and so do names whose type the flavor
+      // package shadows with a value.
+      if (source !== 'instantsearch.js') {
+        const shadowedTypes = FLAVOR_SHADOWED_TYPES[source];
+        const isJsOnly = (s: any) =>
+          s.type === 'ImportSpecifier' &&
+          (INSTANTSEARCH_JS_ONLY_EXPORTS.has(s.imported.name) ||
+            REMOVED_EXPORTS.test(s.imported.name) ||
+            Boolean(shadowedTypes?.has(s.imported.name)));
+        const jsOnlySpecifiers = path.node.specifiers.filter(isJsOnly);
+        if (
+          jsOnlySpecifiers.length > 0 &&
+          jsOnlySpecifiers.length === path.node.specifiers.length
+        ) {
+          path.node.source = j.literal('instantsearch.js');
+        } else if (jsOnlySpecifiers.length > 0) {
+          path.node.specifiers = path.node.specifiers.filter(
+            (s: any) => !isJsOnly(s)
+          );
+          const declaration = j.importDeclaration(
+            jsOnlySpecifiers,
+            j.literal('instantsearch.js')
+          );
+          declaration.importKind = path.node.importKind;
+          j(path).insertAfter(declaration);
+        }
+      }
     });
 
   // ---------------------------------------------------------------------------
@@ -998,6 +1087,36 @@ export default function transform(
       ];
       j(path).remove();
     });
+
+  // React and Vue InstantSearch used to bring `instantsearch.js` along: what's
+  // still imported from it doesn't resolve unless the project lists it.
+  const projectSource =
+    fileFlavorSource || getProjectFlavorSource(file.path, flavor);
+  if (
+    projectSource &&
+    projectSource !== 'instantsearch.js' &&
+    !listsInstantSearchJs(file.path)
+  ) {
+    root
+      .find(j.ImportDeclaration, { source: { value: 'instantsearch.js' } })
+      // Removed exports have their own comment. A side-effect import doesn't have
+      // any specifier.
+      .filter(
+        ({ node: { specifiers = [] } }) =>
+          specifiers.length === 0 ||
+          !specifiers.every(
+            (s: any) =>
+              s.type === 'ImportSpecifier' &&
+              REMOVED_EXPORTS.test(s.imported.name)
+          )
+      )
+      .forEach((path) => {
+        addComment(
+          path.node,
+          `\`${projectSource.replace(/\/.*$/, '')}\` doesn't depend on \`instantsearch.js\` anymore, add it to your dependencies or replace this import with an equivalent.`
+        );
+      });
+  }
 
   // The UMD global, or the local name of the migrated import.
   const isInstantSearchReceiver = (node: any) =>

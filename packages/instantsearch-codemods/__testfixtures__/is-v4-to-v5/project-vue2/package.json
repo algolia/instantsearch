@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "dependencies": {
+    "vue": "^2.7.0",
+    "vue-instantsearch": "^4.0.0"
+  }
+}

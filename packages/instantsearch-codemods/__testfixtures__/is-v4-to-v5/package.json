@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "The project the fixtures in this folder belong to, for the codemod to read its flavor from. Folders with their own package.json are other projects.",
+  "dependencies": {
+    "instantsearch.js": "^4.0.0"
+  }
+}
