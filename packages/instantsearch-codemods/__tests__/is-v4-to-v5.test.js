@@ -261,7 +261,14 @@ describe('flavor option', () => {
       ['2.x', vue2],
       ['>=2.6 <3', vue2],
       ['>=2.6.0 <3.0.0-0', vue2],
+      ['>=2.6.0 <3.0.0', vue2],
+      ['<3.0.0 || ^2.7.0', vue2],
+      ['npm:^2.7.0', vue2],
+      ['npm:2.7.16', vue2],
       ['npm:vue@^2.7.0', vue2],
+      ['npm:vue@npm:^2.7.0', vue2],
+      ['patch:vue@npm%3A2.7.16#~/.yarn/patches/vue.patch', vue2],
+      ['patch:vue@2.7.16#./vue.patch', vue2],
       ['workspace:^2.7.0', vue2],
       ['^2.7.0 <4', vue2],
       ['^2.7.0 >=2.7.10', vue2],
@@ -276,6 +283,10 @@ describe('flavor option', () => {
       ['2.6 - 3.2', vue3],
       ['>=3.0.0-rc.0', vue3],
       ['3.0.0-rc.1', vue3],
+      ['<=3.0.0-rc.2', vue3],
+      ['npm:^3.2.0', vue3],
+      ['npm:vue', vue3],
+      ['patch:vue@npm%3A3.4.0#~/.yarn/patches/vue.patch', vue3],
       ['^2.7.0 || 3.0.0-rc.1', vue3],
       ['3.0.0-rc.1 || ^2.7.0', vue3],
       ['^2.6.0 || ^2.7.0-beta.1', vue2],
@@ -299,6 +310,7 @@ describe('flavor option', () => {
 
     it.each([
       ['^2.15.0', vue2],
+      ['npm:^2.15.0', vue2],
       ['^3.0.0', vue3],
       ['^2.15.0 || ^3.0.0', vue3],
     ])('resolves the vue entry of nuxt "%s"', (nuxt, expected) => {

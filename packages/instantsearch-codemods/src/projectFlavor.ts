@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { intersects, minVersion, validRange } from 'semver';
+import { intersects, validRange } from 'semver';
 
 type Dependencies = Record<string, string | undefined>;
 
@@ -100,19 +100,27 @@ export function listsInstantSearchJs(filePath: string): boolean {
 }
 
 /**
- * Whether a version range allows a major version or a later one, `undefined`
- * when it doesn't say (`*`, `latest`).
+ * The version range of a dependency, without its protocol and package name:
+ * `^2.7.0` for `npm:^2.7.0` and `npm:vue@^2.7.0`, `2.7.16` for
+ * `patch:vue@npm%3A2.7.16#./vue.patch`.
+ */
+const stripProtocol = (range: string) =>
+  range
+    .replace(/^patch:([^#]*).*$/, '$1')
+    .replace(/%3A/gi, ':')
+    .replace(/^(.*@)?(npm:|workspace:)?/, '');
+
+/**
+ * Whether a version range allows a major version or a later one, prereleases
+ * included, `undefined` when it doesn't say (`*`, `latest`).
  */
 function allowsMajor(range: string | undefined, major: number) {
-  // `npm:@vue/compat@^3.1.0` -> `^3.1.0`
-  const version = (range || '').replace(/^(npm:.*@|workspace:)/, '');
-  const valid = validRange(version);
+  const valid = validRange(stripProtocol(range || ''));
   if (!valid || valid === '*') return undefined;
-  return version.split('||').some(
-    (alternative) =>
-      intersects(alternative, `>=${major}.0.0`) ||
-      // A prerelease of the major, like `3.0.0-rc.1`, comes before `3.0.0`.
-      (minVersion(alternative)?.major ?? 0) >= major
+  return intersects(
+    // `<3.0.0` is meant to exclude 3, but `3.0.0-rc.1` comes before `3.0.0`.
+    valid.replace(/<(\d+\.0\.0)(?![-\w.])/g, '<$1-0'),
+    `>=${major}.0.0-0`
   );
 }
 
