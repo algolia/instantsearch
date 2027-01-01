@@ -85,7 +85,7 @@ export default {
       );
     },
     model() {
-      return this.value || this.modelValue;
+      return this.value !== undefined ? this.value : this.modelValue;
     },
     currentRefinement: {
       get() {
@@ -108,7 +108,7 @@ export default {
           return this.localValue;
         }
 
-        return this.model || this.state.query || '';
+        return this.isControlled ? this.model : this.state.query || '';
       },
       set(val) {
         this.localValue = val;
