@@ -791,6 +791,21 @@ See documentation: https://www.algolia.com/doc/api-reference/widgets/numeric-men
     refine(items[0].value);
 
     expect(helper.state.page).toBe(0);
+
+    helper.setPage(2);
+    refine(items[3].value);
+
+    expect(helper.state.page).toBe(0);
+
+    helper.setPage(2);
+    refine(items[3].value);
+
+    expect(helper.state.page).toBe(0);
+
+    helper.setPage(2);
+    refine(items[4].value);
+
+    expect(helper.state.page).toBe(0);
   });
 
   it('should not reset page on refine() when the page is not defined', () => {
@@ -824,6 +839,14 @@ See documentation: https://www.algolia.com/doc/api-reference/widgets/numeric-men
     const { refine, items } = firstRenderingOptions;
 
     refine(items[0].value);
+
+    expect(helper.state.page).toBeUndefined();
+
+    refine(items[3].value);
+
+    expect(helper.state.page).toBeUndefined();
+
+    refine(items[4].value);
 
     expect(helper.state.page).toBeUndefined();
   });
