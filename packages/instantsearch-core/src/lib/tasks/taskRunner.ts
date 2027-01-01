@@ -10,16 +10,19 @@ export type TaskRunnerOptions = {
   task?: string;
   kind?: string;
   stream?: boolean;
+  cache?: boolean;
+  analytics?: boolean;
   prepareRequest?: TaskPrepareRequest;
 };
 
 export type TaskSubmitOptions = {
   onData?: (output: unknown) => void;
+  signal?: AbortSignal;
 };
 
 export type TaskRunner = {
   submit: (
-    variables: Record<string, unknown>,
+    input: Record<string, unknown>,
     options?: TaskSubmitOptions
   ) => Promise<unknown>;
 };
@@ -29,6 +32,8 @@ export function createTaskRunner(options: {
   task?: string;
   kind?: string;
   stream?: boolean;
+  cache?: boolean;
+  analytics?: boolean;
 }): TaskRunner;
 export function createTaskRunner(options: TaskRunnerOptions): TaskRunner;
 export function createTaskRunner(
@@ -39,9 +44,11 @@ export function createTaskRunner(
         task?: string;
         kind?: string;
         stream?: boolean;
+        cache?: boolean;
+        analytics?: boolean;
       }
 ): TaskRunner {
-  const { task, kind, stream = true } = options;
+  const { task, kind, stream = true, cache, analytics } = options;
   let transport: DefaultTaskTransport;
 
   if (options.transport !== undefined) {
@@ -64,8 +71,17 @@ export function createTaskRunner(
   }
 
   return {
-    submit(input, { onData } = {}) {
-      return transport.sendTask({ task, kind, input, stream, onData });
+    submit(input, { onData, signal } = {}) {
+      return transport.sendTask({
+        task,
+        kind,
+        input,
+        stream,
+        onData,
+        signal,
+        cache,
+        analytics,
+      });
     },
   };
 }

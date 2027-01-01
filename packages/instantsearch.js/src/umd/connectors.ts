@@ -31,7 +31,7 @@ export {
   connectSearchBox,
   connectSortBy,
   connectStats,
-  connectTasks,
+  connectTask,
   connectToggleRefinement,
   connectTrendingFacets,
   connectTrendingItems,

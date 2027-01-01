@@ -335,6 +335,93 @@ describe('DefaultTaskTransport', () => {
     ).rejects.toThrow('HTTP error 503');
   });
 
+  it('surfaces the status and the parsed body of a non-success response', async () => {
+    const errorBody = {
+      message: 'Input blocked by guardrails',
+      details: { category: 'competitors' },
+    };
+    global.fetch = jest.fn(() =>
+      Promise.resolve(
+        new Response(JSON.stringify(errorBody), {
+          status: 422,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+    ) as unknown as typeof fetch;
+    const transport = new DefaultTaskTransport();
+
+    await expect(
+      transport.sendTask({ task: 't', input: {}, stream: false })
+    ).rejects.toMatchObject({
+      name: 'TaskHttpError',
+      message: 'HTTP error 422: Input blocked by guardrails',
+      status: 422,
+      body: errorBody,
+    });
+  });
+
+  it('keeps a non-JSON error body as text', async () => {
+    global.fetch = jest.fn(() =>
+      Promise.resolve(new Response('upstream failed', { status: 424 }))
+    ) as unknown as typeof fetch;
+    const transport = new DefaultTaskTransport();
+
+    await expect(
+      transport.sendTask({ task: 't', input: {}, stream: false })
+    ).rejects.toMatchObject({ status: 424, body: 'upstream failed' });
+  });
+
+  it('adds the cache and analytics opt-outs to the URL', async () => {
+    const customFetch = jest.fn(
+      (..._args: Parameters<typeof fetch>): ReturnType<typeof fetch> =>
+        Promise.resolve(jsonResponse({ output: {} }))
+    );
+    const transport = new DefaultTaskTransport({
+      api: '/tasks',
+      fetch: customFetch,
+    });
+
+    await transport.sendTask({
+      task: 't',
+      input: {},
+      stream: true,
+      cache: false,
+      analytics: false,
+    });
+    await transport.sendTask({
+      task: 't',
+      input: {},
+      stream: false,
+      cache: true,
+      analytics: true,
+    });
+
+    expect(customFetch.mock.calls.map(([url]) => url)).toEqual([
+      '/tasks?stream=true&cache=false&analytics=false',
+      '/tasks',
+    ]);
+  });
+
+  it('passes the abort signal to fetch', async () => {
+    const customFetch = jest.fn(
+      (..._args: Parameters<typeof fetch>): ReturnType<typeof fetch> =>
+        Promise.resolve(jsonResponse({ output: {} }))
+    );
+    const transport = new DefaultTaskTransport({ fetch: customFetch });
+    const controller = new AbortController();
+
+    await transport.sendTask({
+      task: 't',
+      input: {},
+      stream: false,
+      signal: controller.signal,
+    });
+
+    expect(customFetch.mock.calls[0][1]).toEqual(
+      expect.objectContaining({ signal: controller.signal })
+    );
+  });
+
   it('streams unwrapped partial outputs and rejects stream errors', async () => {
     const onData = jest.fn();
     const streamError = new Error('stream failed');

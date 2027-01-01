@@ -12,6 +12,7 @@ export type {
 } from './endpoint';
 export type { BuildTaskPayloadOptions, FetchTaskOptions } from './fetchTask';
 export type {
+  TaskHttpError,
   TaskPrepareSendMessagesRequest,
   TaskSendOptions,
   TaskTransportOptions,

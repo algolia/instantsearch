@@ -42,7 +42,57 @@ export type TaskSendOptions = {
   input: Record<string, unknown>;
   stream: boolean;
   onData?: (output: unknown) => void;
+  signal?: AbortSignal;
+  /** `false` skips the server's output cache. */
+  cache?: boolean;
+  /** `false` skips the analytics event. */
+  analytics?: boolean;
 };
+
+/**
+ * Error thrown when the tasks endpoint answers with a non-2xx status.
+ */
+export type TaskHttpError = Error & {
+  status: number;
+  /**
+   * The response body: parsed JSON when possible, else the raw text. A
+   * guardrail block is a 422 whose body carries `details.category`.
+   */
+  body: unknown;
+};
+
+function createTaskHttpError(response: Response): Promise<TaskHttpError> {
+  const readBody =
+    typeof response.text === 'function'
+      ? response.text().then(
+          (text): unknown => {
+            try {
+              return JSON.parse(text);
+            } catch {
+              return text || undefined;
+            }
+          },
+          () => undefined
+        )
+      : Promise.resolve(undefined);
+
+  return readBody.then((body) => {
+    const message =
+      typeof body === 'object' &&
+      body !== null &&
+      'message' in body &&
+      typeof body.message === 'string'
+        ? body.message
+        : undefined;
+    const error = new Error(
+      `HTTP error ${response.status}${message ? `: ${message}` : ''}`
+    ) as TaskHttpError;
+    error.name = 'TaskHttpError';
+    error.status = response.status;
+    error.body = body;
+    return error;
+  });
+}
 
 function isHeaders(headers: HeadersInit): headers is Headers {
   return (
@@ -76,8 +126,15 @@ function withJsonContentType(headers: HeadersInit | undefined) {
   return merged;
 }
 
-function withStreamParam(url: string): string {
-  return url.includes('?') ? `${url}&stream=true` : `${url}?stream=true`;
+function withQueryParams(
+  url: string,
+  params: Record<string, string | undefined>
+): string {
+  return Object.keys(params).reduce((acc, name) => {
+    const value = params[name];
+    if (value === undefined) return acc;
+    return `${acc}${acc.includes('?') ? '&' : '?'}${name}=${value}`;
+  }, url);
 }
 
 function createTaskPreparationContext(
@@ -212,6 +269,9 @@ export class DefaultTaskTransport {
     input,
     stream,
     onData,
+    signal,
+    cache,
+    analytics,
   }: TaskSendOptions): Promise<unknown> {
     return this.sendTaskRequest({
       task,
@@ -219,6 +279,9 @@ export class DefaultTaskTransport {
       input,
       stream,
       onData: onData ? (data) => onData(unwrap(data)) : undefined,
+      signal,
+      cache,
+      analytics,
     }).then(unwrap);
   }
 
@@ -229,6 +292,9 @@ export class DefaultTaskTransport {
     input,
     stream,
     onData,
+    signal,
+    cache,
+    analytics,
   }: TaskSendOptions): Promise<unknown> {
     const fetchFn = this.fetch ?? fetch;
 
@@ -286,22 +352,31 @@ export class DefaultTaskTransport {
         if (credentials !== undefined) {
           request.credentials = credentials;
         }
+        if (signal !== undefined) {
+          request.signal = signal;
+        }
 
-        return fetchFn(stream ? withStreamParam(api) : api, request).then(
-          (response) => {
-            if (!response.ok) {
-              throw new Error(`HTTP error ${response.status}`);
-            }
-            const contentType = response.headers?.get?.('content-type') || '';
-            if (stream && contentType.includes('text/plain')) {
-              if (!response.body) {
-                throw new Error('Response body is empty');
-              }
-              return consumeTaskTextStream(response.body, onData);
-            }
-            return response.json();
+        const url = withQueryParams(api, {
+          stream: stream ? 'true' : undefined,
+          cache: cache === false ? 'false' : undefined,
+          analytics: analytics === false ? 'false' : undefined,
+        });
+
+        return fetchFn(url, request).then((response) => {
+          if (!response.ok) {
+            return createTaskHttpError(response).then((error) => {
+              throw error;
+            });
           }
-        );
+          const contentType = response.headers?.get?.('content-type') || '';
+          if (stream && contentType.includes('text/plain')) {
+            if (!response.body) {
+              throw new Error('Response body is empty');
+            }
+            return consumeTaskTextStream(response.body, onData);
+          }
+          return response.json();
+        });
       });
     });
   }

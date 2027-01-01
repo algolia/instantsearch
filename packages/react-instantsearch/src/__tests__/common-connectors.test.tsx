@@ -577,6 +577,9 @@ const testSetups: TestSetupsMap<TestSuites, 'react'> = {
       </InstantSearch>
     );
   },
+  createTaskConnectorTests: () => {
+    throw new Error('Task is not supported in React InstantSearch yet');
+  },
 };
 
 const testOptions: TestOptionsMap<TestSuites> = {
@@ -604,6 +607,7 @@ const testOptions: TestOptionsMap<TestSuites> = {
   createRecommendedForYouConnectorTests: { act },
   createChatConnectorTests: { act, skippedTests: { options: true } },
   createCompareConnectorTests: { act },
+  createTaskConnectorTests: { act, skippedTests: { options: true } },
 };
 
 describe('Common connector tests (React InstantSearch)', () => {

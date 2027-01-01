@@ -48,7 +48,7 @@ export const publicRuntimeExports = [
   'connectSearchBox',
   'connectSortBy',
   'connectStats',
-  'connectTasks',
+  'connectTask',
   'connectToggleRefinement',
   'connectTrendingFacets',
   'connectTrendingItems',
