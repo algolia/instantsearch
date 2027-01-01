@@ -39,6 +39,7 @@ export * from './connectors/useRelatedProducts';
 export * from './connectors/useSearchBox';
 export * from './connectors/useSortBy';
 export * from './connectors/useStats';
+export * from './connectors/useTask';
 export * from './connectors/useToggleRefinement';
 export * from './connectors/useTrendingItems';
 export * from './connectors/useTrendingFacets';
